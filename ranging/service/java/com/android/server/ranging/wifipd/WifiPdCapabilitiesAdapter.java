@@ -65,7 +65,7 @@ public class WifiPdCapabilitiesAdapter extends CapabilitiesAdapter {
      * @param context the context
      * @return the boolean
      */
-    public static boolean isSupported(Context context) {
+    public static boolean isSupported(Context context, RangingInjector injector) {
         WifiRttManager wifiRttManager = context.getSystemService(WifiRttManager.class);
         try {
             return RangingInjector.isFlagEnabled("rangingStackUpdates26Q2")
@@ -82,12 +82,13 @@ public class WifiPdCapabilitiesAdapter extends CapabilitiesAdapter {
 
     public WifiPdCapabilitiesAdapter(
             @NonNull Context context,
-            @NonNull CapabilitiesProvider.TechnologyAvailabilityListener listener
+            @NonNull CapabilitiesProvider.TechnologyAvailabilityListener listener,
+            @NonNull RangingInjector injector
     ) {
         super(listener);
         Objects.requireNonNull(listener);
         mContext = context;
-        if (isSupported(context)) {
+        if (isSupported(context, injector)) {
             mWifiRttManager = context.getSystemService(WifiRttManager.class);
             mWifiManager = context.getSystemService(WifiManager.class);
             mWifiScanner = context.getSystemService(WifiScanner.class);

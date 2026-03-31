@@ -22,7 +22,7 @@ import static android.ranging.RangingCapabilities.NOT_SUPPORTED;
 
 import static junit.framework.Assert.assertEquals;
 
-import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothAdapter;
@@ -33,7 +33,7 @@ import android.content.pm.PackageManager;
 import androidx.test.filters.SmallTest;
 
 import com.android.server.ranging.CapabilitiesProvider;
-import com.android.server.ranging.blerssi.BleRssiCapabilitiesAdapter;
+import com.android.server.ranging.RangingInjector;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -54,7 +54,11 @@ public class CsCapabilitiesAdapterTest {
     @Mock
     private PackageManager mMockPackageManager;
     @Mock
+    private RangingInjector mMockRangingInjector;
+    @Mock
     private BluetoothManager mMockBluetoothManager;
+    @Mock
+    private BluetoothAdapter mMockBluetoothAdapter;
     private CsCapabilitiesAdapter mAdapter;
 
     @Before
@@ -63,16 +67,16 @@ public class CsCapabilitiesAdapterTest {
         when(mMockContext.getPackageManager()).thenReturn(mMockPackageManager);
         when(mMockPackageManager.hasSystemFeature(
                 PackageManager.FEATURE_BLUETOOTH_LE_CHANNEL_SOUNDING)).thenReturn(true);
+        when(mMockBluetoothManager.getAdapter()).thenReturn(mMockBluetoothAdapter);
         when(mMockContext.getSystemService(BluetoothManager.class)).thenReturn(
                 mMockBluetoothManager);
-        mAdapter = new CsCapabilitiesAdapter(mMockContext, mMockListener);
+        when(mMockRangingInjector.isRangingTechnologyEnabled(any())).thenReturn(true);
+        mAdapter = new CsCapabilitiesAdapter(mMockContext, mMockListener, mMockRangingInjector);
     }
 
     @Test
     public void testBleCsEnabled() {
-        BluetoothAdapter bluetoothAdapter = mock(BluetoothAdapter.class);
-        when(mMockBluetoothManager.getAdapter()).thenReturn(bluetoothAdapter);
-        when(bluetoothAdapter.getState()).thenReturn(BluetoothAdapter.STATE_ON);
+        when(mMockBluetoothAdapter.getState()).thenReturn(BluetoothAdapter.STATE_ON);
 
         int availability = mAdapter.getAvailability();
         assertEquals(availability, ENABLED);
@@ -80,9 +84,7 @@ public class CsCapabilitiesAdapterTest {
 
     @Test
     public void testBleCsDisabled() {
-        BluetoothAdapter bluetoothAdapter = mock(BluetoothAdapter.class);
-        when(mMockBluetoothManager.getAdapter()).thenReturn(bluetoothAdapter);
-        when(bluetoothAdapter.getState()).thenReturn(BluetoothAdapter.STATE_OFF);
+        when(mMockBluetoothAdapter.getState()).thenReturn(BluetoothAdapter.STATE_OFF);
 
         int availability = mAdapter.getAvailability();
         assertEquals(availability, DISABLED_USER);
@@ -90,9 +92,10 @@ public class CsCapabilitiesAdapterTest {
 
     @Test
     public void testBleCsNotSupported() {
-        when(mMockContext.getSystemService(BluetoothManager.class)).thenReturn(null);
-        BleRssiCapabilitiesAdapter adapter = new BleRssiCapabilitiesAdapter(mMockContext,
-                mMockListener);
+        when(mMockPackageManager.hasSystemFeature(
+                PackageManager.FEATURE_BLUETOOTH_LE_CHANNEL_SOUNDING)).thenReturn(false);
+        CsCapabilitiesAdapter adapter = new CsCapabilitiesAdapter(mMockContext,
+                mMockListener, mMockRangingInjector);
 
         int availability = adapter.getAvailability();
         assertEquals(availability, NOT_SUPPORTED);

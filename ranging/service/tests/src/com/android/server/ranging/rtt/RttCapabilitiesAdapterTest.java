@@ -63,9 +63,6 @@ public class RttCapabilitiesAdapterTest {
     @Before
     public void setUp() {
         MockitoAnnotations.openMocks(this);
-
-        RangingInjector.setInstance(mMockRangingInjector);
-
         when(mMockContext.getSystemService(PackageManager.class)).thenReturn(mMockPackageManager);
         when(mMockContext.getPackageManager()).thenReturn(mMockPackageManager);
         when(mMockPackageManager.hasSystemFeature(
@@ -76,7 +73,8 @@ public class RttCapabilitiesAdapterTest {
                 .thenReturn(true);
         when(mMockContext.getSystemService(WifiAwareManager.class)).thenReturn(
                 mMockWifiAwareManager);
-        mAdapter = new RttCapabilitiesAdapter(mMockContext, mMockListener);
+        mAdapter = new RttCapabilitiesAdapter(
+                mMockContext, mMockListener, mMockRangingInjector);
     }
 
     @Test

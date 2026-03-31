@@ -103,6 +103,7 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
     private @UwbRangingParams.SlotDuration int mMinSlotDurationMs;
     private long mMinRangingIntervalMs;
     private final String mCountryCode;
+    private final RangingInjector mInjector;
 
     private @Nullable SelectedUwbConfig mSelectedConfig = null;
 
@@ -159,7 +160,8 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
             @NonNull OobInitiatorRangingConfig oobConfig,
             @NonNull SessionHandle sessionHandle,
             @Nullable UwbRangingCapabilities capabilities,
-            @NonNull DeviceType localDeviceType
+            @NonNull DeviceType localDeviceType,
+            @NonNull RangingInjector injector
     ) {
         mSessionConfig = sessionConfig;
         mOobConfig = oobConfig;
@@ -172,6 +174,7 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
         mMinSlotDurationMs = Collections.min(capabilities.getSupportedSlotDurations());
         mMinRangingIntervalMs = capabilities.getMinimumRangingInterval().toMillis();
         mCountryCode = capabilities.getCountryCode();
+        mInjector = injector;
     }
 
     /**
@@ -391,10 +394,8 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
             if (isOneToMany) {
                 peerRoles.put(peer, UwbDeviceRole.Responder);
             } else {
-                int localRank = RangingInjector.getInstance()
-                                    .getDeviceTypePowerRank(mLocalDeviceType);
-                int remoteRank = RangingInjector.getInstance()
-                                    .getDeviceTypePowerRank(mPeerDeviceTypes.get(peer));
+                int localRank = mInjector.getDeviceTypePowerRank(mLocalDeviceType);
+                int remoteRank = mInjector.getDeviceTypePowerRank(mPeerDeviceTypes.get(peer));
                 peerRoles.put(
                         peer,
                         localRank > remoteRank

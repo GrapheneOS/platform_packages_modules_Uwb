@@ -84,7 +84,7 @@ public class BleRssiAdapter implements RangingAdapter {
     private final AlarmManager.OnAlarmListener mMeasurementLimitListener;
 
     public BleRssiAdapter(@NonNull Context context, RangingInjector rangingInjector, Object lock) {
-        if (!RangingTechnology.RSSI.isSupported(context)) {
+        if (!RangingTechnology.RSSI.isSupported(context, rangingInjector)) {
             throw new IllegalArgumentException("BT_RSSI system feature not found.");
         }
         mContext = context;

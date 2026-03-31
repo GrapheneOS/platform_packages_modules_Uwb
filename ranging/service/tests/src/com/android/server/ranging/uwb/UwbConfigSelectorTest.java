@@ -43,6 +43,8 @@ import static com.android.server.ranging.common.RangingUtils.bitset;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertFalse;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -59,6 +61,7 @@ import android.util.Range;
 import androidx.test.filters.SmallTest;
 
 import com.android.ranging.uwb.backend.internal.Utils;
+import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.oob.packets.DeviceType;
 import com.android.server.ranging.oob.packets.UwbCapabilities;
 import com.android.server.ranging.oob.packets.UwbConfiguration;
@@ -117,6 +120,9 @@ public class UwbConfigSelectorTest {
     @Mock(answer = Answers.RETURNS_DEEP_STUBS)
     private UwbRangingCapabilities mMockLocalCapabilities;
 
+    @Mock
+    private RangingInjector mMockRangingInjector;
+
     private void mockConfiguredRangingIntervalRange(Range<Duration> range) {
         when(mMockOobConfig.getRangingIntervalRange()).thenReturn(range);
         when(mMockOobConfig.getFastestRangingInterval()).thenReturn(range.getLower());
@@ -128,7 +134,7 @@ public class UwbConfigSelectorTest {
         return new UwbConfigSelector(
                 mMockSessionConfig, mMockOobConfig,
                 mock(SessionHandle.class, Answers.RETURNS_DEEP_STUBS), mMockLocalCapabilities,
-                DEVICETYPE_PHONE);
+                DEVICETYPE_PHONE, mMockRangingInjector);
     }
 
     private UwbCapabilities.Builder createCapabilities(byte peerId) {
@@ -162,6 +168,9 @@ public class UwbConfigSelectorTest {
                 .thenReturn(DEFAULT_SUPPORTED_SLOT_DURATIONS);
         when(mMockLocalCapabilities.isAzimuthalAngleSupported()).thenReturn(true);
         when(mMockLocalCapabilities.getCountryCode()).thenReturn("US");
+        when(mMockRangingInjector.getDeviceTypePowerRank(eq(DEVICETYPE_PHONE))).thenReturn(1);
+        when(mMockRangingInjector.getDeviceTypePowerRank(argThat(
+                arg -> arg != DEVICETYPE_PHONE))).thenReturn(0);
     }
 
     @Test

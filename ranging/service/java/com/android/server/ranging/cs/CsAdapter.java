@@ -74,7 +74,7 @@ public class CsAdapter implements RangingAdapter {
      * Every instance of the CsAdapter must share the same lock parameter
      */
     public CsAdapter(@NonNull Context context, RangingInjector rangingInjector, Object lock) {
-        if (!RangingTechnology.CS.isSupported(context)) {
+        if (!RangingTechnology.CS.isSupported(context, rangingInjector)) {
             throw new IllegalArgumentException("BT_CS system feature not found.");
         }
         mContext = context;

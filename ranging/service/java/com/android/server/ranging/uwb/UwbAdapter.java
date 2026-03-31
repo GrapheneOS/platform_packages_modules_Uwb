@@ -151,7 +151,7 @@ public class UwbAdapter implements RangingAdapter {
             @NonNull Object lock,
             @NonNull com.android.ranging.uwb.backend.internal.RangingDevice uwbClient
     ) {
-        if (!RangingTechnology.UWB.isSupported(context)) {
+        if (!RangingTechnology.UWB.isSupported(context, injector)) {
             throw new IllegalArgumentException("UWB system feature not found.");
         }
         mContext = context;

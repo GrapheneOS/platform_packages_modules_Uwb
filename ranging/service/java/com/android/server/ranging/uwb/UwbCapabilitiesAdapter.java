@@ -49,18 +49,19 @@ public class UwbCapabilitiesAdapter extends CapabilitiesAdapter {
     private final UwbServiceImpl mUwbService;
 
     /** @return true if UWB is supported in the provided context, false otherwise */
-    public static boolean isSupported(Context context) {
+    public static boolean isSupported(Context context, RangingInjector injector) {
         return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_UWB)
-                && RangingInjector.getInstance().isRangingTechnologyEnabled(RangingTechnology.UWB);
+                && injector.isRangingTechnologyEnabled(RangingTechnology.UWB);
     }
 
     public UwbCapabilitiesAdapter(
             @NonNull Context context,
-            @NonNull TechnologyAvailabilityListener listener
+            @NonNull TechnologyAvailabilityListener listener,
+            @NonNull RangingInjector injector
     ) {
         super(listener);
         mContext = context;
-        if (isSupported(mContext)) {
+        if (isSupported(mContext, injector)) {
             mUwbService = new UwbServiceImpl(
                     context,
                     UwbServiceImpl.FEATURE_FLAGS,

@@ -46,19 +46,20 @@ public class RttCapabilitiesAdapter extends CapabilitiesAdapter {
     private final RttServiceImpl mRttService;
 
     /** @return true if WiFi RTT is supported in the provided context, false otherwise */
-    public static boolean isSupported(Context context) {
+    public static boolean isSupported(Context context, RangingInjector injector) {
         return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_AWARE)
                 && context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT)
-                && RangingInjector.getInstance().isRangingTechnologyEnabled(RangingTechnology.RTT);
+                && injector.isRangingTechnologyEnabled(RangingTechnology.RTT);
     }
 
     public RttCapabilitiesAdapter(
             @NonNull Context context,
-            @NonNull TechnologyAvailabilityListener listener
+            @NonNull TechnologyAvailabilityListener listener,
+            @NonNull RangingInjector injector
     ) {
         super(listener);
         mContext = context;
-        if (isSupported(mContext)) {
+        if (isSupported(mContext, injector)) {
             mRttService = new RttServiceImpl(context, RangingManager.WIFI_NAN_RTT);
             WifiAwareStateChangeReceiver receiver = new WifiAwareStateChangeReceiver();
             IntentFilter filter = new IntentFilter(ACTION_WIFI_AWARE_STATE_CHANGED);

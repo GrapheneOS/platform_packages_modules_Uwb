@@ -117,11 +117,11 @@ public class RttAdapter implements RangingAdapter {
             RangingTechnology tech) {
         mTech = tech;
         if (mTech == RangingTechnology.RTT) {
-            if (!RttCapabilitiesAdapter.isSupported(context)) {
+            if (!RttCapabilitiesAdapter.isSupported(context, rangingInjector)) {
                 throw new IllegalArgumentException("WiFi RTT system feature not found.");
             }
         } else {
-            if (!RttStationCapabilitiesAdapter.isSupported(context)) {
+            if (!RttStationCapabilitiesAdapter.isSupported(context, rangingInjector)) {
                 throw new IllegalArgumentException("WiFi 8011mc system feature not found");
             }
         }

@@ -105,8 +105,6 @@ public class CsAdapterTest {
                 .strictness(Strictness.LENIENT)
                 .startMocking();
 
-        RangingInjector.setInstance(mMockRangingInjector);
-
         when(mMockContext.getPackageManager()).thenReturn(mMockPackageManager);
         when(mMockPackageManager
                 .hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE_CHANNEL_SOUNDING))

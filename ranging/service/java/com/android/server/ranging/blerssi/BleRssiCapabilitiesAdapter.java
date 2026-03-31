@@ -43,20 +43,21 @@ public class BleRssiCapabilitiesAdapter extends CapabilitiesProvider.Capabilitie
 
     public BleRssiCapabilitiesAdapter(
             @NonNull Context context,
-            @NonNull TechnologyAvailabilityListener listener
+            @NonNull TechnologyAvailabilityListener listener,
+            @NonNull RangingInjector injector
     ) {
         super(listener);
         mContext = context;
-        if (isSupported(mContext)) {
+        if (isSupported(mContext, injector)) {
             mBluetoothManager = mContext.getSystemService(BluetoothManager.class);
         } else {
             mBluetoothManager = null;
         }
     }
 
-    public static boolean isSupported(Context context) {
+    public static boolean isSupported(Context context, RangingInjector injector) {
         return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
-                && RangingInjector.getInstance().isRangingTechnologyEnabled(RangingTechnology.RSSI);
+                && injector.isRangingTechnologyEnabled(RangingTechnology.RSSI);
     }
 
     @Override

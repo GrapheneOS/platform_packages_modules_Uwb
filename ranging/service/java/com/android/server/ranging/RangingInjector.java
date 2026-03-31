@@ -22,7 +22,6 @@ import static android.permission.PermissionManager.PERMISSION_GRANTED;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
-import android.annotation.SuppressLint;
 import android.app.ActivityManager;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -45,7 +44,6 @@ import android.ranging.SessionHandle;
 import android.ranging.oob.OobInitiatorRangingConfig;
 import android.util.Log;
 
-import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.ranging.CapabilitiesProvider.CapabilitiesAdapter;
 import com.android.server.ranging.blerssi.BleRssiAdapter;
 import com.android.server.ranging.blerssi.BleRssiCapabilitiesAdapter;
@@ -78,7 +76,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 public class RangingInjector {
 
@@ -109,9 +106,6 @@ public class RangingInjector {
     private final Handler mAlarmHandler;
     private final DeviceConfigFacade mDeviceConfigFacade;
 
-    @SuppressLint("StaticFieldLeak")
-    private static RangingInjector sInstance;
-
     public RangingInjector(@NonNull Context context) {
         HandlerThread rangingHandlerThread = new HandlerThread("RangingServiceHandler");
         rangingHandlerThread.start();
@@ -126,16 +120,6 @@ public class RangingInjector {
         mPermissionManager = context.getSystemService(PermissionManager.class);
         mAlarmHandler = new Handler(mLooper);
         mDeviceConfigFacade = new DeviceConfigFacade(new Handler(mLooper), mContext);
-        sInstance = this;
-    }
-
-    public static RangingInjector getInstance() {
-        return Objects.requireNonNull(sInstance);
-    }
-
-    @VisibleForTesting
-    public static void setInstance(RangingInjector rangingInjector) {
-        sInstance = rangingInjector;
     }
 
     /**
@@ -220,17 +204,17 @@ public class RangingInjector {
     ) {
         switch (technology) {
             case UWB:
-                return new UwbCapabilitiesAdapter(mContext, listener);
+                return new UwbCapabilitiesAdapter(mContext, listener, this);
             case CS:
-                return new CsCapabilitiesAdapter(mContext, listener);
+                return new CsCapabilitiesAdapter(mContext, listener, this);
             case RTT:
-                return new RttCapabilitiesAdapter(mContext, listener);
+                return new RttCapabilitiesAdapter(mContext, listener, this);
             case RSSI:
-                return new BleRssiCapabilitiesAdapter(mContext, listener);
+                return new BleRssiCapabilitiesAdapter(mContext, listener, this);
             case RTT_STATION:
-                return new RttStationCapabilitiesAdapter(mContext, listener);
+                return new RttStationCapabilitiesAdapter(mContext, listener, this);
             case WIFI_PD:
-                return new WifiPdCapabilitiesAdapter(mContext, listener);
+                return new WifiPdCapabilitiesAdapter(mContext, listener, this);
             default:
                 throw new IllegalArgumentException(
                         "CapabilitiesAdapter does not exist for technology " + technology);
@@ -245,7 +229,7 @@ public class RangingInjector {
         return switch (technology) {
             case RangingTechnology.UWB -> new UwbConfigSelector(
                     sessionConfig, oobConfig, sessionHandle, capabilities.getUwbCapabilities(),
-                    getDeviceType());
+                    getDeviceType(), this);
             case RangingTechnology.CS -> new CsConfigSelector(
                     sessionConfig, oobConfig, capabilities.getCsCapabilities());
             case RangingTechnology.RTT -> new RttConfigSelector(

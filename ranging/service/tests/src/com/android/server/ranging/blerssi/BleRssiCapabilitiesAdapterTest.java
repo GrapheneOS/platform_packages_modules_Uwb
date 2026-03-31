@@ -56,6 +56,8 @@ public class BleRssiCapabilitiesAdapterTest {
     @Mock
     private PackageManager mMockPackageManager;
     @Mock
+    private RangingInjector mMockRangingInjector;
+    @Mock
     private BluetoothManager mMockBluetoothManager;
     private BleRssiCapabilitiesAdapter mAdapter;
 
@@ -63,16 +65,16 @@ public class BleRssiCapabilitiesAdapterTest {
     public void setUp() {
         MockitoAnnotations.initMocks(this);
 
-        RangingInjector injector = mock(RangingInjector.class);
-        when(injector.isRangingTechnologyEnabled(eq(RangingTechnology.RSSI))).thenReturn(true);
-        RangingInjector.setInstance(injector);
+        when(mMockRangingInjector.isRangingTechnologyEnabled(eq(RangingTechnology.RSSI)))
+                .thenReturn(true);
 
         when(mMockContext.getPackageManager()).thenReturn(mMockPackageManager);
         when(mMockPackageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)).thenReturn(
                 true);
         when(mMockContext.getSystemService(BluetoothManager.class)).thenReturn(
                 mMockBluetoothManager);
-        mAdapter = new BleRssiCapabilitiesAdapter(mMockContext, mMockListener);
+        mAdapter = new BleRssiCapabilitiesAdapter(mMockContext, mMockListener,
+                mMockRangingInjector);
     }
 
     @Test
@@ -99,7 +101,7 @@ public class BleRssiCapabilitiesAdapterTest {
     public void testBleRssiNotSupported() {
         when(mMockContext.getSystemService(BluetoothManager.class)).thenReturn(null);
         BleRssiCapabilitiesAdapter adapter = new BleRssiCapabilitiesAdapter(mMockContext,
-                mMockListener);
+                mMockListener, mMockRangingInjector);
 
         int availability = adapter.getAvailability();
         assertEquals(availability, NOT_SUPPORTED);

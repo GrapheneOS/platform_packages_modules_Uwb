@@ -80,20 +80,20 @@ public enum RangingTechnology {
      * Check whether this technology is available given the provided context.
      * @return true if the technology is supported, false otherwise.
      */
-    public boolean isSupported(Context context) {
+    public boolean isSupported(Context context, RangingInjector injector) {
         switch (this) {
             case UWB:
-                return UwbCapabilitiesAdapter.isSupported(context);
+                return UwbCapabilitiesAdapter.isSupported(context, injector);
             case CS:
-                return CsCapabilitiesAdapter.isSupported(context);
+                return CsCapabilitiesAdapter.isSupported(context, injector);
             case RTT:
-                return RttCapabilitiesAdapter.isSupported(context);
+                return RttCapabilitiesAdapter.isSupported(context, injector);
             case RSSI:
-                return BleRssiCapabilitiesAdapter.isSupported(context);
+                return BleRssiCapabilitiesAdapter.isSupported(context, injector);
             case RTT_STATION:
-                return RttStationCapabilitiesAdapter.isSupported(context);
+                return RttStationCapabilitiesAdapter.isSupported(context, injector);
             case WIFI_PD:
-                return WifiPdCapabilitiesAdapter.isSupported(context);
+                return WifiPdCapabilitiesAdapter.isSupported(context, injector);
             default:
                 return false;
         }

@@ -51,10 +51,10 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
     private final BluetoothManager mBluetoothManager;
 
     /** @return true if CS is supported in the provided context, false otherwise */
-    public static boolean isSupported(Context context) {
+    public static boolean isSupported(Context context, RangingInjector injector) {
         return context.getPackageManager()
                 .hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE_CHANNEL_SOUNDING)
-                && RangingInjector.getInstance().isRangingTechnologyEnabled(RangingTechnology.CS);
+                && injector.isRangingTechnologyEnabled(RangingTechnology.CS);
     }
 
     @Override
@@ -91,12 +91,13 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
     }
 
     public CsCapabilitiesAdapter(
-            @NonNull Context context, @NonNull TechnologyAvailabilityListener listener
+            @NonNull Context context, @NonNull TechnologyAvailabilityListener listener,
+            @NonNull RangingInjector injector
     ) {
         super(listener);
         mContext = context;
 
-        if (isSupported(mContext)) {
+        if (isSupported(mContext, injector)) {
             mBluetoothManager = mContext.getSystemService(BluetoothManager.class);
 
             BluetoothStateChangeReceiver receiver = new BluetoothStateChangeReceiver();
