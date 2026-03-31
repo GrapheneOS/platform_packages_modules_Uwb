@@ -34,6 +34,7 @@ import static org.mockito.Mockito.when;
 import android.app.AlarmManager;
 import android.content.AttributionSource;
 import android.content.Context;
+import android.ranging.DlTdoaMeasurement;
 import android.ranging.RangingConfig;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
@@ -386,6 +387,49 @@ public class BaseRangingSessionTest {
                 argThat((arg) -> arg.getRangingTechnology() == UWB.getValue())
         );
         verify(mMockSessionListener).onTechnologyStarted(eq(UWB), eq(Set.of(peer)));
+    }
+
+    @Test
+    public void shouldReportDlTdoaData_fromTechnology() {
+        RangingDevice anchor = mock(RangingDevice.class);
+        DlTdoaMeasurement measurement = mock(DlTdoaMeasurement.class);
+
+        TechnologyConfig config = mockTechnologyConfig(UWB, anchor);
+        ImmutableSet<TechnologyConfig> configs = ImmutableSet.of(config);
+
+        setupAdapterMocks(configs);
+        mSession.start(configs);
+        Map<TechnologyConfig, RangingAdapter.Callback> adapterCallbacks =
+                verifyAdaptersStarted(configs);
+
+        // Simulate receiving DL-TDoA measurement from the adapter
+        adapterCallbacks.get(config).onDlTdoaRangingResult(anchor, measurement);
+
+        // Verifies that the measurement is correctly reported to the session listener
+        verify(mMockSessionListener).onDlTdoaResults(eq(anchor), eq(measurement));
+    }
+
+    @Test
+    public void shouldNotReportDlTdoaData_whenSessionStopped() {
+        RangingDevice anchor = mock(RangingDevice.class);
+        DlTdoaMeasurement measurement = mock(DlTdoaMeasurement.class);
+
+        TechnologyConfig config = mockTechnologyConfig(UWB, anchor);
+        ImmutableSet<TechnologyConfig> configs = ImmutableSet.of(config);
+
+        setupAdapterMocks(configs);
+        mSession.start(configs);
+        Map<TechnologyConfig, RangingAdapter.Callback> adapterCallbacks =
+                verifyAdaptersStarted(configs);
+
+        // Stop the session to change state to STOPPING
+        mSession.stop();
+
+        // Simulate receiving DL-TDoA measurement from the adapter after stopping
+        adapterCallbacks.get(config).onDlTdoaRangingResult(anchor, measurement);
+
+        // Verifies that data is not reported when session is stopping/stopped
+        verify(mMockSessionListener, never()).onDlTdoaResults(any(), any());
     }
 
     @Test
