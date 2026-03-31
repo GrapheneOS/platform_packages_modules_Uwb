@@ -26,6 +26,7 @@ import static junit.framework.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -50,6 +51,8 @@ import com.android.ranging.rtt.backend.RttService;
 import com.android.server.ranging.DeviceConfigFacade;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
+import com.android.server.ranging.common.RangingUtils.InternalReason;
+import com.android.server.ranging.session.ConfigurationManager;
 
 import com.google.common.util.concurrent.MoreExecutors;
 
@@ -187,6 +190,57 @@ public class RttAdapterTest {
 
         mRttAdapter.stop();
         verify(mMockRttRangingDevice, times(1)).stopRanging();
+    }
+
+    private RttConfig createDefaultRttConfig() {
+        return new RttConfig(
+                DEVICE_ROLE_INITIATOR,
+                mRttRangingParams,
+                mMockSessionConfig,
+                mMockRangingDevice
+        );
+    }
+
+    @Test
+    public void testStart_failsWhenBackgroundRangingNotSupported() {
+        // Setup: App is not in foreground
+        when(mMockRangingInjector.isForegroundAppOrService(anyInt(), anyString()))
+                .thenReturn(false);
+
+        mRttAdapter.start(createDefaultRttConfig(), mMockAttributionSource, mMockCallback);
+
+        // Verify: Callback is notified with BACKGROUND_RANGING_POLICY
+        verify(mMockCallback).onClosed(InternalReason.BACKGROUND_RANGING_POLICY);
+        verify(mMockRttRangingDevice, never()).startRanging(any(), any());
+    }
+
+    @Test
+    public void testStart_failsWithInvalidConfig() {
+        // Setup: Use a config that is not RttConfig
+        ConfigurationManager.TechnologyConfig invalidConfig =
+                mock(ConfigurationManager.TechnologyConfig.class);
+
+        mRttAdapter.start(invalidConfig, null, mMockCallback);
+
+        // Verify: Callback is notified with INTERNAL_ERROR
+        verify(mMockCallback).onClosed(InternalReason.INTERNAL_ERROR);
+        verify(mMockRttRangingDevice, never()).startRanging(any(), any());
+    }
+
+    @Test
+    public void testStart_failsWhenAlreadyStarted() {
+        RttConfig config = createDefaultRttConfig();
+
+        // Start once successfully
+        mRttAdapter.start(config, null, mMockCallback);
+
+        // Attempt to start again
+        mRttAdapter.start(config, null, mMockCallback);
+
+        // Verify: Callback is notified with INTERNAL_ERROR on the second attempt
+        verify(mMockCallback).onClosed(InternalReason.INTERNAL_ERROR);
+        // startRanging should still only have been called once
+        verify(mMockRttRangingDevice, times(1)).startRanging(any(), any());
     }
 
     @Test
