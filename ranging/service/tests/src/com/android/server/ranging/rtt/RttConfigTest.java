@@ -24,6 +24,7 @@ import static junit.framework.Assert.assertEquals;
 
 import android.ranging.RangingDevice;
 import android.ranging.SessionConfig;
+import android.ranging.raw.RawRangingDevice;
 import android.ranging.wifi.rtt.RttRangingParams;
 import android.ranging.wifi.rtt.RttStationRangingParams;
 
@@ -33,6 +34,8 @@ import com.android.ranging.rtt.backend.RttRangingParameters;
 import com.android.server.ranging.RangingTechnology;
 
 import com.google.common.collect.ImmutableSet;
+
+import java.time.Duration;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -66,6 +69,65 @@ public class RttConfigTest {
         assertThat(params).isNotNull();
         assertThat(params.toString()).isNotNull();
     }
+
+    private RttConfig createRttConfig(RttRangingParams params) {
+        return new RttConfig(DEVICE_ROLE_INITIATOR, params,
+                new SessionConfig.Builder().build(), new RangingDevice.Builder().build());
+    }
+
+    private RttConfig createRttConfig(RttStationRangingParams params) {
+        return new RttConfig(DEVICE_ROLE_INITIATOR, params,
+                new SessionConfig.Builder().build(), new RangingDevice.Builder().build());
+    }
+
+    @Test
+    public void testGetRangingInterval_RttNan_Normal_PeriodicEnabled() {
+        // Verifies correct ranging interval for RTT NAN with normal update rate and periodic
+        // ranging enabled
+        RttRangingParams params = new RttRangingParams.Builder("unit_test_rtt")
+                .setRangingUpdateRate(RawRangingDevice.UPDATE_RATE_NORMAL)
+                .setPeriodicRangingHwFeatureEnabled(true)
+                .build();
+        RttConfig config = createRttConfig(params);
+
+        assertEquals(Duration.ofMillis(256), config.getRangingInterval());
+    }
+
+    @Test
+    public void testGetRangingInterval_RttNan_Normal_PeriodicDisabled() {
+        // Verifies correct ranging interval for RTT NAN with normal update rate and periodic
+        // ranging disabled
+        RttRangingParams params = new RttRangingParams.Builder("unit_test_rtt")
+                .setRangingUpdateRate(RawRangingDevice.UPDATE_RATE_NORMAL)
+                .setPeriodicRangingHwFeatureEnabled(false)
+                .build();
+        RttConfig config = createRttConfig(params);
+
+        assertEquals(Duration.ofMillis(512), config.getRangingInterval());
+    }
+
+    @Test
+    public void testGetRangingInterval_RttStation_Normal() {
+        // Verifies correct ranging interval for RTT Station with normal update rate
+        RttStationRangingParams params = new RttStationRangingParams.Builder("AA:BB:CC:AA:BB:CC")
+                .setRangingUpdateRate(RawRangingDevice.UPDATE_RATE_NORMAL)
+                .build();
+        RttConfig config = createRttConfig(params);
+
+        assertEquals(Duration.ofMillis(256), config.getRangingInterval());
+    }
+
+    @Test
+    public void testGetRangingInterval_RttStation_Infrequent() {
+        // Verifies correct ranging interval for RTT Station with infrequent update rate
+        RttStationRangingParams params = new RttStationRangingParams.Builder("AA:BB:CC:AA:BB:CC")
+                .setRangingUpdateRate(RawRangingDevice.UPDATE_RATE_INFREQUENT)
+                .build();
+        RttConfig config = createRttConfig(params);
+
+        assertEquals(Duration.ofMillis(8192), config.getRangingInterval());
+    }
+
     @Test
     public void testRttStationConfig() {
         int deviceRole = DEVICE_ROLE_INITIATOR;
@@ -93,4 +155,3 @@ public class RttConfigTest {
     }
 
 }
-
