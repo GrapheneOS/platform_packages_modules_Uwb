@@ -63,7 +63,6 @@ import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_DS_TWR_
 import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_DS_TWR_NON_DEFERRED_MODE;
 import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_SS_TWR_DEFERRED_MODE;
 import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_SS_TWR_NON_DEFERRED_MODE;
-import static com.google.uwb.support.fira.FiraParams.RFRAME_CONFIG_SP0;
 import static com.google.uwb.support.fira.FiraParams.RFRAME_CONFIG_SP1;
 import static com.google.uwb.support.fira.FiraParams.RFRAME_CONFIG_SP3;
 import static com.google.uwb.support.fira.FiraParams.SFD_ID_VALUE_2;
@@ -71,7 +70,6 @@ import static com.google.uwb.support.fira.FiraParams.STS_CONFIG_PROVISIONED;
 import static com.google.uwb.support.fira.FiraParams.STS_CONFIG_STATIC;
 import static com.google.uwb.support.radar.RadarParams.BITS_PER_SAMPLES_32;
 import static com.google.uwb.support.radar.RadarParams.NUMBER_OF_BURSTS_DEFAULT;
-import static com.google.uwb.support.radar.RadarParams.PREAMBLE_DURATION_T128_SYMBOLS;
 import static com.google.uwb.support.radar.RadarParams.RADAR_DATA_TYPE_RADAR_SWEEP_SAMPLES;
 import static com.google.uwb.support.radar.RadarParams.SAMPLES_PER_SWEEP_DEFAULT;
 import static com.google.uwb.support.radar.RadarParams.SESSION_PRIORITY_DEFAULT;
@@ -1707,6 +1705,15 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                     pw.println("Specification info: " + bundleToString(bundle));
                     return 0;
                 }
+                case "get-uwbs-timestamp": {
+                    long timestamp = mUwbService.queryUwbsTimestampMicros();
+                    pw.println("UWBS timestamp: " + timestamp);
+                    if (timestamp == 0) {
+                        return -1; // failure
+                    } else {
+                        return 0; // success
+                    }
+                }
                 case "get-power-stats": {
                     PersistableBundle bundle = mUwbService.getSpecificationInfo(null);
                     GenericSpecificationParams params =
@@ -1965,6 +1972,8 @@ public class UwbShellCommand extends BasicShellCommandHandler {
         pw.println("    Stops all ongoing radar sessions");
         pw.println("  get-specification-info");
         pw.println("    Gets specification info from uwb chip");
+        pw.println("  get-uwbs-timestamp");
+        pw.println("    Get UWBS Timestamp");
         pw.println("  enable-diagnostics-notification\n"
                 + "    [-r](enable rssi)\n"
                 + "    [-a](enable aoa)\n"
