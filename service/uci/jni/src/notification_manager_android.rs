@@ -404,7 +404,7 @@ impl NotificationManagerAndroid {
         name: &str,
         sig: &str,
         args: &[jvalue],
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         debug!("UCI JNI: callback {name}");
         let type_signature = TypeSignature::from_str(sig).map_err(|e| {
             error!("UCI JNI: Invalid type signature: {e:?}");
@@ -460,7 +460,7 @@ impl NotificationManagerAndroid {
         session_token: u32,
         session_state: SessionState,
         reason_code: u8,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         self.cached_jni_call(
             "onSessionStatusNotificationReceived",
             "(JIII)V",
@@ -478,7 +478,7 @@ impl NotificationManagerAndroid {
         session_id: u32,
         remaining_multicast_list_size: usize,
         status_list: ControleeStatusList,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         let remaining_multicast_list_size: i32 =
             remaining_multicast_list_size.try_into().map_err(|_| JNIError::InvalidCtorReturn)?;
         let mac_address_vec: Vec<[u8; 2]>;
@@ -546,7 +546,7 @@ impl NotificationManagerAndroid {
     fn on_session_dl_tdoa_v2_range_data_notification(
         &mut self,
         range_data: SessionRangeData,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         let raw_notification_jbytearray =
             self.env.byte_array_from_slice(&range_data.raw_ranging_data)?;
         let measurement_jclass = NotificationManagerAndroid::find_local_class(
@@ -762,7 +762,7 @@ impl NotificationManagerAndroid {
     fn on_session_dl_tdoa_range_data_notification(
         &mut self,
         range_data: SessionRangeData,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         let raw_notification_jbytearray =
             self.env.byte_array_from_slice(&range_data.raw_ranging_data)?;
         let measurement_jclass = NotificationManagerAndroid::find_local_class(
@@ -1061,7 +1061,7 @@ impl NotificationManagerAndroid {
     fn on_session_owr_aoa_range_data_notification(
         &mut self,
         range_data: SessionRangeData,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         if range_data.ranging_measurement_type != RangingMeasurementType::OwrAoa {
             return Err(JNIError::InvalidCtorReturn);
         }
@@ -1167,7 +1167,7 @@ impl NotificationManagerAndroid {
     fn on_session_two_way_range_data_notification(
         &mut self,
         range_data: SessionRangeData,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         let raw_notification_jbytearray =
             self.env.byte_array_from_slice(&range_data.raw_ranging_data)?;
 
@@ -1262,7 +1262,7 @@ impl NotificationManagerAndroid {
         uci_sequence_number: u16,
         status_code: u8,
         tx_count: u8,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         self.cached_jni_call(
             "onDataSendStatus",
             "(JIJI)V",
@@ -1279,7 +1279,7 @@ impl NotificationManagerAndroid {
         &mut self,
         session_id: u32,
         status_code: u8,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         self.cached_jni_call(
             "onDataTransferPhaseConfigNotificationReceived",
             "(JI)V",
@@ -1291,7 +1291,7 @@ impl NotificationManagerAndroid {
         &mut self,
         session_id: u32,
         device_role: ControleeDeviceRole,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         self.cached_jni_call(
             "onControleeRoleChanged",
             "(JI)V",
@@ -1303,7 +1303,7 @@ impl NotificationManagerAndroid {
         &mut self,
         status: u8,
         raw_notification_data: &[u8],
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         let raw_notification_jbytearray = self.env.byte_array_from_slice(raw_notification_data)?;
         let raw_notification_jobject = JObject::from(raw_notification_jbytearray);
 
@@ -1330,7 +1330,7 @@ impl NotificationManagerAndroid {
     fn on_rf_per_rx_notification(
         &mut self,
         per_rx_data: RfTestPerRxData,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         let raw_notification_jbytearray =
             self.env.byte_array_from_slice(&per_rx_data.raw_notification_data)?;
         let raw_notification_jobject = JObject::from(raw_notification_jbytearray);
@@ -1374,7 +1374,7 @@ impl NotificationManagerAndroid {
     fn on_rf_loopback_notification(
         &mut self,
         loopback_data: RfTestLoopbackData,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         // Convert psdu_data to JNI byte array
         let psdu_data_jbytearray = self.env.byte_array_from_slice(&loopback_data.psdu_data)?;
         let psdu_data_jobject = JObject::from(psdu_data_jbytearray);
@@ -1414,7 +1414,7 @@ impl NotificationManagerAndroid {
         )
     }
 
-    fn on_rf_rx_notification(&mut self, rf_rx_data: RfTestRxData) -> Result<JObject, JNIError> {
+    fn on_rf_rx_notification(&mut self, rf_rx_data: RfTestRxData) -> Result<JObject<'_>, JNIError> {
         let dt_psdu_data_jbytearray =
             self.env.byte_array_from_slice(&rf_rx_data.rx_data.psdu_data)?;
         let dt_psdu_data_jobject = JObject::from(dt_psdu_data_jbytearray);
@@ -1453,7 +1453,7 @@ impl NotificationManagerAndroid {
         )
     }
 
-    fn on_sr_rx_notification(&mut self, data: RfTestSrRxData) -> Result<JObject, JNIError> {
+    fn on_sr_rx_notification(&mut self, data: RfTestSrRxData) -> Result<JObject<'_>, JNIError> {
         let dt_sts_detect_bitmap_jbytearray =
             self.env.byte_array_from_slice(&data.sr_rx_data.sts_detect_bitmap)?;
         let dt_sts_detect_bitmap_jobject = JObject::from(dt_sts_detect_bitmap_jbytearray);
@@ -1494,7 +1494,7 @@ impl NotificationManagerAndroid {
         )
     }
 
-    fn on_ss_twr_notification(&mut self, data: RfTestSsTwrData) -> Result<JObject, JNIError> {
+    fn on_ss_twr_notification(&mut self, data: RfTestSsTwrData) -> Result<JObject<'_>, JNIError> {
         let raw_notification_jbytearray =
             self.env.byte_array_from_slice(&data.raw_notification_data)?;
         let raw_notification_jobject = JObject::from(raw_notification_jbytearray);
@@ -1529,7 +1529,7 @@ impl NotificationManagerAndroid {
         status_code: u8,
         max_sdu_size_len: u8,
         max_sdu_size_value: u8,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         self.cached_jni_call(
             "onLogicalLinkCreateNotification",
             "(JIII)V",
@@ -1546,7 +1546,7 @@ impl NotificationManagerAndroid {
         &mut self,
         connect_id: u32,
         status_code: u8,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         self.cached_jni_call(
             "onLogicalLinkClosed",
             "(JI)V",
@@ -1562,7 +1562,7 @@ impl NotificationManagerAndroid {
         source_mac_address: UwbAddress,
         max_sdu_size_len: u8,
         max_sdu_size_value: u8,
-    ) -> Result<JObject, JNIError> {
+    ) -> Result<JObject<'_>, JNIError> {
         let source_address_jbytearray = match source_mac_address {
             UwbAddress::Short(a) => self.env.byte_array_from_slice(&a)?,
             UwbAddress::Extended(a) => self.env.byte_array_from_slice(&a)?,
