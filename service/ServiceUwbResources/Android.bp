@@ -20,6 +20,11 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
+filegroup {
+    name: "preinstalled-packages-com.android.uwb.resources.xml",
+    srcs: ["preinstalled-packages-com.android.uwb.resources.xml"],
+}
+
 android_app {
     name: "ServiceUwbResources",
     package_name: "com.android.uwb.resources",
@@ -34,6 +39,7 @@ android_app {
         "com.android.uwb",
     ],
     certificate: ":com.android.uwb.resources.certificate",
+    preinstall_allowlist: ":preinstalled-packages-com.android.uwb.resources.xml",
     updatable: true,
 }
 
