@@ -129,8 +129,6 @@ public class UwbCountryCodeTest {
      */
     @Before
     public void setUp() throws Exception {
-        // TODO(b/498155019): Fix test and re-enable
-        Assume.assumeTrue("Skipping unconditionally", false);
         Assume.assumeTrue("Skipping for SDK <= Baklava", isAtLeastC());
         MockitoAnnotations.initMocks(this);
         mTestLooper = new TestLooper();
@@ -512,7 +510,8 @@ public class UwbCountryCodeTest {
         mUwbCountryCode.initialize();
 
         verify(mLocationManager).requestLocationUpdates(
-                anyString(), anyLong(), anyFloat(), mLocationListenerCaptor.capture());
+                anyString(), anyLong(), anyFloat(), mLocationListenerCaptor.capture(),
+                any(Looper.class));
         mLocationListenerCaptor.getValue().onLocationChanged(mLocation);
         verify(mNativeUwbManager).setCountryCode(
                 DEFAULT_COUNTRY_CODE.getBytes(StandardCharsets.UTF_8));
@@ -523,7 +522,8 @@ public class UwbCountryCodeTest {
     public void testChangeInLocationCountryCode() {
         mUwbCountryCode.initialize();
         verify(mLocationManager).requestLocationUpdates(
-                anyString(), anyLong(), anyFloat(), mLocationListenerCaptor.capture());
+                anyString(), anyLong(), anyFloat(), mLocationListenerCaptor.capture(),
+                any(Looper.class));
         mLocationListenerCaptor.getValue().onLocationChanged(mLocation);
         verify(mGeocoder).getFromLocation(
                 anyDouble(), anyDouble(), anyInt(), mGeocodeListenerCaptor.capture());
@@ -549,7 +549,8 @@ public class UwbCountryCodeTest {
                 TEST_COUNTRY_CODE.getBytes(StandardCharsets.UTF_8));
         verify(mListener).onCountryCodeChanged(STATUS_CODE_OK, TEST_COUNTRY_CODE);
         verify(mLocationManager).requestLocationUpdates(
-                anyString(), anyLong(), anyFloat(), mLocationListenerCaptor.capture());
+                anyString(), anyLong(), anyFloat(), mLocationListenerCaptor.capture(),
+                any(Looper.class));
         mLocationListenerCaptor.getValue().onLocationChanged(mLocation);
         verify(mGeocoder).getFromLocation(
                 anyDouble(), anyDouble(), anyInt(), mGeocodeListenerCaptor.capture());
