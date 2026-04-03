@@ -1374,9 +1374,6 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
 
                         // Set country code on every enable (example: for the scenario when the
                         // country code was determined/changed while the UWB stack was disabled).
-                        //
-                        // TODO(b/255977441): Handle the case when the countryCode is valid and
-                        // setting the country code returned an error by doing a UWBS reset.
                         Pair<Integer, String> setCountryCodeResult =
                                 mUwbCountryCode.setCountryCode(true);
                         Optional<Integer> setCountryCodeStatus =
