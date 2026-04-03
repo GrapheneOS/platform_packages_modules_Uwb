@@ -28,6 +28,9 @@ import static com.google.uwb.support.ccc.CccParams.HOPPING_SEQUENCE_DEFAULT;
 import static com.google.uwb.support.ccc.CccParams.PULSE_SHAPE_SYMMETRICAL_ROOT_RAISED_COSINE;
 import static com.google.uwb.support.ccc.CccParams.SLOTS_PER_ROUND_6;
 import static com.google.uwb.support.ccc.CccParams.UWB_CHANNEL_9;
+import static com.google.uwb.support.fira.FiraParams.ANTENNA_MODE_DIRECTIONAL;
+import static com.google.uwb.support.fira.FiraParams.ANTENNA_MODE_OMNI;
+import static com.google.uwb.support.fira.FiraParams.ANTENNA_MODE_UNSET;
 import static com.google.uwb.support.fira.FiraParams.AOA_RESULT_REQUEST_MODE_NO_AOA_REPORT;
 import static com.google.uwb.support.fira.FiraParams.AOA_RESULT_REQUEST_MODE_REQ_AOA_RESULTS;
 import static com.google.uwb.support.fira.FiraParams.AOA_RESULT_REQUEST_MODE_REQ_AOA_RESULTS_AZIMUTH_ONLY;
@@ -836,6 +839,15 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                 case "--in-band-termination-attempt-count" -> {
                     int inBandTerminationAttemptCount = Integer.parseInt(getNextArgRequired());
                     builder.setInBandTerminationAttemptCount(inBandTerminationAttemptCount);
+                }
+                case "--antenna-mode" -> {
+                    String antennaMode = getNextArgRequired();
+                    switch (antennaMode) {
+                        case "omni" -> builder.setAntennaMode((byte) ANTENNA_MODE_OMNI);
+                        case "directional" -> builder.setAntennaMode((byte) ANTENNA_MODE_DIRECTIONAL);
+                        case "unset" -> builder.setAntennaMode((byte) ANTENNA_MODE_UNSET);
+                        default -> builder.setAntennaMode((byte) Integer.parseInt(antennaMode));
+                    }
                 }
                 default -> throw new IllegalArgumentException("Unsupported option: " + option);
             }
@@ -1843,6 +1855,7 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                 + "    [--max-ranging-round-retries <int>]\n"
                 + "    [--max-number-of-measurements <int>]\n"
                 + "    [--in-band-termination-attempt-count <int>]\n"
+                + "    [--antenna-mode omni|directional|unset](antenna-mode, default = unset)\n"
                 + ""
                 + "    Starts a FiRa ranging session with the provided params."
                 + " Note: default behavior is to cache the latest ranging reports which can be"
