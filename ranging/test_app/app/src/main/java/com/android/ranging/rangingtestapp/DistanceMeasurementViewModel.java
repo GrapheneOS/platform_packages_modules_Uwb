@@ -48,6 +48,12 @@ public class DistanceMeasurementViewModel extends AndroidViewModel {
     private final DistanceMeasurementManager
             mDistanceMeasurementManager;
 
+    private final MutableLiveData<List<String>> mSupportedTechnologies = new MutableLiveData<>();
+
+    LiveData<List<String>> getSupportedTechnologiesLiveData() {
+        return mSupportedTechnologies;
+    }
+
     public static class Factory implements ViewModelProvider.Factory {
         private Activity mActivity;
         private BleConnection mBleConnection;
@@ -145,6 +151,11 @@ public class DistanceMeasurementViewModel extends AndroidViewModel {
                 @Override
                 public void onDistanceResult(int technology, double distanceMeters) {
                     mDistanceResult.postValue(new DistanceResult(technology, distanceMeters));
+                }
+
+                @Override
+                public void onCapabilitiesChanged(List<String> technologies) {
+                    mSupportedTechnologies.postValue(technologies);
                 }
             };
 }

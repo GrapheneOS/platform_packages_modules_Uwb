@@ -162,7 +162,26 @@ public class InitiatorFragment extends Fragment {
                                             + " m");
                         });
 
-        mTechnologyArrayAdapter.addAll(mDistanceMeasurementViewModel.getSupportedTechnologies());
+        mDistanceMeasurementViewModel
+                .getSupportedTechnologiesLiveData()
+                .observe(
+                        getViewLifecycleOwner(),
+                        technologies -> {
+                            String currentSelection =
+                                    mSpinnerTechnology.getSelectedItem() != null
+                                            ? mSpinnerTechnology.getSelectedItem().toString()
+                                            : null;
+
+                            mTechnologyArrayAdapter.clear();
+                            mTechnologyArrayAdapter.addAll(technologies);
+
+                            if (currentSelection != null) {
+                                int index = mTechnologyArrayAdapter.getPosition(currentSelection);
+                                if (index >= 0) {
+                                    mSpinnerTechnology.setSelection(index);
+                                }
+                            }
+                        });
         mFreqArrayAdapter.addAll(mDistanceMeasurementViewModel.getMeasurementFreqs());
         mDurationArrayAdapter.addAll(mDistanceMeasurementViewModel.getMeasurementDurations());
         mButton.setOnClickListener(
