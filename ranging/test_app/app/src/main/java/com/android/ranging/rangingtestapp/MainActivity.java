@@ -52,16 +52,19 @@ public class MainActivity extends AppCompatActivity {
 
         DrawerLayout drawerLayout = findViewById(R.id.drawer_layout);
         NavHostFragment navHostFragment =
-                (NavHostFragment) getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
+                (NavHostFragment)
+                        getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
         NavController navController = navHostFragment.getNavController();
         NavigationView navView = findViewById(R.id.nav_view);
 
-        mAppBarConfiguration = new AppBarConfiguration.Builder(
-                R.id.navigation_initiator,
-                R.id.navigation_responder,
-                R.id.navigation_ios_accessory)
-                .setOpenableLayout(drawerLayout)
-                .build();
+        mAppBarConfiguration =
+                new AppBarConfiguration.Builder(
+                                R.id.navigation_initiator,
+                                R.id.navigation_responder,
+                                R.id.navigation_ios_accessory,
+                                R.id.navigation_dl_tdoa)
+                        .setOpenableLayout(drawerLayout)
+                        .build();
 
         NavigationUI.setupActionBarWithNavController(this, navController, mAppBarConfiguration);
         NavigationUI.setupWithNavController(navView, navController);
@@ -99,28 +102,32 @@ public class MainActivity extends AppCompatActivity {
             public void onTabReselected(TabLayout.Tab tab) {}
         });
 
-        navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
-            int destinationId = destination.getId();
-            Fragment configFragment = null;
-            if (destinationId == R.id.navigation_initiator) {
-                configFragment = new InitiatorConfigurationFragment();
-            } else if (destinationId == R.id.navigation_responder) {
-                configFragment = new ResponderConfigurationFragment();
-            }
+        navController.addOnDestinationChangedListener(
+                (controller, destination, arguments) -> {
+                    int destinationId = destination.getId();
+                    Fragment configFragment = null;
+                    if (destinationId == R.id.navigation_initiator) {
+                        configFragment = new InitiatorConfigurationFragment();
+                    } else if (destinationId == R.id.navigation_responder) {
+                        configFragment = new ResponderConfigurationFragment();
+                    } else if (destinationId == R.id.navigation_dl_tdoa) {
+                        configFragment = new DlTdoaConfigurationFragment();
+                    }
 
-            if (configFragment != null) {
-                getSupportFragmentManager().beginTransaction()
-                        .replace(R.id.config_fragment_container, configFragment)
-                        .commit();
-                if (tabLayout.getTabCount() == 2) {
-                    tabLayout.addTab(tabLayout.newTab().setText("Config"), 1);
-                }
-            } else {
-                if (tabLayout.getTabCount() == 3) {
-                    tabLayout.removeTabAt(1);
-                }
-            }
-        });
+                    if (configFragment != null) {
+                        getSupportFragmentManager()
+                                .beginTransaction()
+                                .replace(R.id.config_fragment_container, configFragment)
+                                .commit();
+                        if (tabLayout.getTabCount() == 2) {
+                            tabLayout.addTab(tabLayout.newTab().setText("Config"), 1);
+                        }
+                    } else {
+                        if (tabLayout.getTabCount() == 3) {
+                            tabLayout.removeTabAt(1);
+                        }
+                    }
+                });
 
         requestPermissions();
     }

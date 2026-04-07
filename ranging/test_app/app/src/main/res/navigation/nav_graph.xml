@@ -34,4 +34,16 @@
       android:name="com.android.ranging.rangingtestapp.IosAccessoryFragment"
       android:label="iOS Accessory"
       tools:layout="@layout/fragment_ios_accessory" />
+
+  <fragment
+      android:id="@+id/navigation_dl_tdoa"
+      android:name="com.android.ranging.rangingtestapp.DlTdoaFragment"
+      android:label="@string/dl_tdoa"
+      tools:layout="@layout/fragment_dl_tdoa" />
+
+  <fragment
+      android:id="@+id/navigation_dl_tdoa_configuration"
+      android:name="com.android.ranging.rangingtestapp.DlTdoaConfigurationFragment"
+      android:label="@string/dl_tdoa_configuration"
+      tools:layout="@layout/fragment_dl_tdoa_configuration" />
 </navigation>

@@ -37,7 +37,7 @@ import java.util.Set;
 
 /** Utility class to hold ranging params shared across peer devices */
 public class ConfigurationParameters {
-    private static String PREF_CONFIG = "PrefConfig";
+    private static String sPrefConfig = "PrefConfig";
 
     public Global global;
     public Uwb uwb;
@@ -46,9 +46,17 @@ public class ConfigurationParameters {
     public WifiNanRtt wifiNanRtt;
     public WifiPd wifiPd;
     public Oob oob;
+    public DlTdoa dlTdoa;
 
-    private ConfigurationParameters(Global global, Uwb uwb, BleCs bleCs, BleRssi bleRssi,
-            WifiNanRtt wifiNanRtt, WifiPd wifiPd, Oob oob) {
+    private ConfigurationParameters(
+            Global global,
+            Uwb uwb,
+            BleCs bleCs,
+            BleRssi bleRssi,
+            WifiNanRtt wifiNanRtt,
+            WifiPd wifiPd,
+            Oob oob,
+            DlTdoa dlTdoa) {
         this.global = global;
         this.uwb = uwb;
         this.bleCs = bleCs;
@@ -56,6 +64,7 @@ public class ConfigurationParameters {
         this.wifiNanRtt = wifiNanRtt;
         this.wifiPd = wifiPd;
         this.oob = oob;
+        this.dlTdoa = dlTdoa;
     }
 
     private ConfigurationParameters(boolean isResponder) {
@@ -66,10 +75,11 @@ public class ConfigurationParameters {
         wifiNanRtt = new WifiNanRtt();
         wifiPd = new WifiPd();
         oob = new Oob();
+        dlTdoa = new DlTdoa();
     }
 
     public void saveInstance(Context context) {
-        SharedPreferences pref = context.getSharedPreferences(PREF_CONFIG, Context.MODE_PRIVATE);
+        SharedPreferences pref = context.getSharedPreferences(sPrefConfig, Context.MODE_PRIVATE);
         SharedPreferences.Editor prefEditor = pref.edit();
         global.toPref(prefEditor);
         uwb.toPref(prefEditor);
@@ -78,11 +88,12 @@ public class ConfigurationParameters {
         wifiNanRtt.toPref(prefEditor);
         wifiPd.toPref(prefEditor);
         oob.toPref(prefEditor);
+        dlTdoa.toPref(prefEditor);
         prefEditor.apply();
     }
 
     public static ConfigurationParameters resetInstance(Context context, boolean isResponder) {
-        SharedPreferences pref = context.getSharedPreferences(PREF_CONFIG, Context.MODE_PRIVATE);
+        SharedPreferences pref = context.getSharedPreferences(sPrefConfig, Context.MODE_PRIVATE);
         SharedPreferences.Editor prefEditor = pref.edit();
         prefEditor.clear();
         prefEditor.apply();
@@ -90,7 +101,7 @@ public class ConfigurationParameters {
     }
 
     public static ConfigurationParameters restoreInstance(Context context, boolean isResponder) {
-        SharedPreferences pref = context.getSharedPreferences(PREF_CONFIG, Context.MODE_PRIVATE);
+        SharedPreferences pref = context.getSharedPreferences(sPrefConfig, Context.MODE_PRIVATE);
         return new ConfigurationParameters(
                 Global.fromPref(pref, isResponder),
                 Uwb.fromPref(pref, isResponder),
@@ -98,7 +109,8 @@ public class ConfigurationParameters {
                 BleRssi.fromPref(pref, isResponder),
                 WifiNanRtt.fromPref(pref, isResponder),
                 WifiPd.fromPref(pref, isResponder),
-                Oob.fromPref(pref, isResponder));
+                Oob.fromPref(pref, isResponder),
+                DlTdoa.fromPref(pref, isResponder));
     }
 
     public static class BaseTechConfig {
@@ -168,7 +180,8 @@ public class ConfigurationParameters {
             prefEditor.putInt("configId", configId);
             prefEditor.putInt("sessionId", sessionId);
             prefEditor.putString("deviceAddress", new String(deviceAddress.getAddressBytes()));
-            prefEditor.putString("peerDeviceAddress", new String(peerDeviceAddress.getAddressBytes()));
+            prefEditor.putString(
+                    "peerDeviceAddress", new String(peerDeviceAddress.getAddressBytes()));
         }
 
         public static Uwb fromPref(SharedPreferences pref, boolean isResponder) {
@@ -287,8 +300,10 @@ public class ConfigurationParameters {
                     pref.getString("deviceIk", HexFormat.of().formatHex(wifiPd.deviceIk)));
             wifiPd.password = pref.getString("password", wifiPd.password);
             wifiPd.preambleType = pref.getInt("preambleType", wifiPd.preambleType);
-            wifiPd.isResponder80211azNtbSupported = pref.getBoolean("isResponder80211azNtbSupported",
-                    wifiPd.isResponder80211azNtbSupported);
+            wifiPd.isResponder80211azNtbSupported =
+                    pref.getBoolean(
+                            "isResponder80211azNtbSupported",
+                            wifiPd.isResponder80211azNtbSupported);
             wifiPd.channelWidth = pref.getInt("channelWidth", wifiPd.channelWidth);
             return wifiPd;
         }
@@ -324,6 +339,7 @@ public class ConfigurationParameters {
 
         /**
          * To pref
+         *
          * @param prefEditor
          */
         public void toPref(SharedPreferences.Editor prefEditor) {
@@ -334,6 +350,49 @@ public class ConfigurationParameters {
                 strTechFilter.add(String.valueOf(techId));
             }
             prefEditor.putStringSet("techFilter", new HashSet<>(strTechFilter));
+        }
+    }
+
+    public static class DlTdoa extends BaseTechConfig {
+        public static final int SCAN_TYPE_WIFI = 0;
+        public static final int SCAN_TYPE_BLE = 1;
+
+        public int scanType = SCAN_TYPE_BLE;
+        public String wifiSsid = "TEST-SSID";
+        public String bleUuid = "0000FFF3-0000-1000-8000-00805F9B34FB";
+        public String rangingRoundIndexes = "[0, 1]";
+
+        public DlTdoa() {
+            super(RangingParameters.Technology.UWB);
+        }
+
+        /**
+         * Saves this configuration to shared preferences.
+         *
+         * @param prefEditor The editor to write preferences to.
+         */
+        public void toPref(SharedPreferences.Editor prefEditor) {
+            prefEditor.putInt("dlTdoaScanType", scanType);
+            prefEditor.putString("dlTdoaWifiSsid", wifiSsid);
+            prefEditor.putString("dlTdoaBleUuid", bleUuid);
+            prefEditor.putString("dlTdoaRangingRoundIndexes", rangingRoundIndexes);
+        }
+
+        /**
+         * Creates a new configuration instance initialized with values from shared preferences.
+         *
+         * @param pref The shared preferences to read values from.
+         * @param isResponder True if reading preferences for a responder, false otherwise.
+         * @return A newly populated DlTdoa configuration object.
+         */
+        public static DlTdoa fromPref(SharedPreferences pref, boolean isResponder) {
+            DlTdoa dlTdoa = new DlTdoa();
+            dlTdoa.scanType = pref.getInt("dlTdoaScanType", dlTdoa.scanType);
+            dlTdoa.wifiSsid = pref.getString("dlTdoaWifiSsid", dlTdoa.wifiSsid);
+            dlTdoa.bleUuid = pref.getString("dlTdoaBleUuid", dlTdoa.bleUuid);
+            dlTdoa.rangingRoundIndexes =
+                    pref.getString("dlTdoaRangingRoundIndexes", dlTdoa.rangingRoundIndexes);
+            return dlTdoa;
         }
     }
 }

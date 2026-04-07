@@ -1,5 +1,5 @@
 <resources>
-  <string name="app_name">RangingTestApp</string>
+  <string name="app_name">Ranging Test App</string>
   <string name="initiator">Initiator</string>
   <string name="responder">Responder</string>
   <string name="ios_accessory">iOS Accessory</string>
@@ -19,4 +19,6 @@
   <string name="bond_message">Devices should be bonded for Channel Sounding</string>
   <string name="bond_create">Create bond</string>
   <string name="bond_ignore">Ignore</string>
+  <string name="dl_tdoa">DL-TDOA</string>
+  <string name="dl_tdoa_configuration">DL-TDOA Config</string>
 </resources>

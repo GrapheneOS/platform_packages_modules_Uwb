@@ -21,4 +21,11 @@
                    android:title="iOS Accessory" />
           </menu>
      </item>
+     <item android:title="@string/dl_tdoa">
+          <menu>
+               <item android:id="@+id/navigation_dl_tdoa"
+                   android:icon="@drawable/ic_beacon"
+                   android:title="@string/dl_tdoa"/>
+          </menu>
+     </item>
 </menu>
