@@ -83,10 +83,14 @@ class DistanceMeasurementManager {
         mRangingManager = mActivity.getApplication().getSystemService(RangingManager.class);
         mHandler = new Handler(getMainLooper());
         mExecutor = Executors.newSingleThreadExecutor();
-        mRangingManager.registerCapabilitiesCallback(mExecutor, (capabilities -> {
-            mRangingCapabilities.set(capabilities);
-            mCapabilitiesCountDownLatch.countDown();
-        }));
+        mRangingManager.registerCapabilitiesCallback(
+                mExecutor,
+                (capabilities -> {
+                    mRangingCapabilities.set(capabilities);
+                    mCapabilitiesCountDownLatch.countDown();
+                    List<String> techs = getSupportedTechnologies();
+                    mHandler.post(() -> mCallback.onCapabilitiesChanged(techs));
+                }));
     }
 
     void setTargetDevice(BluetoothDevice targetDevice) {
@@ -291,5 +295,7 @@ class DistanceMeasurementManager {
         void onStop();
 
         void onDistanceResult(int technology, double distanceMeters);
+
+        default void onCapabilitiesChanged(List<String> technologies) {}
     }
 }
