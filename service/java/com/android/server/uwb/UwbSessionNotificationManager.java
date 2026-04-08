@@ -874,8 +874,6 @@ public class UwbSessionNotificationManager {
             sessionId = openSessionParams.getSessionId();
         }
 
-        // TODO(b/256734264): The unit tests are currently not checking for this field, as
-        //  RangingReport.equals() does not compare it.
         PersistableBundle rangingReportMetadata = new RangingReportMetadata.Builder()
                 .setSessionId(sessionId)
                 .setRawNtfData(rangingData.getRawNtfData())
