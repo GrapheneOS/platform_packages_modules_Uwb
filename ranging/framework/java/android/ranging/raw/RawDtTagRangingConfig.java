@@ -105,4 +105,12 @@ public final class RawDtTagRangingConfig extends RangingConfig implements Parcel
             return new RawDtTagRangingConfig(this);
         }
     }
+
+    @Override
+    public String toString() {
+        return "RawDtTagRangingConfig{ "
+                + "mTagDevice="
+                + mTagDevice
+                + " }";
+    }
 }
