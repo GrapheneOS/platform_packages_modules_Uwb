@@ -36,9 +36,11 @@ import static com.google.uwb.support.fira.FiraParams.AOA_RESULT_REQUEST_MODE_REQ
 import static com.google.uwb.support.fira.FiraParams.AOA_RESULT_REQUEST_MODE_REQ_AOA_RESULTS_AZIMUTH_ONLY;
 import static com.google.uwb.support.fira.FiraParams.AOA_RESULT_REQUEST_MODE_REQ_AOA_RESULTS_ELEVATION_ONLY;
 import static com.google.uwb.support.fira.FiraParams.AOA_RESULT_REQUEST_MODE_REQ_AOA_RESULTS_INTERLEAVED;
+import static com.google.uwb.support.fira.FiraParams.CONTENTION_BASED_RANGING;
 import static com.google.uwb.support.fira.FiraParams.BPRF_PHR_DATA_RATE_6M81;
 import static com.google.uwb.support.fira.FiraParams.BPRF_PHR_DATA_RATE_850K;
 import static com.google.uwb.support.fira.FiraParams.HOPPING_MODE_DISABLE;
+import static com.google.uwb.support.fira.FiraParams.MIN_CAP_SIZE;
 import static com.google.uwb.support.fira.FiraParams.MULTICAST_LIST_UPDATE_ACTION_ADD;
 import static com.google.uwb.support.fira.FiraParams.MULTICAST_LIST_UPDATE_ACTION_DELETE;
 import static com.google.uwb.support.fira.FiraParams.MULTI_NODE_MODE_MANY_TO_MANY;
@@ -58,9 +60,11 @@ import static com.google.uwb.support.fira.FiraParams.RANGING_DEVICE_ROLE_RESPOND
 import static com.google.uwb.support.fira.FiraParams.RANGING_DEVICE_TYPE_CONTROLEE;
 import static com.google.uwb.support.fira.FiraParams.RANGING_DEVICE_TYPE_CONTROLLER;
 import static com.google.uwb.support.fira.FiraParams.RANGING_DEVICE_TYPE_DT_TAG;
+import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED;
 import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_DL_TDOA;
 import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_DS_TWR_DEFERRED_MODE;
 import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_DS_TWR_NON_DEFERRED_MODE;
+import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_ESS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED;
 import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_SS_TWR_DEFERRED_MODE;
 import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_SS_TWR_NON_DEFERRED_MODE;
 import static com.google.uwb.support.fira.FiraParams.RFRAME_CONFIG_SP1;
@@ -137,7 +141,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Interprets and executes 'adb shell cmd uwb [args]'.
+ * Interprets and executes 'adb shell cmd uwb <command> [args]'.
  *
  * To add new commands:
  * - onCommand: Add a case "<command>" execute. Return a 0
@@ -146,6 +150,25 @@ import java.util.concurrent.TimeoutException;
  *
  * Permissions: currently root permission is required for some commands. Others will
  * enforce the corresponding API permissions.
+ *
+ * Usage:
+ * $ adb shell cmd uwb <command> [args]
+ *
+ * Example: Contention-based ranging session (Controller)
+ * $ adb shell cmd uwb start-contention-ranging-session \
+ *     --session-id 305419896 --channel-number 9 --device-type controller \
+ *     --round-usage ss-twr-non-deferred --slots-per-ranging-round 10 \
+ *     --slot-duration-rstu 2400 --ranging-interval-ms 1000 \
+ *     --preamble-code-index 12 --sts-iv 334455667788 --vendor-id 2211 \
+ *     --device-address 258
+ *
+ * Example: Contention-based ranging session (Controlee)
+ * $ adb shell cmd uwb start-contention-ranging-session \
+ *     --session-id 305419896 --channel-number 9 --device-type controlee \
+ *     --round-usage ss-twr-non-deferred --slots-per-ranging-round 10 \
+ *     --slot-duration-rstu 2400 --ranging-interval-ms 1000 \
+ *     --preamble-code-index 12 --sts-iv 334455667788 --vendor-id 2211 \
+ *     --device-address 772
  */
 public class UwbShellCommand extends BasicShellCommandHandler {
     @VisibleForTesting
@@ -170,6 +193,7 @@ public class UwbShellCommand extends BasicShellCommandHandler {
             "disable-uwb-hw",
             "simulate-app-state-change",
             "start-fira-ranging-session",
+            "start-contention-ranging-session",
             "start-dl-tdoa-ranging-session",
             "start-ccc-ranging-session",
             "start-aliro-ranging-session",
@@ -201,6 +225,27 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                     .setDestAddressList(Arrays.asList(UwbAddress.fromBytes(new byte[] { 0x4, 0x6})))
                     .setMultiNodeMode(MULTI_NODE_MODE_UNICAST)
                     .setRangingRoundUsage(RANGING_ROUND_USAGE_DS_TWR_DEFERRED_MODE)
+                    .setVendorId(new byte[]{0x8, 0x7})
+                    .setStaticStsIV(new byte[]{0x1, 0x2, 0x3, 0x4, 0x5, 0x6});
+
+    @VisibleForTesting
+    public static final FiraOpenSessionParams.Builder DEFAULT_CONTENTION_OPEN_RANGING_PARAMS =
+            new FiraOpenSessionParams.Builder()
+                    // Static parameters for Contention-based ranging
+                    .setProtocolVersion(FiraParams.PROTOCOL_VERSION_2_0)
+                    .setSessionType(FiraParams.SESSION_TYPE_RANGING)
+                    .setScheduledMode(CONTENTION_BASED_RANGING)
+                    .setMultiNodeMode(MULTI_NODE_MODE_ONE_TO_MANY)
+                    .setRframeConfig(RFRAME_CONFIG_SP1) // shall use SP1 as the RFRAME Configuration
+                    .setHasRangingControlPhase(true) // the RCP and RIP shall be merged into the RIP
+                    // Dynamic parameters for Contention-based ranging
+                    .setSessionId(1)
+                    .setChannelNumber(9)
+                    .setDeviceType(RANGING_DEVICE_TYPE_CONTROLLER)
+                    .setDeviceRole(RANGING_DEVICE_ROLE_INITIATOR)
+                    .setDeviceAddress(UwbAddress.fromBytes(new byte[] {0x4, 0x6}))
+                    .setRangingRoundUsage(
+                            RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED)
                     .setVendorId(new byte[]{0x8, 0x7})
                     .setStaticStsIV(new byte[]{0x1, 0x2, 0x3, 0x4, 0x5, 0x6});
 
@@ -870,6 +915,100 @@ public class UwbShellCommand extends BasicShellCommandHandler {
         startRangingSession(
                 firaOpenSessionParams.first, null, firaOpenSessionParams.first.getSessionId(),
                 firaOpenSessionParams.second, pw);
+    }
+
+    private Pair<FiraOpenSessionParams, Boolean> buildContentionRangingOpenSessionParams() {
+        boolean shouldBlockCall = false;
+        FiraOpenSessionParams.Builder builder = DEFAULT_CONTENTION_OPEN_RANGING_PARAMS;
+        for (String option = getNextOption(); option != null; option = getNextOption()) {
+            switch (option) {
+                case "-b", "--blocking" -> shouldBlockCall = true;
+                case "-i", "--session-id" ->
+                        builder.setSessionId(Integer.parseInt(getNextArgRequired()));
+                case "-c", "--channel-number" ->
+                        builder.setChannelNumber(Integer.parseInt(getNextArgRequired()));
+                case "-t", "--device-type" -> {
+                    String type = getNextArgRequired();
+                    // The Controller shall always assume the role of the Initiator and the
+                    // Controlees shall always assume the role of the Responders.
+                    switch (type) {
+                        case "controller" -> {
+                            builder.setDeviceType(RANGING_DEVICE_TYPE_CONTROLLER);
+                            builder.setDeviceRole(RANGING_DEVICE_ROLE_INITIATOR);
+                        }
+                        case "controlee" -> {
+                            builder.setDeviceType(RANGING_DEVICE_TYPE_CONTROLEE);
+                            builder.setDeviceRole(RANGING_DEVICE_ROLE_RESPONDER);
+                        }
+                        default ->
+                                throw new IllegalArgumentException("Unknown device type: " + type);
+                    }
+                }
+                case "-u", "--round-usage" -> {
+                    String usage = getNextArgRequired();
+                    switch (usage) {
+                        case "ss-twr-non-deferred" -> builder.setRangingRoundUsage(
+                                RANGING_ROUND_USAGE_SS_TWR_NON_DEFERRED_MODE);
+                        case "ds-twr-non-deferred" -> builder.setRangingRoundUsage(
+                                RANGING_ROUND_USAGE_DS_TWR_NON_DEFERRED_MODE);
+                        case "ess-twr-non-deferred" -> builder.setRangingRoundUsage(
+                                RANGING_ROUND_USAGE_ESS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED);
+                        case "ads-twr-non-deferred" -> builder.setRangingRoundUsage(
+                                RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED);
+                        default ->
+                                throw new IllegalArgumentException("Unknown round usage: " + usage);
+                    }
+                }
+                case "-s", "--slots-per-ranging-round" -> {
+                    int slotsPerRangingRound = Integer.parseInt(getNextArgRequired());
+                    builder.setSlotsPerRangingRound(slotsPerRangingRound);
+                    // Update CAP_SIZE_RANGE to be (slotsPerRangingRound - 1, MIN_CAP_SIZE)
+                    builder.setCapSize(new byte[]{(byte) (slotsPerRangingRound - 1), MIN_CAP_SIZE});
+                }
+                case "-h", "--slot-duration-rstu" ->
+                        builder.setSlotDurationRstu(Integer.parseInt(getNextArgRequired()));
+                case "-l", "--ranging-interval-ms" ->
+                        builder.setRangingIntervalMs(Integer.parseInt(getNextArgRequired()));
+                case "-d", "--preamble-code-index" ->
+                        builder.setPreambleCodeIndex(Integer.parseInt(getNextArgRequired()));
+                case "-g", "--sts-iv" -> {
+                    String staticSTSIV = getNextArgRequired();
+                    if (staticSTSIV.length() == 12) {
+                        builder.setStaticStsIV(
+                                BaseEncoding.base16().decode(Ascii.toUpperCase(staticSTSIV)));
+                    } else {
+                        throw new IllegalArgumentException("staticSTSIV expecting 6 bytes");
+                    }
+                }
+                case "-v", "--vendor-id" -> {
+                    String vendorId = getNextArgRequired();
+                    if (vendorId.length() == 4) {
+                        builder.setVendorId(
+                                BaseEncoding.base16().decode(Ascii.toUpperCase(vendorId)));
+                    } else {
+                        throw new IllegalArgumentException("vendorId expecting 2 bytes");
+                    }
+                }
+                case "-a", "--device-address" ->
+                        builder.setDeviceAddress(
+                                UwbAddress.fromBytes(
+                                        ByteBuffer.allocate(SHORT_ADDRESS_BYTE_LENGTH)
+                                                .putShort(Short.parseShort(getNextArgRequired()))
+                                                .array()));
+                default -> throw new IllegalArgumentException("Unsupported option: " + option);
+            }
+        }
+        return Pair.create(builder.build(), shouldBlockCall);
+    }
+
+    private void startContentionRangingSession(PrintWriter pw) throws Exception {
+        GenericSpecificationParams specificationParams =
+                mUwbServiceCore.getCachedSpecificationParams(mUwbService.getDefaultChipId());
+        Pair<FiraOpenSessionParams, Boolean> openSessionParams =
+                buildContentionRangingOpenSessionParams();
+        startRangingSession(
+                openSessionParams.first, null, openSessionParams.first.getSessionId(),
+                openSessionParams.second, pw);
     }
 
     private static class ShellDlTdoaOpenSessionParams {
@@ -1641,6 +1780,9 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                 case "start-fira-ranging-session":
                     startFiraRangingSession(pw);
                     return 0;
+                case "start-contention-ranging-session":
+                    startContentionRangingSession(pw);
+                    return 0;
                 case "start-ccc-ranging-session":
                     startCccRangingSession(pw);
                     return 0;
@@ -1867,6 +2009,23 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                 + "    Starts a FiRa ranging session with the provided params."
                 + " Note: default behavior is to cache the latest ranging reports which can be"
                 + " retrieved using |get-ranging-session-reports|");
+        pw.print("""
+                  start-contention-ranging-session
+                    [-b blocking call](block)
+                    [-i <sessionId>](session-id)
+                    [-c <channel>](channel-number)
+                    [-t controller|controlee](device-type)
+                    [-u ss-twr-non-deferred|ds-twr-non-deferred|ess-twr-non-deferred|\
+                ads-twr-non-deferred](round-usage)
+                    [-s <slots-per-ranging-round>](slots-per-ranging-round)
+                    [-h <slot-duration-rstu>(slot-duration-rstu, default=2400)
+                    [-l <ranging-interval-ms>](ranging-interval-ms)
+                    [-d <preambleCodeIndex>](preamble-code-index)
+                    [-g <staticStsIV>(sts-iv: staticStsIV 6-bytes)
+                    [-v <staticStsVendorId>(vendor-id: staticStsVendorId 2-bytes)
+                    [-a <deviceAddress>](device-address)
+                    Starts a FiRa Contention-based ranging session.
+                """);
         pw.print("""
                   start-dl-tdoa-ranging-session
                     [-b blocking call](block)

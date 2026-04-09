@@ -183,8 +183,10 @@ public abstract class FiraParams extends Params {
                 RANGING_ROUND_USAGE_DS_TWR_DEFERRED_MODE,
                 RANGING_ROUND_USAGE_SS_TWR_NON_DEFERRED_MODE,
                 RANGING_ROUND_USAGE_DS_TWR_NON_DEFERRED_MODE,
-                RANGING_ROUND_USAGE_OWR_AOA_MEASUREMENT,
                 RANGING_ROUND_USAGE_DL_TDOA,
+                RANGING_ROUND_USAGE_OWR_AOA_MEASUREMENT,
+                RANGING_ROUND_USAGE_ESS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED,
+                RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED,
                 RANGING_ROUND_USAGE_DATA_TRANSFER_MODE,
                 RANGING_ROUND_USAGE_HYBRID_RANGING_MODE,
             })
@@ -210,6 +212,12 @@ public abstract class FiraParams extends Params {
 
     /** OWR for AoA measurement */
     public static final int RANGING_ROUND_USAGE_OWR_AOA_MEASUREMENT = 6;
+
+    /** Enhanced single-sided two-way ranging, non-deferred, contention-based */
+    public static final int RANGING_ROUND_USAGE_ESS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED = 7;
+
+    /** Alternative double-sided two-way ranging, non-deferred, contention-based */
+    public static final int RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED = 8;
 
     /** Data transfer mode */
     public static final int RANGING_ROUND_USAGE_DATA_TRANSFER_MODE = 9;

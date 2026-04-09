@@ -361,11 +361,12 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
                 == UwbSession.RANGING_RESULT_ERROR_NO_TIMEOUT) {
             return;
         }
-
-        boolean isDeviceControllerOfTwoWayRangingSession = rangingData.getRangingMeasuresType()
-                == UwbUciConstants.RANGING_MEASUREMENT_TYPE_TWO_WAY
-                && uwbSession.getDeviceType() == DEVICE_TYPE_CONTROLLER;
-        if (isDeviceControllerOfTwoWayRangingSession) {
+        boolean needsPerControleeErrorTimeout =
+                uwbSession.getDeviceType() == DEVICE_TYPE_CONTROLLER
+                        && uwbSession.getScheduledMode() == FiraParams.TIME_SCHEDULED_RANGING
+                        && rangingData.getRangingMeasuresType()
+                                == UwbUciConstants.RANGING_MEASUREMENT_TYPE_TWO_WAY;
+        if (needsPerControleeErrorTimeout) {
             handlePerControleeErrorStreakTimers(rangingData, uwbSession);
         } else {
             handlePerSessionErrorStreakTimer(rangingData, uwbSession);
