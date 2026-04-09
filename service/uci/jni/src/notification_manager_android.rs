@@ -2056,17 +2056,16 @@ impl NotificationManagerBuilder for NotificationManagerAndroidBuilder {
     type NotificationManager = NotificationManagerAndroid;
 
     fn build(self) -> Option<Self::NotificationManager> {
-        if let Ok(env) = self.vm.attach_current_thread() {
-            Some(NotificationManagerAndroid {
+        match self.vm.attach_current_thread() {
+            Ok(env) => Some(NotificationManagerAndroid {
                 chip_id: self.chip_id,
                 env,
                 class_loader_obj: self.class_loader_obj,
                 callback_obj: self.callback_obj,
                 jmethod_id_map: HashMap::new(),
                 jclass_map: HashMap::new(),
-            })
-        } else {
-            None
+            }),
+            _ => None,
         }
     }
 }

@@ -70,7 +70,7 @@ macro_rules! function_name {
 }
 
 /// Initialize native library. Captures VM:
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeInit<'caller>(
     mut env: JNIEnv<'caller>,
     _obj: JObject<'caller>,
@@ -121,7 +121,7 @@ fn create_device_info_response<'local>(
 }
 
 /// Turn on Single UWB chip.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeDoInitialize<
     'caller,
 >(
@@ -150,7 +150,7 @@ fn native_do_initialize<'local>(
 }
 
 /// Turn off single UWB chip.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeDoDeinitialize<
     'caller,
 >(
@@ -172,7 +172,7 @@ fn native_do_deinitialize<'local>(
 }
 
 /// Get nanos. Not currently used and returns placeholder value.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeGetTimestampResolutionNanos<
     'caller,
 >(
@@ -185,7 +185,7 @@ pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeGe
 
 /// Reset a single UWB device by sending UciDeviceReset command. Return value defined by
 /// <AndroidRoot>/external/uwb/src/rust/uwb_uci_packets/uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeDeviceReset<
     'caller,
 >(
@@ -208,7 +208,7 @@ fn native_device_reset<'local>(
 }
 
 /// Init the session on a single UWB device. Return value defined by uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeSessionInit<
     'caller,
 >(
@@ -239,7 +239,7 @@ fn native_session_init<'local>(
 }
 
 /// DeInit the session on a single UWB device. Return value defined by uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeSessionDeInit<
     'caller,
 >(
@@ -263,7 +263,7 @@ fn native_session_deinit<'local>(
 }
 
 /// Get session count on a single UWB device. return -1 if failed
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeGetSessionCount<
     'caller,
 >(
@@ -289,7 +289,7 @@ fn native_get_session_count<'local>(
 }
 
 /// Start ranging on a single UWB device. Return value defined by uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeRangingStart<
     'caller,
 >(
@@ -313,7 +313,7 @@ fn native_ranging_start<'local>(
 }
 
 /// Stop ranging on a single UWB device. Return value defined by uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeRangingStop<
     'caller,
 >(
@@ -337,7 +337,7 @@ fn native_ranging_stop<'local>(
 }
 
 /// Get session stateon a single UWB device. Return -1 if failed
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeGetSessionState<
     'caller,
 >(
@@ -457,7 +457,7 @@ fn create_set_config_response<'local>(
 }
 
 /// Set app configurations on a single UWB device. Return null JObject if failed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeSetAppConfigurations<
     'caller,
 >(
@@ -552,7 +552,7 @@ fn create_rf_test_config_response<'local>(
 }
 
 /// Set Test configurations on a single UWB device. Return null JObject if failed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeSetRfTestAppConfigurations<
     'caller,
 >(
@@ -601,7 +601,7 @@ fn native_set_rf_test_app_configurations<'local>(
 }
 
 /// Stop rf test session on a single UWB device. Return value defined by uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeStopRfTest<
     'caller,
 >(
@@ -623,7 +623,7 @@ fn native_stop_rf_test<'local>(
 }
 
 /// Test RF periodic tx test. Return value defined by uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeTestPeriodicTx<
     'caller,
 >(
@@ -652,7 +652,7 @@ fn native_rf_test_periodic_tx<'local>(
 }
 
 /// Test RF per rx test. Return value defined by uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeTestPerRx<'caller>(
     mut env: JNIEnv<'caller>,
     obj: JObject<'caller>,
@@ -676,7 +676,7 @@ fn native_rf_test_per_rx<'local>(
 }
 
 /// Test RF loopback test. Return value defined by uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeTestLoopback<
     'caller,
 >(
@@ -702,7 +702,7 @@ fn native_rf_test_loopback<'local>(
 }
 
 /// Test RF rx test. Return value defined by uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeTestRx<'caller>(
     mut env: JNIEnv<'caller>,
     obj: JObject<'caller>,
@@ -722,7 +722,7 @@ fn native_test_rx<'local>(
 }
 
 /// Test RF SR rx test. Return value defined by uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeTestSrRx<'caller>(
     mut env: JNIEnv<'caller>,
     obj: JObject<'caller>,
@@ -742,7 +742,7 @@ fn native_test_sr_rx<'local>(
 }
 
 /// Test RF SS TWR test. Return value defined by uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeTestSsTwr<'caller>(
     mut env: JNIEnv<'caller>,
     obj: JObject<'caller>,
@@ -762,7 +762,7 @@ fn native_test_ss_twr<'local>(
 }
 
 /// Set radar app configurations on a single UWB device. Return null JObject if failed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeSetRadarAppConfigurations<
     'caller,
 >(
@@ -811,7 +811,7 @@ fn native_set_radar_app_configurations<'local>(
 }
 
 /// Get radar app configurations on a single UWB device. Return null JObject if failed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeGetRadarAppConfigurations<
     'caller,
 >(
@@ -916,7 +916,7 @@ fn parse_hybrid_controller_config_phase_list(
 }
 
 /// Set hybrid session controller configurations. Return null JObject if failed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeSetHybridSessionControllerConfigurations<
     'caller,
 >(
@@ -983,7 +983,7 @@ fn parse_hybrid_controlee_config_phase_list(
 }
 
 /// Set hybrid session controlee configurations. Return null JObject if failed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeSetHybridSessionControleeConfigurations<
     'caller,
 >(
@@ -1089,7 +1089,7 @@ fn create_get_radar_config_response<'local>(
 }
 
 /// Get app configurations on a single UWB device. Return null JObject if failed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeGetAppConfigurations<
     'caller,
 >(
@@ -1168,7 +1168,7 @@ fn create_cap_response<'local>(
 }
 
 /// Get capability info on a single UWB device. Return null JObject if failed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeGetCapsInfo<
     'caller,
 >(
@@ -1249,7 +1249,7 @@ fn create_session_update_controller_multicast_response<'local>(
 }
 
 /// Update multicast list on a single UWB device. Return value defined by uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeControllerMulticastListUpdate<
     'caller,
 >(
@@ -1401,7 +1401,7 @@ fn native_controller_multicast_list_update<'local>(
 }
 
 /// Set country code on a single UWB device. Return value defined by uci_packets.pdl
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeSetCountryCode<
     'caller,
 >(
@@ -1436,7 +1436,7 @@ fn native_set_country_code<'local>(
 }
 
 /// Set log mode.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeSetLogMode<
     'caller,
 >(
@@ -1561,7 +1561,7 @@ unsafe fn create_logical_link_create_response<'local>(
 }
 
 /// Send Raw vendor command on a single UWB device. Returns an invalid response if failed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeSendRawVendorCmd<
     'caller,
 >(
@@ -1631,7 +1631,7 @@ fn create_power_stats<'local>(
 }
 
 /// Get UWB power stats on a single UWB device. Returns a null object if failed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeGetPowerStats<
     'caller,
 >(
@@ -1660,7 +1660,7 @@ fn native_get_power_stats<'local>(
 }
 
 /// Update ranging rounds for DT-TAG
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeSessionUpdateDtTagRangingRounds<
     'caller,
 >(
@@ -1709,7 +1709,7 @@ fn native_set_ranging_rounds_dt_tag<'local>(
 }
 
 /// Send a data packet to the remote device.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeSendData<'caller>(
     mut env: JNIEnv<'caller>,
     obj: JObject<'caller>,
@@ -1763,7 +1763,7 @@ fn native_send_data<'local>(
 }
 
 /// Get max application data size, that can be sent by the UWBS. Return 0 if failed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeQueryDataSize<
     'caller,
 >(
@@ -1794,7 +1794,7 @@ fn native_query_data_size<'local>(
 }
 
 /// Set data transfer phase configuration
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeSessionDataTransferPhaseConfig<
     'caller,
 >(
@@ -1854,7 +1854,7 @@ fn native_session_data_transfer_phase_config<'local>(
 }
 
 /// Get UWBS timestamp, Return 0 if failed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeQueryUwbTimestamp<
     'caller,
 >(
@@ -1881,7 +1881,7 @@ fn native_query_time_stamp<'local>(
 
 /// Sends a command to create a logical link layer with a remote device.
 /// Returns a `LogicalLinkCreateResponse` object on success, or `null` on failure.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeCreateLogicalLayer<
     'caller,
 >(
@@ -1948,7 +1948,7 @@ fn native_create_logical_layer<'local>(
 }
 
 /// Close logical link with llConnectID
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeCloseLogicalLink<
     'caller,
 >(
@@ -2004,7 +2004,7 @@ fn create_get_logical_link_param_response<'local>(
 }
 
 /// Get the logical link parameters associated with the logical link ID.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeGetLogicalLinkParams<
     'caller,
 >(
@@ -2038,7 +2038,7 @@ fn native_get_logical_link_params<'local>(
 }
 
 /// Get session token for the UWB session.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeGetSessionToken<
     'caller,
 >(
@@ -2094,7 +2094,7 @@ fn get_class_loader_obj<'local>(env: &mut JNIEnv<'local>) -> Result<GlobalRef> {
 }
 
 /// Create the dispatcher. Returns pointer to Dispatcher casted as jlong that owns the dispatcher.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeDispatcherNew<
     'caller,
 >(
@@ -2141,7 +2141,7 @@ fn native_dispatcher_new<'local>(
 }
 
 /// Destroys the dispatcher.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_android_server_uwb_jni_NativeUwbManager_nativeDispatcherDestroy<
     'caller,
 >(

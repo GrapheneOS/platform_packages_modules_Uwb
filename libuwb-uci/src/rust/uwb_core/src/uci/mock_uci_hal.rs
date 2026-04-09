@@ -97,14 +97,15 @@ impl MockUciHal {
 
     // Receive a UCI packet (eg: UCI DATA_MESSAGE_RCV), from UWBS to Host.
     pub fn receive_packet(&mut self, packet: UciHalPacket) -> Result<()> {
-        if let Some(ref ps) = *self.packet_sender.lock().unwrap() {
-            match ps.send(packet) {
+        match *self.packet_sender.lock().unwrap() {
+            Some(ref ps) => match ps.send(packet) {
                 Ok(_) => Ok(()),
                 Err(_) => Err(Error::Unknown),
+            },
+            _ => {
+                error!("MockUciHal unable to Rx packet from HAL as channel closed");
+                Err(Error::MockUndefined)
             }
-        } else {
-            error!("MockUciHal unable to Rx packet from HAL as channel closed");
-            Err(Error::MockUndefined)
         }
     }
 }

@@ -263,14 +263,13 @@ impl<T: UciManager> UwbSessionActor<T> {
 
         let state = *self.state_receiver.borrow();
         let tlvs = match self.params.as_ref() {
-            Some(prev_params) => {
-                if let Some(tlvs) = params.generate_updated_tlvs(prev_params, state) {
-                    tlvs
-                } else {
+            Some(prev_params) => match params.generate_updated_tlvs(prev_params, state) {
+                Some(tlvs) => tlvs,
+                _ => {
                     error!("Cannot update the app config at state {state:?}: {params:?}");
                     return Err(Error::BadParameters);
                 }
-            }
+            },
             None => params.generate_tlvs(),
         };
 
