@@ -500,7 +500,7 @@ public class DlTdoaFragment extends Fragment {
                             .inflate(R.layout.item_dl_tdoa_anchor, mAnchorsView, false);
 
             TextView tvAnchor = anchorView.findViewById(R.id.tv_anchor_mac);
-            tvAnchor.setText(entry.getKey());
+            tvAnchor.setText("Anchor: " + entry.getKey());
 
             TextView tvTime = anchorView.findViewById(R.id.tv_time);
             tvTime.setText(entry.getValue().mTimestamp);
