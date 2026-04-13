@@ -1597,10 +1597,13 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
         self.store_if_uwbs_device_info(&resp);
         self.store_if_uwbs_caps_info(&resp);
 
-        if let Some(uci_cmd_retryer) = self.uci_cmd_retryer.take() {
-            uci_cmd_retryer.send_result(Ok(resp));
-        } else {
-            warn!("Received an UCI response unexpectedly: {resp:?}");
+        match self.uci_cmd_retryer.take() {
+            Some(uci_cmd_retryer) => {
+                uci_cmd_retryer.send_result(Ok(resp));
+            }
+            _ => {
+                warn!("Received an UCI response unexpectedly: {resp:?}");
+            }
         }
     }
 
