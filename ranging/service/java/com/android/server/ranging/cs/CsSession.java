@@ -45,6 +45,7 @@ import android.util.Log;
 import androidx.annotation.GuardedBy;
 import androidx.annotation.NonNull;
 
+import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.common.RangingUtils;
 
@@ -304,6 +305,14 @@ class CsSession {
             dataBuilder.setRssi(result.getRssiDbm());
             bleCsSpecificDataBuilder.setRemoteTxPowerDbm(result.getRemoteTxPowerDbm());
         }
+        if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+            double rawConfidence = result.getConfidenceLevel();
+            if (Double.isNaN(rawConfidence) || rawConfidence < 0.0 || rawConfidence > 1.0) {
+                Log.i(TAG, "Invalid raw confidence: " + rawConfidence);
+            } else {
+                bleCsSpecificDataBuilder.setRawConfidence(rawConfidence);
+            }
+        }
 
         dataBuilder.setRangingDataExtras(
             new RangingDataExtras.Builder()
@@ -342,16 +351,23 @@ class CsSession {
                         synchronized (sCsSessions) {
                             for (CsAdapter adapter : mCsAdapters) {
                                 if (adapter.getStateMachineState() == CsAdapter.State.STARTED) {
-                                    if (!adapter.getDataNotificationManager().shouldSendResult(
-                                            result.getResultMeters())) {
-                                        Log.i(TAG, "DistanceMeasurement onResult skipping adapter "
-                                                + adapter.getId());
+                                    if (!adapter.getDataNotificationManager()
+                                            .shouldSendResult(result.getResultMeters())) {
+                                        Log.i(
+                                                TAG,
+                                                "DistanceMeasurement onResult skipping adapter "
+                                                        + adapter.getId());
                                         continue;
                                     }
 
-                                    Log.i(TAG, "DistanceMeasurement onResult for adapter "
-                                            + adapter.getId() + " : " + result.getResultMeters()
-                                            + ", " + result.getErrorMeters());
+                                    Log.i(
+                                            TAG,
+                                            "DistanceMeasurement onResult for adapter "
+                                                    + adapter.getId()
+                                                    + " : "
+                                                    + result.getResultMeters()
+                                                    + ", "
+                                                    + result.getErrorMeters());
                                     adapter.getCallbacks()
                                             .onRangingData(adapter.mRangingDevice, rangingData);
                                 }

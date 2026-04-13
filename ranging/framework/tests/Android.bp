@@ -37,6 +37,8 @@ android_test {
         "androidx.test.runner",
         "mockito-target-minus-junit4",
         "mockito-target-extended-minus-junit4",
+        "ranging_aconfig_flags_lib",
+        "flag-junit",
     ],
 
     test_suites: [

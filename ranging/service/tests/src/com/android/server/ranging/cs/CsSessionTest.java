@@ -39,18 +39,23 @@ import android.bluetooth.le.DistanceMeasurementManager;
 import android.bluetooth.le.DistanceMeasurementResult;
 import android.bluetooth.le.DistanceMeasurementSession;
 import android.os.CancellationSignal;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.SessionConfig;
+import android.ranging.ble.BleSpecificData;
 import android.ranging.ble.cs.BleCsRangingParams;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.ranging.flags.Flags;
 import com.android.server.ranging.RangingAdapter;
 import com.android.server.ranging.common.DataNotificationManager;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -65,6 +70,8 @@ import java.util.Map;
 @SmallTest
 public class CsSessionTest {
     private static final String MOCK_PSEUDO_ADDRESS = "11:22:33:44:55";
+
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock
     private AlarmManager mMockAlarmManager;
@@ -263,6 +270,7 @@ public class CsSessionTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
     public void testOnResult_PropagatesToStartedAdapters() {
         when(mMockCsAdapter1.getStateMachineState()).thenReturn(CsAdapter.State.STARTED);
         when(mMockDataNotificationManager1.shouldSendResult(any(Double.class))).thenReturn(true);
@@ -293,6 +301,10 @@ public class CsSessionTest {
 
         RangingData data = dataCaptor.getValue();
         assertThat(data.getDistance().getMeasurement()).isEqualTo(5.0);
+
+        BleSpecificData bleSpecificData = data.getRangingDataExtras().getBleSpecificData();
+        assertThat(bleSpecificData.hasRawConfidence()).isEqualTo(true);
+        assertThat(bleSpecificData.getRawConfidence()).isEqualTo(0.9);
     }
 
     @Test

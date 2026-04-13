@@ -18,6 +18,7 @@ package android.ranging.ble;
 
 
 import android.annotation.FlaggedApi;
+import android.annotation.FloatRange;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.bluetooth.le.DistanceMeasurementResult;
@@ -41,15 +42,18 @@ public final class BleSpecificData implements Parcelable {
 
     private final double mDelaySpreadMeters;
     private final int mRemoteTxPowerDbm;
+    private final double mRawConfidence;
 
     private BleSpecificData(Builder builder) {
         mDelaySpreadMeters = builder.mDelaySpreadMeters;
         mRemoteTxPowerDbm  = builder.mRemoteTxPowerDbm;
+        mRawConfidence = builder.mRawConfidence;
     }
 
     private BleSpecificData(Parcel in) {
         mDelaySpreadMeters = in.readDouble();
         mRemoteTxPowerDbm = in.readInt();
+        mRawConfidence = in.readDouble();
     }
 
     @NonNull
@@ -65,6 +69,27 @@ public final class BleSpecificData implements Parcelable {
                     return new BleSpecificData[size];
                 }
             };
+
+    /**
+     * Gets whether the raw confidence level is available.
+     *
+     * @return true if the raw confidence level is available, false otherwise.
+     */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public boolean hasRawConfidence() {
+        return !Double.isNaN(mRawConfidence);
+    }
+
+    /**
+     * Gets the raw confidence level.
+     *
+     * @return the raw confidence level in [0.0, 1.0], or Double.NaN if not available.
+     */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @FloatRange(from = 0.0, to = 1.0)
+    public double getRawConfidence() {
+        return mRawConfidence;
+    }
 
     /**
      * Gets the delay spread in meters.
@@ -95,6 +120,7 @@ public final class BleSpecificData implements Parcelable {
     public void writeToParcel(@NonNull Parcel dest, int flags) {
         dest.writeDouble(mDelaySpreadMeters);
         dest.writeInt(mRemoteTxPowerDbm);
+        dest.writeDouble(mRawConfidence);
     }
 
     @Override
@@ -103,19 +129,24 @@ public final class BleSpecificData implements Parcelable {
         if (!(o instanceof BleSpecificData)) return false;
         BleSpecificData that = (BleSpecificData) o;
         return Double.compare(that.mDelaySpreadMeters, mDelaySpreadMeters) == 0
-                && (that.mRemoteTxPowerDbm == mRemoteTxPowerDbm);
+                && (that.mRemoteTxPowerDbm == mRemoteTxPowerDbm)
+                && Double.compare(that.mRawConfidence, mRawConfidence) == 0;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mDelaySpreadMeters, mRemoteTxPowerDbm);
+        return Objects.hash(mDelaySpreadMeters, mRemoteTxPowerDbm, mRawConfidence);
     }
 
     @Override
     public String toString() {
         return "BleSpecificData: "
-                + "DelaySpreadMeters=" + mDelaySpreadMeters
-                + "RemoteTxPowerDbm=" + mRemoteTxPowerDbm;
+                + "DelaySpreadMeters="
+                + mDelaySpreadMeters
+                + "RemoteTxPowerDbm="
+                + mRemoteTxPowerDbm
+                + "RawConfidence="
+                + mRawConfidence;
     }
 
     /**
@@ -126,6 +157,7 @@ public final class BleSpecificData implements Parcelable {
     public static final class Builder {
         private double mDelaySpreadMeters = Double.NaN;
         private int mRemoteTxPowerDbm = INVALID_TX_POWER_DBM;
+        private double mRawConfidence = Double.NaN;
 
         /**
          * Sets delay spread in meters.
@@ -147,6 +179,18 @@ public final class BleSpecificData implements Parcelable {
         @NonNull
         public Builder setRemoteTxPowerDbm(@IntRange(from = -127, to = 127) int remoteTxPowerDbm) {
             mRemoteTxPowerDbm = remoteTxPowerDbm;
+            return this;
+        }
+
+        /**
+         * Sets raw confidence.
+         *
+         * @param rawConfidence the raw confidence in [0.0, 1.0]
+         * @return the Builder instance
+         */
+        @NonNull
+        public Builder setRawConfidence(@FloatRange(from = 0.0, to = 1.0) double rawConfidence) {
+            mRawConfidence = rawConfidence;
             return this;
         }
 

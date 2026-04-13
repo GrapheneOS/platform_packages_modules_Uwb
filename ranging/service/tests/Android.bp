@@ -36,6 +36,8 @@ android_test {
         "androidx.test.ext.junit",
         "androidx.test.runner",
         "mockito-target-extended-minus-junit4",
+        "flag-junit",
+        "platform-test-annotations",
     ],
     jni_libs: [
         // these are needed for Extended Mockito
