@@ -1480,6 +1480,20 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
 
     session.stop_and_assert_closed()
 
+  @ApiTest(apis=[
+      'android.net.wifi.rtt.ProximityDetectionCharacteristics#getMaxSupportedPacketWidth80211mcBased()',
+      'android.net.wifi.rtt.ProximityDetectionCharacteristics#getMaxSupportedPacketWidthNtb()',
+      'android.net.wifi.rtt.ProximityDetectionCharacteristics#getMaxSupportedPreamble80211mcBased()',
+      'android.net.wifi.rtt.ProximityDetectionCharacteristics#getMaxSupportedPreambleNtb()',
+      'android.net.wifi.rtt.ProximityDetectionCharacteristics#getMinAllowedRangingInterval80211mcMillis()',
+      'android.net.wifi.rtt.ProximityDetectionCharacteristics#getMinAllowedRangingIntervalNtbMillis()',
+      'android.net.wifi.rtt.ProximityDetectionCharacteristics#is80211mcBasedRangingSupported()',
+      'android.net.wifi.rtt.ProximityDetectionCharacteristics#isAuthenticatedPasnModeSupported()',
+      'android.net.wifi.rtt.ProximityDetectionCharacteristics#isNtbIstaRoleSupported()',
+      'android.net.wifi.rtt.ProximityDetectionCharacteristics#isUnauthenticatedPasnModeSupported()',
+      'android.net.wifi.rtt.ProximityDetectionConfig.Builder#setAdvertiserRequireRangeResult(boolean)',
+      'android.net.wifi.rtt.ResponderConfig.Builder#setSecureRangingConfig(android.net.wifi.rtt.SecureRangingConfig)',
+  ])
   @CddTest(requirements = ['7.4.2.10/C-1-1,C-1-2,C-1-3,C-1-4,C-1-6,C-1-7'])
   def test_one_to_one_wifi_pd_ranging(self):
     """Verifies wifi pd ranging with peer device, devices range for 10 seconds."""
