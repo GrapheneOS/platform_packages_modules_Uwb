@@ -24,11 +24,13 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.widget.NestedScrollView;
 import androidx.fragment.app.Fragment;
 
 public class LogFragment extends Fragment {
 
     private TextView mLogText;
+    private NestedScrollView mScrollView;
 
     @Nullable
     @Override
@@ -36,6 +38,7 @@ public class LogFragment extends Fragment {
             @Nullable Bundle savedInstanceState) {
         View root = inflater.inflate(R.layout.fragment_log, container, false);
         mLogText = root.findViewById(R.id.text_log);
+        mScrollView = (NestedScrollView) root;
         return root;
     }
 
@@ -44,17 +47,37 @@ public class LogFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         // We might need a more robust way to get the current LoggingListener
         // but for now, we'll try to get it from the singleton.
+        LoggingListener loggingListener = LoggingListener.getInstance();
+        if (loggingListener != null) {
+            String fullLog = loggingListener.getFullLog();
+            if (mLogText != null && fullLog != null) {
+                mLogText.setText(fullLog);
+            }
+            // Clear any pending logs before we start observing so we don't duplicate
+            loggingListener.getNewLogs();
+        }
         observeLogs();
     }
 
     private void observeLogs() {
         LoggingListener loggingListener = LoggingListener.getInstance();
         if (loggingListener != null) {
-            loggingListener.getLogText().observe(getViewLifecycleOwner(), log -> {
-                if (mLogText != null) {
-                    mLogText.setText(log);
-                }
-            });
+            loggingListener
+                    .getLogUpdateTrigger()
+                    .observe(
+                            getViewLifecycleOwner(),
+                            trigger -> {
+                                if (mLogText != null) {
+                                    String newLogs = loggingListener.getNewLogs();
+                                    if (!newLogs.isEmpty()) {
+                                        mLogText.append(newLogs);
+                                        if (mScrollView != null) {
+                                            mScrollView.post(
+                                                    () -> mScrollView.fullScroll(View.FOCUS_DOWN));
+                                        }
+                                    }
+                                }
+                            });
         }
     }
 

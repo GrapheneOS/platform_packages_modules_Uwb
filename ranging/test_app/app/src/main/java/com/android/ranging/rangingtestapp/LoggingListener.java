@@ -17,9 +17,7 @@
 package com.android.ranging.rangingtestapp;
 
 import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
-import static androidx.core.content.ContextCompat.startActivity;
 
-import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -39,27 +37,57 @@ public class LoggingListener {
     private final Context mContext;
     private final File mLogFile;
     private final boolean mIsResponder;
-    private final MutableLiveData<String> mLogText = new MutableLiveData<>();
+    private final boolean mIsDlTdoa;
+    private final MutableLiveData<Long> mLogUpdateTrigger = new MutableLiveData<>();
+    private final StringBuilder mLogHistory = new StringBuilder();
+    private final StringBuilder mPendingUiLogs = new StringBuilder();
+    private long mUpdateCounter = 0;
 
     private static LoggingListener sInstance;
     public static LoggingListener getInstance() {
         return sInstance;
     }
 
+    public LoggingListener(Context context, boolean isResponder, boolean isDlTdoa) {
+        mContext = context;
+        mIsResponder = isResponder;
+        mIsDlTdoa = isDlTdoa;
+        mLogFile = new File(context.getFilesDir(), LOG_FILE_NAME);
+        if (mLogFile.exists()) {
+            mLogFile.delete(); // Clear previous session logs
+        }
+        sInstance = this;
+    }
+
     public LoggingListener(Context context, boolean isResponder) {
         mContext = context;
         mIsResponder = isResponder;
+        mIsDlTdoa = false;
         mLogFile = new File(context.getFilesDir(), LOG_FILE_NAME);
+        if (mLogFile.exists()) {
+            mLogFile.delete(); // Clear previous session logs
+        }
         sInstance = this;
     }
 
     public void log(String log) {
-        mLogText.postValue(log);
-        Log.i(mIsResponder ? "Responder" : "Initiator", log);
+        String logLine = log + "\n";
+        synchronized (mLogHistory) {
+            mLogHistory.append(logLine);
+            if (mLogHistory.length() > 50000) {
+                mLogHistory.delete(0, mLogHistory.length() - 40000);
+            }
+            mPendingUiLogs.append(logLine);
+            if (mPendingUiLogs.length() > 50000) {
+                mPendingUiLogs.delete(0, mPendingUiLogs.length() - 40000);
+            }
+        }
+        mLogUpdateTrigger.postValue(++mUpdateCounter);
+        Log.i(mIsDlTdoa ? "DL-Tdoa" : (mIsResponder ? "Responder" : "Initiator"), log);
         FileWriter fw = null;
         try {
-            fw = new FileWriter(mLogFile);
-            fw.write(log);
+            fw = new FileWriter(mLogFile, true);
+            fw.write(logLine);
         } catch (IOException e) {
         } finally {
             try {
@@ -68,8 +96,22 @@ public class LoggingListener {
         }
     }
 
-    public MutableLiveData<String> getLogText() {
-        return mLogText;
+    public MutableLiveData<Long> getLogUpdateTrigger() {
+        return mLogUpdateTrigger;
+    }
+
+    public String getNewLogs() {
+        synchronized (mLogHistory) {
+            String newLogs = mPendingUiLogs.toString();
+            mPendingUiLogs.setLength(0);
+            return newLogs;
+        }
+    }
+
+    public String getFullLog() {
+        synchronized (mLogHistory) {
+            return mLogHistory.toString();
+        }
     }
 
     public void openLogFile() {

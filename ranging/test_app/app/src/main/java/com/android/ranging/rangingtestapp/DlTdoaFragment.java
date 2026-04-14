@@ -43,7 +43,6 @@ import android.ranging.RangingSession;
 import android.ranging.raw.RawDtTagRangingConfig;
 import android.ranging.raw.RawRangingDevice;
 import android.ranging.uwb.DlTdoaRangingParams;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -71,13 +70,16 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.Executors;
 
 @SuppressLint({"MissingPermission", "NewApi"})
 public class DlTdoaFragment extends Fragment {
 
     private static final String TAG = "DlTdoaFragment";
+    private static final ParcelUuid UUID_FFF3 =
+            ParcelUuid.fromString("0000FFF3-0000-1000-8000-00805F9B34FB");
+    private static final ParcelUuid UUID_FFF4 =
+            ParcelUuid.fromString("0000FFF4-0000-1000-8000-00805F9B34FB");
 
     private ConfigurationParameters mConfigParams;
     private Button mStartBtn;
@@ -88,6 +90,7 @@ public class DlTdoaFragment extends Fragment {
     private BluetoothLeScanner mBleScanner;
     private RangingManager mRangingManager;
     private RangingSession mSessionHandle;
+    private LoggingListener mLoggingListener;
 
     private boolean mIsScanning = false;
     private boolean mIsRanging = false;
@@ -126,6 +129,8 @@ public class DlTdoaFragment extends Fragment {
             mBleScanner = bluetoothManager.getAdapter().getBluetoothLeScanner();
         }
         mRangingManager = requireContext().getSystemService(RangingManager.class);
+        mLoggingListener =
+                new LoggingListener(requireContext().getApplicationContext(), false, true);
 
         mStartBtn.setOnClickListener(
                 v -> {
@@ -161,7 +166,7 @@ public class DlTdoaFragment extends Fragment {
             }
             return bytes;
         } catch (NumberFormatException e) {
-            Log.e(TAG, "Failed to parse rangingRoundIndexes", e);
+            mLoggingListener.log("Failed to parse rangingRoundIndexes" + ", " + e);
             return new byte[] {0, 1}; // Default on error
         }
     }
@@ -235,9 +240,12 @@ public class DlTdoaFragment extends Fragment {
                     new ScanSettings.Builder()
                             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                             .build();
-            List<ScanFilter> filters = new ArrayList<>();
-            // We just scan everything and filter by name/UUID in the callback, or add filter if
-            // UUID is valid.
+            List<ScanFilter> filters =
+                    Arrays.asList(
+                            new ScanFilter.Builder().setServiceData(UUID_FFF3, new byte[0]).build(),
+                            new ScanFilter.Builder()
+                                    .setServiceData(UUID_FFF4, new byte[0])
+                                    .build());
             mBleScanner.startScan(filters, settings, mBleScanCallback);
             mIsScanning = true;
         }
@@ -247,6 +255,7 @@ public class DlTdoaFragment extends Fragment {
             new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context context, Intent intent) {
+                    if (mIsRanging) return; // Already ranging skip processing OOB.
                     boolean success =
                             intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false);
                     if (success) {
@@ -257,6 +266,8 @@ public class DlTdoaFragment extends Fragment {
                         }
                         List<android.net.wifi.ScanResult> results = mWifiManager.getScanResults();
                         for (android.net.wifi.ScanResult result : results) {
+                            mLoggingListener.log(
+                                    "Wifi Scan result: " + result.SSID + "[" + result.BSSID + "]");
                             if (result.SSID != null
                                     && result.SSID.equals(mConfigParams.dlTdoa.wifiSsid)) {
                                 updateStatus("Found WiFi AP: " + result.SSID);
@@ -277,8 +288,7 @@ public class DlTdoaFragment extends Fragment {
                                             configPacket[1] = (byte) payload.length;
                                             System.arraycopy(
                                                     payload, 0, configPacket, 2, payload.length);
-                                            Log.d(
-                                                    TAG,
+                                            mLoggingListener.log(
                                                     "WiFi OOB payload: "
                                                             + Arrays.toString(configPacket));
                                             try {
@@ -290,7 +300,8 @@ public class DlTdoaFragment extends Fragment {
                                                 startDlTdoaSession(params);
                                                 return;
                                             } catch (Exception e) {
-                                                Log.e(TAG, "Failed to parse WiFi OOB ", e);
+                                                mLoggingListener.log(
+                                                        "Failed to parse WiFi OOB " + ", " + e);
                                             }
                                         }
                                     }
@@ -305,57 +316,118 @@ public class DlTdoaFragment extends Fragment {
             new ScanCallback() {
                 @Override
                 public void onScanResult(int callbackType, ScanResult result) {
+                    if (mIsRanging) return; // Already ranging skip processing OOB.
                     ScanRecord record = result.getScanRecord();
                     if (record != null) {
                         String deviceAddress = result.getDevice().getAddress();
-                        if (!mBleOobRecords.containsKey(deviceAddress)) {
-                            mBleOobRecords.put(deviceAddress, new LinkedHashSet<>());
+                        String uwbMacStr = deviceAddress;
+                        if (deviceAddress != null) {
+                            uwbMacStr = deviceAddress.substring(0, 5);
                         }
-                        byte[] recordBytes = record.getBytes();
+                        if (!mBleOobRecords.containsKey(uwbMacStr)) {
+                            mBleOobRecords.put(uwbMacStr, new LinkedHashSet<>());
+                        }
+                        byte[] rawBytes = record.getBytes();
+                        int validLength = 0;
+                        while (validLength < rawBytes.length) {
+                            int len = rawBytes[validLength] & 0xFF;
+                            if (len == 0 || validLength + len + 1 > rawBytes.length) break;
+                            validLength += len + 1;
+                        }
+                        byte[] recordBytes = Arrays.copyOf(rawBytes, validLength);
+                        mLoggingListener.log(
+                                "BLE Scan result: "
+                                        + deviceAddress
+                                        + " (Name: "
+                                        + result.getDevice().getName()
+                                        + ")"
+                                        + " (UWB MAC: "
+                                        + uwbMacStr
+                                        + ")"
+                                        + " (Service UUIDs: "
+                                        + record.getServiceUuids()
+                                        + ")"
+                                        + " (Service Data UUIDs: "
+                                        + (record.getServiceData() != null
+                                                ? record.getServiceData().keySet()
+                                                : "null")
+                                        + ")"
+                                        + " = "
+                                        + Arrays.toString(recordBytes));
                         if (recordBytes != null) {
                             mBleOobRecords
-                                    .get(deviceAddress)
+                                    .get(uwbMacStr)
                                     .add(Base64.getEncoder().encodeToString(recordBytes));
                         }
-
-                        if (!mMatchedBleDevices.contains(deviceAddress)) {
-                            boolean isMatch = false;
-                            try {
-                                UUID expectedUuid = UUID.fromString(mConfigParams.dlTdoa.bleUuid);
-                                ParcelUuid pUuid = new ParcelUuid(expectedUuid);
-                                if (record.getServiceUuids() != null
-                                        && record.getServiceUuids().contains(pUuid)) {
-                                    isMatch = true;
-                                }
-                            } catch (Exception e) {
-                                // Invalid UUID string, maybe we check device name?
-                                if (result.getDevice().getName() != null
-                                        && result.getDevice()
-                                                .getName()
-                                                .equals(mConfigParams.dlTdoa.bleUuid)) {
-                                    isMatch = true;
-                                }
+                        boolean isMatch = false;
+                        try {
+                            if ((record.getServiceData() != null
+                                            && (record.getServiceData().containsKey(UUID_FFF3)
+                                                    || record.getServiceData()
+                                                            .containsKey(UUID_FFF4)))
+                                    || (record.getServiceUuids() != null
+                                            && (record.getServiceUuids().contains(UUID_FFF3)
+                                                    || record.getServiceUuids()
+                                                            .contains(UUID_FFF4)))) {
+                                isMatch = true;
+                                mLoggingListener.log(
+                                        "BLE Scan result: isMatch: "
+                                                + isMatch
+                                                + ", "
+                                                + deviceAddress);
                             }
+                        } catch (Exception e) {
+                        }
 
+                        if (!mMatchedBleDevices.contains(uwbMacStr)) {
                             if (isMatch) {
                                 updateStatus("Found BLE Device: " + deviceAddress);
-                                mMatchedBleDevices.add(deviceAddress);
+                                mLoggingListener.log(
+                                        "Matched BLE Scan result: "
+                                                + deviceAddress
+                                                + " (Name: "
+                                                + result.getDevice().getName()
+                                                + ")"
+                                                + " (UWB MAC: "
+                                                + uwbMacStr
+                                                + ")"
+                                                + " (Service UUIDs: "
+                                                + record.getServiceUuids()
+                                                + ")"
+                                                + " (Service Data UUIDs: "
+                                                + (record.getServiceData() != null
+                                                        ? record.getServiceData().keySet()
+                                                        : "null")
+                                                + ")"
+                                                + " = "
+                                                + Arrays.toString(recordBytes));
+                                mMatchedBleDevices.add(uwbMacStr);
                             }
                         }
 
-                        if (mMatchedBleDevices.contains(deviceAddress)) {
+                        if (mMatchedBleDevices.contains(uwbMacStr)) {
                             try {
                                 ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                                for (String base64Bytes : mBleOobRecords.get(deviceAddress)) {
-                                    baos.write(Base64.getDecoder().decode(base64Bytes));
+                                List<byte[]> fragments = new ArrayList<>();
+                                for (String base64Bytes : mBleOobRecords.get(uwbMacStr)) {
+                                    fragments.add(Base64.getDecoder().decode(base64Bytes));
+                                }
+                                fragments.sort(
+                                        (f1, f2) ->
+                                                Integer.compare(getFragByte(f1), getFragByte(f2)));
+                                for (byte[] f : fragments) {
+                                    baos.write(f);
                                 }
                                 byte[] configPacket = baos.toByteArray();
+                                mLoggingListener.log(
+                                        "BLE OOB payload: " + Arrays.toString(configPacket));
                                 DlTdoaRangingParams params =
                                         DlTdoaRangingParams.createFromFiraConfigPacket(
                                                 configPacket, getRangingRoundIndexes());
                                 startDlTdoaSession(params);
                             } catch (Exception e) {
                                 // Ignore and wait for more fragments
+                                mLoggingListener.log("Failed to parse BLE OOB " + ", " + e);
                             }
                         }
                     }
@@ -381,7 +453,8 @@ public class DlTdoaFragment extends Fragment {
         }
 
         updateStatus("Starting DL-TDOA Session...");
-        Log.i(TAG, "startDlTdoaSession: Building RawRangingDevice with params: " + params);
+        mLoggingListener.log(
+                "startDlTdoaSession: Building RawRangingDevice with params: " + params);
 
         try {
             RawRangingDevice rawDevice =
@@ -396,22 +469,22 @@ public class DlTdoaFragment extends Fragment {
                                     RangingPreference.DEVICE_ROLE_RESPONDER, dtTagConfig)
                             .build();
 
-            Log.i(TAG, "startDlTdoaSession: Calling createRangingSession");
+            mLoggingListener.log("startDlTdoaSession: Calling createRangingSession");
             mSessionHandle =
                     mRangingManager.createRangingSession(
                             Executors.newSingleThreadExecutor(),
                             new RangingSession.Callback() {
                                 @Override
                                 public void onOpened() {
-                                    Log.i(TAG, "onOpened: Session Opened");
+                                    mLoggingListener.log("onOpened: Session Opened");
                                     updateStatus("Session Opened");
                                 }
 
                                 @Override
                                 public void onOpenFailed(int reason) {
-                                    Log.e(
-                                            TAG,
-                                            "onOpenFailed: Session Open Failed with reason: "
+                                    mLoggingListener.log(
+                                            "onOpenFailed: Session Open "
+                                                    + "Failed with reason: "
                                                     + reason);
                                     updateStatus("Session Open Failed: " + reason);
                                     mIsRanging = false;
@@ -419,8 +492,7 @@ public class DlTdoaFragment extends Fragment {
 
                                 @Override
                                 public void onStarted(RangingDevice peer, int technology) {
-                                    Log.i(
-                                            TAG,
+                                    mLoggingListener.log(
                                             "onStarted: Session Started for peer: "
                                                     + getPeerStr(peer)
                                                     + ", technology: "
@@ -430,15 +502,15 @@ public class DlTdoaFragment extends Fragment {
 
                                 @Override
                                 public void onResults(RangingDevice peer, RangingData data) {
-                                    Log.d(TAG, "onResults: received RangingData");
+                                    mLoggingListener.log("onResults: received RangingData");
                                 }
 
                                 @Override
                                 public void onDlTdoaResults(
                                         RangingDevice peer, DlTdoaMeasurement measurement) {
-                                    Log.d(
-                                            TAG,
-                                            "onDlTdoaResults: received DlTdoaMeasurement: "
+                                    mLoggingListener.log(
+                                            "onDlTdoaResults: received "
+                                                    + "DlTdoaMeasurement: "
                                                     + measurement);
                                     if (isAdded() && getActivity() != null) {
                                         requireActivity()
@@ -452,33 +524,36 @@ public class DlTdoaFragment extends Fragment {
 
                                 @Override
                                 public void onStopped(RangingDevice peer, int technology) {
-                                    Log.i(TAG, "onStopped: Session Stopped for peer: " + peer);
+                                    mLoggingListener.log(
+                                            "onStopped: Session Stopped for peer: " + peer);
                                     updateStatus("Session Stopped");
                                     mIsRanging = false;
                                 }
 
                                 @Override
                                 public void onClosed(int reason) {
-                                    Log.i(TAG, "onClosed: Session Closed with reason: " + reason);
+                                    mLoggingListener.log(
+                                            "onClosed: Session Closed with reason: " + reason);
                                     updateStatus("Session Closed");
                                     mIsRanging = false;
                                 }
                             });
             if (mSessionHandle == null) {
-                Log.e(TAG, "startDlTdoaSession: createRangingSession returned null");
+                mLoggingListener.log("startDlTdoaSession: createRangingSession returned null");
                 updateStatus("Failed to create session (null)");
             } else {
-                Log.i(TAG, "startDlTdoaSession: createRangingSession returned a handle");
+                mLoggingListener.log("startDlTdoaSession: createRangingSession returned a handle");
                 try {
-                    Log.i(TAG, "startDlTdoaSession: Starting session");
+                    mLoggingListener.log("startDlTdoaSession: Starting session");
                     mSessionHandle.start(preference);
                 } catch (Exception e) {
-                    Log.e(TAG, "startDlTdoaSession: start failed", e);
+                    mLoggingListener.log("startDlTdoaSession: start failed" + ", " + e);
                     updateStatus("Failed to start session");
                 }
             }
         } catch (Exception e) {
-            Log.e(TAG, "startDlTdoaSession: Exception thrown during session creation", e);
+            mLoggingListener.log(
+                    "startDlTdoaSession: Exception thrown during session creation" + ", " + e);
             updateStatus("Exception during session creation");
             mIsRanging = false;
         }
@@ -596,6 +671,26 @@ public class DlTdoaFragment extends Fragment {
         row.addView(tvKey);
         row.addView(tvValue);
         table.addView(row);
+    }
+
+    private int getFragByte(byte[] config) {
+        int adOffset = 0;
+        while (adOffset + 3 < config.length) {
+            int adLength = config[adOffset] & 0xFF;
+            if (adLength < 3 || adOffset + 1 + adLength > config.length) break;
+            int adType = config[adOffset + 1] & 0xFF;
+            if (adType == 0x16) {
+                int u0 = config[adOffset + 2] & 0xFF;
+                int u1 = config[adOffset + 3] & 0xFF;
+                if ((u0 == 0xF3 && u1 == 0xFF) || (u0 == 0xF4 && u1 == 0xFF)) {
+                    if (adLength >= 4) {
+                        return config[adOffset + 4] & 0xFF;
+                    }
+                }
+            }
+            adOffset += 1 + adLength;
+        }
+        return 0xFF; // Default to a high value so unknown fragments go to the end
     }
 
     private String getPeerStr(RangingDevice peer) {

@@ -357,9 +357,8 @@ public class ConfigurationParameters {
         public static final int SCAN_TYPE_WIFI = 0;
         public static final int SCAN_TYPE_BLE = 1;
 
-        public int scanType = SCAN_TYPE_BLE;
-        public String wifiSsid = "TEST-SSID";
-        public String bleUuid = "0000FFF3-0000-1000-8000-00805F9B34FB";
+        public int scanType = SCAN_TYPE_WIFI;
+        public String wifiSsid = "FiraTest";
         public String rangingRoundIndexes = "[0, 1]";
 
         public DlTdoa() {
@@ -374,7 +373,6 @@ public class ConfigurationParameters {
         public void toPref(SharedPreferences.Editor prefEditor) {
             prefEditor.putInt("dlTdoaScanType", scanType);
             prefEditor.putString("dlTdoaWifiSsid", wifiSsid);
-            prefEditor.putString("dlTdoaBleUuid", bleUuid);
             prefEditor.putString("dlTdoaRangingRoundIndexes", rangingRoundIndexes);
         }
 
@@ -389,7 +387,6 @@ public class ConfigurationParameters {
             DlTdoa dlTdoa = new DlTdoa();
             dlTdoa.scanType = pref.getInt("dlTdoaScanType", dlTdoa.scanType);
             dlTdoa.wifiSsid = pref.getString("dlTdoaWifiSsid", dlTdoa.wifiSsid);
-            dlTdoa.bleUuid = pref.getString("dlTdoaBleUuid", dlTdoa.bleUuid);
             dlTdoa.rangingRoundIndexes =
                     pref.getString("dlTdoaRangingRoundIndexes", dlTdoa.rangingRoundIndexes);
             return dlTdoa;
