@@ -38,7 +38,6 @@ public class DlTdoaConfigurationFragment extends Fragment {
     private Spinner mScanTypeSpinner;
     private TextInputEditText mRangingRoundIndexesEditText;
     private TextInputEditText mWifiSsidEditText;
-    private TextInputEditText mBleUuidEditText;
     private MaterialButton mSaveBtn;
 
     @Nullable
@@ -53,13 +52,11 @@ public class DlTdoaConfigurationFragment extends Fragment {
         mScanTypeSpinner = view.findViewById(R.id.dl_tdoa_scan_type_spinner);
         mRangingRoundIndexesEditText = view.findViewById(R.id.dl_tdoa_ranging_round_indexes);
         mWifiSsidEditText = view.findViewById(R.id.dl_tdoa_wifi_ssid);
-        mBleUuidEditText = view.findViewById(R.id.dl_tdoa_ble_uuid);
         mSaveBtn = view.findViewById(R.id.btn_save);
 
         mScanTypeSpinner.setSelection(mConfigParams.dlTdoa.scanType);
         mRangingRoundIndexesEditText.setText(mConfigParams.dlTdoa.rangingRoundIndexes);
         mWifiSsidEditText.setText(mConfigParams.dlTdoa.wifiSsid);
-        mBleUuidEditText.setText(mConfigParams.dlTdoa.bleUuid);
 
         mSaveBtn.setOnClickListener(v -> saveConfiguration());
 
@@ -74,9 +71,6 @@ public class DlTdoaConfigurationFragment extends Fragment {
         }
         if (mWifiSsidEditText.getText() != null) {
             mConfigParams.dlTdoa.wifiSsid = mWifiSsidEditText.getText().toString();
-        }
-        if (mBleUuidEditText.getText() != null) {
-            mConfigParams.dlTdoa.bleUuid = mBleUuidEditText.getText().toString();
         }
         mConfigParams.saveInstance(requireContext());
         Toast.makeText(requireContext(), "Configuration saved", Toast.LENGTH_SHORT).show();
