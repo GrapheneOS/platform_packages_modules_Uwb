@@ -876,6 +876,7 @@ public class FiraEncoderTest {
 
     @Test
     public void testFira4_0DlTdoaOpenSessionParams() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
         FiraOpenSessionParams params =
                 new FiraOpenSessionParams.Builder()
                         .setProtocolVersion(FiraParams.PROTOCOL_VERSION_4_0)
