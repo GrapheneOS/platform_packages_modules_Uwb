@@ -96,6 +96,8 @@ public class UwbServiceImpl extends IUwbAdapter.Stub {
     public static final String SETTINGS_SATELLITE_MODE_ENABLED = "satellite_mode_enabled";
     @VisibleForTesting
     public static final int INITIALIZATION_RETRY_TIMEOUT_MS = 10_000;
+    @VisibleForTesting
+    public static final int MAX_INITIALIZATION_RETRY_COUNT = 4;
 
     private final Context mContext;
     private final UwbInjector mUwbInjector;
@@ -104,6 +106,8 @@ public class UwbServiceImpl extends IUwbAdapter.Stub {
     private final UwbTimesyncManager mUwbTimesyncManager;
 
     private boolean mUwbUserRestricted;
+
+    private int mInitializationRetryCount = 0;
 
     private UwbServiceCore.InitializationFailureListener mInitializationFailureListener;
 
@@ -114,18 +118,23 @@ public class UwbServiceImpl extends IUwbAdapter.Stub {
         mUwbServiceCore = uwbInjector.getUwbServiceCore();
         mUwbTimesyncManager = uwbInjector.getUwbTimesyncManager();
         mInitializationFailureListener = () -> {
-            Log.i(TAG, "Initialization failed, retry initialization after "
-                    + INITIALIZATION_RETRY_TIMEOUT_MS + "ms");
-            mUwbServiceCore.getHandler().postDelayed(() -> {
-                try {
-                    mUwbServiceCore.restart();
-                } catch (Exception e) {
-                    Log.e(TAG, "Unable to restart UWB", e);
-                }
-            }, INITIALIZATION_RETRY_TIMEOUT_MS);
-            // Remove initialization failure listener after first retry attempt to avoid
-            // continuously retrying.
-            mUwbServiceCore.removeInitializationFailureListener(mInitializationFailureListener);
+            if (mInitializationRetryCount < MAX_INITIALIZATION_RETRY_COUNT) {
+                mInitializationRetryCount++;
+                Log.i(TAG, "Initialization failed, retry initialization after "
+                        + INITIALIZATION_RETRY_TIMEOUT_MS + "ms");
+                mUwbServiceCore.getHandler().postDelayed(() -> {
+                    try {
+                        mUwbServiceCore.restart();
+                    } catch (Exception e) {
+                        Log.e(TAG, "Unable to restart UWB", e);
+                    }
+                }, INITIALIZATION_RETRY_TIMEOUT_MS);
+            } else {
+                Log.i(TAG, "Initialization failed, max retry count reached");
+                // Remove initialization failure listener after max retry attempts to avoid
+                // continuously retrying.
+                mUwbServiceCore.removeInitializationFailureListener(mInitializationFailureListener);
+            }
         };
         mUwbServiceCore.addInitializationFailureListener(mInitializationFailureListener);
         mUwbUserRestricted = isUwbUserRestricted();

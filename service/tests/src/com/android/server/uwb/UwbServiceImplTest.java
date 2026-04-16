@@ -626,13 +626,20 @@ public class UwbServiceImplTest {
         verify(mUwbSettingsStore).put(SETTINGS_TOGGLE_STATE, true);
         verify(mUwbServiceCore).setEnabled(true);
 
-        // Trigger failure callback.
+        for (int i = 0; i < UwbServiceImpl.MAX_INITIALIZATION_RETRY_COUNT; i++) {
+            // Trigger failure callback.
+            mInitializationFailureListener.getValue().onFailure();
+            // Move time forward.
+            mTestLooper.moveTimeForward(UwbServiceImpl.INITIALIZATION_RETRY_TIMEOUT_MS);
+            mTestLooper.dispatchAll();
+            // Verify UWB is restarted.
+            verify(mUwbServiceCore, times(i + 1)).restart();
+            // Verify listener is not removed yet
+            verify(mUwbServiceCore, never()).removeInitializationFailureListener(any());
+        }
+
+        // Trigger failure callback one more time, which should remove the listener.
         mInitializationFailureListener.getValue().onFailure();
-        // Move time forward.
-        mTestLooper.moveTimeForward(UwbServiceImpl.INITIALIZATION_RETRY_TIMEOUT_MS);
-        mTestLooper.dispatchAll();
-        // Verify UWB is restarted.
-        verify(mUwbServiceCore).restart();
         verify(mUwbServiceCore).removeInitializationFailureListener(
                 mInitializationFailureListener.getValue());
     }
@@ -642,15 +649,22 @@ public class UwbServiceImplTest {
         // Mock UwbServiceCore to throw an exception on restart.
         doThrow(new IllegalStateException("Failed to restart")).when(mUwbServiceCore).restart();
 
-        // Trigger failure callback.
-        mInitializationFailureListener.getValue().onFailure();
-        // Move time forward to trigger the delayed restart.
-        mTestLooper.moveTimeForward(UwbServiceImpl.INITIALIZATION_RETRY_TIMEOUT_MS);
-        mTestLooper.dispatchAll();
+        for (int i = 0; i < UwbServiceImpl.MAX_INITIALIZATION_RETRY_COUNT; i++) {
+            // Trigger failure callback.
+            mInitializationFailureListener.getValue().onFailure();
+            // Move time forward to trigger the delayed restart.
+            mTestLooper.moveTimeForward(UwbServiceImpl.INITIALIZATION_RETRY_TIMEOUT_MS);
+            mTestLooper.dispatchAll();
 
-        // Verify that restart was attempted.
-        verify(mUwbServiceCore).restart();
-        // Verify the listener is still removed to prevent continuous retries.
+            // Verify that restart was attempted.
+            verify(mUwbServiceCore, times(i + 1)).restart();
+            // Verify listener is not removed yet
+            verify(mUwbServiceCore, never()).removeInitializationFailureListener(any());
+        }
+
+        // Trigger failure callback one more time, which should remove the listener.
+        mInitializationFailureListener.getValue().onFailure();
+        // Verify the listener is removed.
         verify(mUwbServiceCore).removeInitializationFailureListener(
                 mInitializationFailureListener.getValue());
         // The test passes if no uncaught exception is thrown, which means it was handled.
