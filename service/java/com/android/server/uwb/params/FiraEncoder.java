@@ -423,7 +423,7 @@ public class FiraEncoder extends TlvEncoder {
         // b2 : Ranging Control Phase
         rangingRoundControl |= (byte) (params.hasRangingControlPhase() ? 0x04 : 0x00);
 
-        // b6 : Measurement Report Message
+        // b6 : Measurement Report Phase
         if (params.getScheduledMode() == FiraParams.CONTENTION_BASED_RANGING) {
             if (params.getMeasurementReportPhase() == FiraParams.MEASUREMENT_REPORT_PHASE_SET) {
                 rangingRoundControl |= (byte) 0x40;

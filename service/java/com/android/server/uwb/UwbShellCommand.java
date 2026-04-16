@@ -40,6 +40,8 @@ import static com.google.uwb.support.fira.FiraParams.CONTENTION_BASED_RANGING;
 import static com.google.uwb.support.fira.FiraParams.BPRF_PHR_DATA_RATE_6M81;
 import static com.google.uwb.support.fira.FiraParams.BPRF_PHR_DATA_RATE_850K;
 import static com.google.uwb.support.fira.FiraParams.HOPPING_MODE_DISABLE;
+import static com.google.uwb.support.fira.FiraParams.MEASUREMENT_REPORT_PHASE_NOTSET;
+import static com.google.uwb.support.fira.FiraParams.MEASUREMENT_REPORT_PHASE_SET;
 import static com.google.uwb.support.fira.FiraParams.MIN_CAP_SIZE;
 import static com.google.uwb.support.fira.FiraParams.MULTICAST_LIST_UPDATE_ACTION_ADD;
 import static com.google.uwb.support.fira.FiraParams.MULTICAST_LIST_UPDATE_ACTION_DELETE;
@@ -231,14 +233,14 @@ public class UwbShellCommand extends BasicShellCommandHandler {
     @VisibleForTesting
     public static final FiraOpenSessionParams.Builder DEFAULT_CONTENTION_OPEN_RANGING_PARAMS =
             new FiraOpenSessionParams.Builder()
-                    // Static parameters for Contention-based ranging
+                    // Static parameters for contention-based ranging
                     .setProtocolVersion(FiraParams.PROTOCOL_VERSION_2_0)
                     .setSessionType(FiraParams.SESSION_TYPE_RANGING)
                     .setScheduledMode(CONTENTION_BASED_RANGING)
                     .setMultiNodeMode(MULTI_NODE_MODE_ONE_TO_MANY)
                     .setRframeConfig(RFRAME_CONFIG_SP1) // shall use SP1 as the RFRAME Configuration
                     .setHasRangingControlPhase(true) // the RCP and RIP shall be merged into the RIP
-                    // Dynamic parameters for Contention-based ranging
+                    // Dynamic parameters for contention-based ranging
                     .setSessionId(1)
                     .setChannelNumber(9)
                     .setDeviceType(RANGING_DEVICE_TYPE_CONTROLLER)
@@ -246,6 +248,7 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                     .setDeviceAddress(UwbAddress.fromBytes(new byte[] {0x4, 0x6}))
                     .setRangingRoundUsage(
                             RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED)
+                    .setMeasurementReportPhase(MEASUREMENT_REPORT_PHASE_SET)
                     .setVendorId(new byte[]{0x8, 0x7})
                     .setStaticStsIV(new byte[]{0x1, 0x2, 0x3, 0x4, 0x5, 0x6});
 
@@ -920,6 +923,7 @@ public class UwbShellCommand extends BasicShellCommandHandler {
     private Pair<FiraOpenSessionParams, Boolean> buildContentionRangingOpenSessionParams() {
         boolean shouldBlockCall = false;
         FiraOpenSessionParams.Builder builder = DEFAULT_CONTENTION_OPEN_RANGING_PARAMS;
+        Boolean hasMeasurementReportPhase = null;
         for (String option = getNextOption(); option != null; option = getNextOption()) {
             switch (option) {
                 case "-b", "--blocking" -> shouldBlockCall = true;
@@ -946,17 +950,38 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                 }
                 case "-u", "--round-usage" -> {
                     String usage = getNextArgRequired();
+                    // default value for Measurement Report Phase:
+                    // - MEASUREMENT_REPORT_PHASE_NOTSET for SS-TWR and eSS-TWR
+                    // - MEASUREMENT_REPORT_PHASE_SET for DS-TWR and aDS-TWR
+                    int defaultMeasurementReportPhase = MEASUREMENT_REPORT_PHASE_NOTSET;
                     switch (usage) {
-                        case "ss-twr-non-deferred" -> builder.setRangingRoundUsage(
-                                RANGING_ROUND_USAGE_SS_TWR_NON_DEFERRED_MODE);
-                        case "ds-twr-non-deferred" -> builder.setRangingRoundUsage(
-                                RANGING_ROUND_USAGE_DS_TWR_NON_DEFERRED_MODE);
-                        case "ess-twr-non-deferred" -> builder.setRangingRoundUsage(
-                                RANGING_ROUND_USAGE_ESS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED);
-                        case "ads-twr-non-deferred" -> builder.setRangingRoundUsage(
-                                RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED);
+                        case "ss-twr-non-deferred" -> {
+                            builder.setRangingRoundUsage(
+                                    RANGING_ROUND_USAGE_SS_TWR_NON_DEFERRED_MODE);
+                            defaultMeasurementReportPhase = MEASUREMENT_REPORT_PHASE_NOTSET;
+                        }
+                        case "ds-twr-non-deferred" -> {
+                            builder.setRangingRoundUsage(
+                                    RANGING_ROUND_USAGE_DS_TWR_NON_DEFERRED_MODE);
+                            defaultMeasurementReportPhase = MEASUREMENT_REPORT_PHASE_SET;
+                        }
+                        case "ess-twr-non-deferred" -> {
+                            builder.setRangingRoundUsage(
+                                    RANGING_ROUND_USAGE_ESS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED);
+                            defaultMeasurementReportPhase = MEASUREMENT_REPORT_PHASE_NOTSET;
+                        }
+                        case "ads-twr-non-deferred" -> {
+                            builder.setRangingRoundUsage(
+                                    RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED);
+                            defaultMeasurementReportPhase = MEASUREMENT_REPORT_PHASE_SET;
+                        }
                         default ->
                                 throw new IllegalArgumentException("Unknown round usage: " + usage);
+                    }
+                    // set default value for Measurement Report Phase if
+                    // "--has-measurement-report-phase" is not configured yet.
+                    if (hasMeasurementReportPhase == null) {
+                        builder.setMeasurementReportPhase(defaultMeasurementReportPhase);
                     }
                 }
                 case "-s", "--slots-per-ranging-round" -> {
@@ -995,6 +1020,12 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                                         ByteBuffer.allocate(SHORT_ADDRESS_BYTE_LENGTH)
                                                 .putShort(Short.parseShort(getNextArgRequired()))
                                                 .array()));
+                case "--has-measurement-report-phase" -> {
+                    hasMeasurementReportPhase =
+                            getNextArgRequiredTrueOrFalse("enabled", "disabled");
+                    builder.setMeasurementReportPhase(hasMeasurementReportPhase
+                            ? MEASUREMENT_REPORT_PHASE_SET : MEASUREMENT_REPORT_PHASE_NOTSET);
+                }
                 default -> throw new IllegalArgumentException("Unsupported option: " + option);
             }
         }
@@ -2024,7 +2055,9 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                     [-g <staticStsIV>(sts-iv: staticStsIV 6-bytes)
                     [-v <staticStsVendorId>(vendor-id: staticStsVendorId 2-bytes)
                     [-a <deviceAddress>](device-address)
-                    Starts a FiRa Contention-based ranging session.
+                    [--has-measurement-report-phase enabled|disabled]\
+                (default=disabled for SS-TWR and eSS-TWR, default=enabled for DS-TWR and aDS-TWR)
+                    Starts a FiRa contention-based ranging session.
                 """);
         pw.print("""
                   start-dl-tdoa-ranging-session
