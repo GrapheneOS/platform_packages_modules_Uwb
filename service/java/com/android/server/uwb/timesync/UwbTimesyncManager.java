@@ -565,8 +565,8 @@ public class UwbTimesyncManager {
         Log.i(TAG, "Unregistering for  timesync events address xx:xx:xx:xx:"
                 + bluetoothAddress.getAddress().substring(12));
         if (sAddressCallbackMap.containsKey(bluetoothAddress.getAddress())
-                && sAddressCallbackMap.get(
-                bluetoothAddress.getAddress()).mCallbackListener == callback) {
+                && sAddressCallbackMap.get(bluetoothAddress.getAddress())
+                .mCallbackListener.asBinder() == callback.asBinder()) {
             Log.i(TAG, "Unregistering for  timesync events xx:xx:xx:xx:"
                     + bluetoothAddress.getAddress().substring(12));
             mBtCccHal.unregisterLmpEvents(

@@ -93,6 +93,7 @@ public class TimesyncCallbackListener extends ITimesyncCallbackListener.Stub {
             }
             try {
                 mAdapter.unregisterTimesyncCallback(this, mMacAddress, mAddressType);
+                mIsRegistered = false;
             } catch (RemoteException e) {
                 Log.e(TAG, "Failed to unregister timesync callback");
                 throw e.rethrowFromSystemServer();
