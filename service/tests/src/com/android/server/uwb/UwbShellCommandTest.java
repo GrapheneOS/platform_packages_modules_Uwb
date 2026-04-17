@@ -19,6 +19,7 @@ package com.android.server.uwb;
 import static android.uwb.RangingSession.Callback.REASON_LOCAL_REQUEST;
 
 import static com.android.server.uwb.UwbShellCommand.DEFAULT_ALIRO_OPEN_RANGING_PARAMS;
+import static com.android.server.uwb.UwbShellCommand.DEFAULT_CONTENTION_OPEN_RANGING_PARAMS;
 import static com.android.server.uwb.UwbShellCommand.DEFAULT_DL_TDOA_OPEN_SESSION_PARAMS;
 import static com.android.server.uwb.UwbShellCommand.DEFAULT_CCC_OPEN_RANGING_PARAMS;
 import static com.android.server.uwb.UwbShellCommand.DEFAULT_FIRA_OPEN_SESSION_PARAMS;
@@ -399,6 +400,42 @@ public class UwbShellCommandTest {
                         new String[]{"start-fira-ranging-session"},
                         DEFAULT_FIRA_OPEN_SESSION_PARAMS.build());
         int sessionId = DEFAULT_FIRA_OPEN_SESSION_PARAMS.build().getSessionId();
+        triggerAndVerifySessionStop(
+                new String[]{"stop-ranging-session", String.valueOf(sessionId)},
+                cbAndSessionHandle.first, cbAndSessionHandle.second);
+    }
+
+    @Test
+    public void testStartContentionRanging() throws Exception {
+        FiraOpenSessionParams openSessionParams = DEFAULT_CONTENTION_OPEN_RANGING_PARAMS.build();
+        triggerAndVerifySessionStart(
+                new String[]{"start-contention-ranging-session"},
+                openSessionParams,
+                null);
+    }
+
+    @Test
+    public void testStartContentionRangingWithNonDefaultParams() throws Exception {
+        FiraOpenSessionParams.Builder openSessionParamsBuilder =
+                new FiraOpenSessionParams.Builder(DEFAULT_CONTENTION_OPEN_RANGING_PARAMS);
+        openSessionParamsBuilder.setSessionId(5);
+        FiraOpenSessionParams openSessionParams = openSessionParamsBuilder.build();
+        triggerAndVerifySessionStart(
+                new String[]{
+                    "start-contention-ranging-session", "-i", "5"},
+                openSessionParams,
+                null);
+    }
+
+    @Test
+    public void testStopContentionRanging() throws Exception {
+        FiraOpenSessionParams openSessionParams = DEFAULT_CONTENTION_OPEN_RANGING_PARAMS.build();
+        Pair<IUwbRangingCallbacks, SessionHandle> cbAndSessionHandle =
+                triggerAndVerifySessionStart(
+                        new String[]{"start-contention-ranging-session"},
+                        openSessionParams,
+                        null);
+        int sessionId = openSessionParams.getSessionId();
         triggerAndVerifySessionStop(
                 new String[]{"stop-ranging-session", String.valueOf(sessionId)},
                 cbAndSessionHandle.first, cbAndSessionHandle.second);
