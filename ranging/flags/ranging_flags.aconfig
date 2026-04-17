@@ -49,3 +49,11 @@ flag {
     description: "This flags controls updates to ranging stack for 26Q2"
     bug: "433583754"
 }
+
+flag {
+    name: "ranging_stack_updates_26_q_4"
+    is_exported: true
+    namespace: "uwb"
+    description: "This flags controls updates to ranging stack for 26Q4"
+    bug: "492232156"
+}

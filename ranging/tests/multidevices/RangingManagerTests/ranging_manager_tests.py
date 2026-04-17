@@ -1195,6 +1195,8 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       'android.ranging.RangingDataExtras#getBleSpecificData',
       'android.ranging.BleSpecificData#getDelaySpreadMeters',
       'android.ranging.BleSpecificData#getRemoteTxPowerDbm',
+      'android.ranging.BleSpecificData#hasRawConfidence',
+      'android.ranging.BleSpecificData#getRawConfidence',
   ])
   @CddTest(requirements = ['7.3.13/C-11-1,C-11-2'])
   def test_one_to_one_ble_cs_ranging(self):
