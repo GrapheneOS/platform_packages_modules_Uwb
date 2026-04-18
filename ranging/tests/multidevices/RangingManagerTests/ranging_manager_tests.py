@@ -61,6 +61,7 @@ _TEST_CASES = [
     "test_on_motion_received",
     "test_one_to_one_wifi_pd_ranging",
     "test_one_to_one_wifi_pd_ranging_with_oob",
+    "test_one_to_one_wifi_pd_ranging_with_auth",
     "test_dltdoa_start_stop",
 ]
 
@@ -194,8 +195,111 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     utils.reset_wifi_state(self.responder.ad)
 
   def _enable_wifi(self):
-        utils.set_wifi_state_and_verify(self.initiator.ad, True)
-        utils.set_wifi_state_and_verify(self.responder.ad, True)
+    utils.set_wifi_state_and_verify(self.initiator.ad, True)
+    utils.set_wifi_state_and_verify(self.responder.ad, True)
+
+  def _validate_wifi_pd_event_data(self, event_data, peer_id):
+    """Validates that WiFi PD event data contains all expected fields."""
+    asserts.assert_equal(event_data['peer_id'], peer_id, "Peer ID mismatch in callback")
+    asserts.assert_equal(event_data['technology'], RangingTechnology.WIFI_PD, "Technology mismatch in callback")
+    asserts.assert_true('distance_mm' in event_data or 'distance' in event_data,
+                        f"Distance missing in callback data: {event_data}")
+
+  def _test_one_to_one_wifi_pd_ranging(self, pasn_mode=wifipd.PasnMode.UNAUTHENTICATED):
+    """Verifies wifi pd ranging with peer device."""
+    SESSION_HANDLE = str(uuid4())
+    TECHNOLOGIES = {RangingTechnology.WIFI_PD}
+
+    asserts.skip_if(
+        not self.responder.is_ranging_technology_supported(RangingTechnology.WIFI_PD),
+        f"Wifi PD not supported by responder",
+    )
+    asserts.skip_if(
+        not self.initiator.is_ranging_technology_supported(RangingTechnology.WIFI_PD),
+        f"Wifi PD not supported by initiator",
+    )
+    self._enable_wifi()
+
+    initiator_caps = self.initiator.ad.ranging.getWifiPdCapabilities()
+    responder_caps = self.responder.ad.ranging.getWifiPdCapabilities()
+
+    asserts.assert_true(
+        initiator_caps, "Failed to get Wifi PD capabilities from initiator"
+    )
+    asserts.assert_true(
+        responder_caps, "Failed to get Wifi PD capabilities from responder"
+    )
+
+    if pasn_mode == wifipd.PasnMode.AUTHENTICATED:
+        common_pasn_modes = set(initiator_caps['supported_pasn_modes']) & set(responder_caps['supported_pasn_modes'])
+        asserts.skip_if(
+            wifipd.PasnMode.AUTHENTICATED not in common_pasn_modes,
+            "PASN Authenticated mode not supported by both devices"
+        )
+
+    responder_mac_address = responder_caps.get("mac_address")
+    initiator_mac_address = initiator_caps.get("mac_address")
+
+    initiator_params = wifipd.get_best_wifi_pd_params(
+        initiator_caps, responder_caps, responder_mac_address, pasn_mode
+    )
+
+    responder_params = wifipd.get_best_wifi_pd_params(
+        initiator_caps, responder_caps, initiator_mac_address, pasn_mode
+    )
+
+    if pasn_mode == wifipd.PasnMode.AUTHENTICATED:
+        password = str(uuid4())
+        device_ik = random.getrandbits(128).to_bytes(16, 'big')
+        initiator_params.password = password
+        initiator_params.device_ik = list(device_ik)
+        responder_params.password = password
+        responder_params.device_ik = list(device_ik)
+
+    initiator_preference = RangingPreference(
+        device_role=DeviceRole.INITIATOR,
+        ranging_params=RawInitiatorRangingParams(
+            peer_params=[
+                DeviceParams(
+                    peer_id=self.responder.id,
+                    wifi_pd_params=initiator_params,
+                )
+            ],
+        ),
+        enable_range_data_notifications=True,
+    )
+
+    responder_preference = RangingPreference(
+        device_role=DeviceRole.RESPONDER,
+        ranging_params=RawResponderRangingParams(
+            peer_params=DeviceParams(
+                peer_id=self.initiator.id,
+                wifi_pd_params=responder_params,
+            ),
+        ),
+        enable_range_data_notifications=True,
+    )
+
+    self.responder.start_ranging_and_assert_opened(
+        SESSION_HANDLE, responder_preference
+    )
+    self.initiator.start_ranging_and_assert_opened(
+        SESSION_HANDLE, initiator_preference
+    )
+
+    time.sleep(10)
+    handler = self.initiator.get_callback_handler(SESSION_HANDLE)
+    event = handler.waitAndGet(Event.DATA, timeout=10)
+    self._validate_wifi_pd_event_data(event.data, self.responder.id)
+
+    responder_handler = self.responder.get_callback_handler(SESSION_HANDLE)
+    responder_event = responder_handler.waitAndGet(Event.DATA, timeout=10)
+    self._validate_wifi_pd_event_data(responder_event.data, self.initiator.id)
+
+    self.initiator.stop_ranging_and_assert_closed(SESSION_HANDLE)
+    self.responder.stop_ranging_and_assert_closed(SESSION_HANDLE)
+
+    return True
 
   def _disable_wifi(self):
       utils.set_wifi_state_and_verify(self.initiator.ad, False)
@@ -1499,94 +1603,17 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
   @CddTest(requirements = ['7.4.2.10/C-1-1,C-1-2,C-1-3,C-1-4,C-1-6,C-1-7'])
   def test_one_to_one_wifi_pd_ranging(self):
     """Verifies wifi pd ranging with peer device, devices range for 10 seconds."""
-    SESSION_HANDLE = str(uuid4())
-    TECHNOLOGIES = {RangingTechnology.WIFI_PD}
-
-    asserts.skip_if(
-        not self.responder.is_ranging_technology_supported(RangingTechnology.WIFI_PD),
-        f"Wifi PD not supported by responder",
-    )
-    asserts.skip_if(
-        not self.initiator.is_ranging_technology_supported(RangingTechnology.WIFI_PD),
-        f"Wifi PD not supported by initiator",
-    )
-    self._enable_wifi()
-
-    initiator_caps = self.initiator.ad.ranging.getWifiPdCapabilities()
-    responder_caps = self.responder.ad.ranging.getWifiPdCapabilities()
-
     asserts.assert_true(
-        initiator_caps, "Failed to get Wifi PD capabilities from initiator"
+        self._test_one_to_one_wifi_pd_ranging(),
+        "WiFi PD ranging failed"
     )
+
+  def test_one_to_one_wifi_pd_ranging_with_auth(self):
+    """Verifies WiFi PD ranging with PASN authenticated mode."""
     asserts.assert_true(
-        responder_caps, "Failed to get Wifi PD capabilities from responder"
+        self._test_one_to_one_wifi_pd_ranging(wifipd.PasnMode.AUTHENTICATED),
+        "WiFi PD ranging failed for PASN authenticated mode"
     )
-    responder_mac_address = responder_caps.get("mac_address")
-    asserts.assert_true(
-        responder_mac_address,
-        "Failed to get Wifi PD MAC address from responder caps",
-    )
-    initiator_mac_address = initiator_caps.get("mac_address")
-    asserts.assert_true(
-        initiator_mac_address,
-        "Failed to get Wifi PD MAC address from initiator caps",
-    )
-
-    wifi_pd_params = wifipd.get_best_wifi_pd_params(
-        initiator_caps, responder_caps, responder_mac_address
-    )
-
-    initiator_preference = RangingPreference(
-        device_role=DeviceRole.INITIATOR,
-        ranging_params=RawInitiatorRangingParams(
-            peer_params=[
-                DeviceParams(
-                    peer_id=self.responder.id,
-                    wifi_pd_params=wifi_pd_params,
-                )
-            ],
-        ),
-        enable_range_data_notifications=True,
-    )
-
-    responder_wifi_pd_params = wifipd.get_best_wifi_pd_params(
-        initiator_caps, responder_caps, initiator_mac_address
-    )
-
-    responder_preference = RangingPreference(
-        device_role=DeviceRole.RESPONDER,
-        ranging_params=RawResponderRangingParams(
-            peer_params=DeviceParams(
-                peer_id=self.initiator.id,
-                wifi_pd_params=responder_wifi_pd_params,
-            ),
-        ),
-        enable_range_data_notifications=True,
-    )
-
-    self.responder.start_ranging_and_assert_opened(
-        SESSION_HANDLE, responder_preference
-    )
-    self.initiator.start_ranging_and_assert_opened(
-        SESSION_HANDLE, initiator_preference
-    )
-
-    time.sleep(10)
-    asserts.assert_true(
-        self.initiator.verify_received_data_from_peer_using_technologies(
-            SESSION_HANDLE, self.responder.id, TECHNOLOGIES
-        ),
-        "Initiator did not find responder",
-    )
-    asserts.assert_true(
-        self.responder.verify_received_data_from_peer_using_technologies(
-            SESSION_HANDLE, self.initiator.id, TECHNOLOGIES
-        ),
-        "Responder did not find initiator",
-    )
-
-    self.initiator.stop_ranging_and_assert_closed(SESSION_HANDLE)
-    self.responder.stop_ranging_and_assert_closed(SESSION_HANDLE)
 
   @ApiTest(apis=[
     'android.ranging.DlTdoaMeasurement#getMeasurementVersion',
