@@ -149,8 +149,7 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
                 Map<Technology, Capabilities> capabilities
         ) {
             mInfo = info;
-            if (RangingInjector.isFlagEnabled("rangingTechnologyTransitioning")
-                    && mConfig.getRangingMode() == RANGING_MODE_AUTO
+            if (mConfig.getRangingMode() == RANGING_MODE_AUTO
                     && info.getSupportedTransitioning() != null
                     && capabilities.size() >= 2 && capabilities.containsKey(Technology.Uwb)
             ) {
