@@ -1599,6 +1599,12 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       'android.net.wifi.rtt.ProximityDetectionCharacteristics#isUnauthenticatedPasnModeSupported()',
       'android.net.wifi.rtt.ProximityDetectionConfig.Builder#setAdvertiserRequireRangeResult(boolean)',
       'android.net.wifi.rtt.ResponderConfig.Builder#setSecureRangingConfig(android.net.wifi.rtt.SecureRangingConfig)',
+      'android.ranging.wifi.rtt.WifiRttSpecificData#getNtbMinMeasurementTimeMicros',
+      'android.ranging.wifi.rtt.WifiRttSpecificData#getNtbMaxMeasurementTimeMicros',
+      'android.ranging.wifi.rtt.WifiRttSpecificData#getI2rTxLtfRepetitions',
+      'android.ranging.wifi.rtt.WifiRttSpecificData#getR2iTxLtfRepetitions',
+      'android.ranging.wifi.rtt.WifiRttSpecificData#getNumTxSpatialStreams',
+      'android.ranging.wifi.rtt.WifiRttSpecificData#getNumRxSpatialStreams',
   ])
   @CddTest(requirements = ['7.4.2.10/C-1-1,C-1-2,C-1-3,C-1-4,C-1-6,C-1-7'])
   def test_one_to_one_wifi_pd_ranging(self):

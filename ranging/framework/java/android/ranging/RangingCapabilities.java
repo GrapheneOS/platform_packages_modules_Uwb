@@ -240,13 +240,13 @@ public final class RangingCapabilities implements Parcelable {
     public BleRssiRangingCapabilities getBleRssiCapabilities() {
         return mBleRssiCapabilities;
     }
+
     /**
      * Gets the WiFi STA-RTT ranging capabilities.
      *
      * @return a {@link RttStationRangingCapabilities} object or {@code null} if not available.
-     * @hide
      */
-    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_25Q4)
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
     @Nullable
     public RttStationRangingCapabilities getRttStationRangingCapabilities() {
         return mRttStationRangingCapabilities;

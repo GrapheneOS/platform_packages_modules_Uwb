@@ -27,6 +27,8 @@ import androidx.test.runner.AndroidJUnit4;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.time.Duration;
+
 @RunWith(AndroidJUnit4.class)
 @SmallTest
 public class WifiRttSpecificDataTest {
@@ -55,8 +57,8 @@ public class WifiRttSpecificDataTest {
         assertEquals(2412, data.getMeasurementChannelFrequencyMHz());
         assertArrayEquals(lci, data.getLci());
         assertEquals(0.5, data.getDistanceStandardDeviationMeters(), 0.0001);
-        assertEquals(100L, data.getNtbMinMeasurementTimeMicros());
-        assertEquals(200L, data.getNtbMaxMeasurementTimeMicros());
+        assertEquals(Duration.ofNanos(100L*1000), data.getNtbMinMeasurementTime());
+        assertEquals(Duration.ofNanos(200L*1000), data.getNtbMaxMeasurementTime());
         assertEquals(2, data.getI2rTxLtfRepetitions());
         assertEquals(3, data.getR2iTxLtfRepetitions());
         assertEquals(4, data.getNumTxSpatialStreams());
