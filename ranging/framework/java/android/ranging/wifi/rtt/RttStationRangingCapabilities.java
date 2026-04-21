@@ -25,12 +25,8 @@ import android.ranging.RangingManager;
 
 import com.android.ranging.flags.Flags;
 
-/**
- * Represents the capabilities of the WiFi 802.11MC Round Trip Time (STA-AP ranging)
- * ranging.
- * @hide
- */
-@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_25Q4)
+/** Represents the capabilities of the WiFi 802.11MC Round Trip Time (STA-AP ranging) ranging. */
+@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
 public final class RttStationRangingCapabilities implements Parcelable, TechnologyCapabilities {
     private final int mNumSupportedBands;
     private final int mSupportedSecurity;
