@@ -127,6 +127,9 @@ class FiraParamEnums:
   SDU_SIZE_16384_BYTES = 12
   SDU_SIZE_32768_BYTES = 13
 
+  # Data transfer capabilities
+  HAS_DATA_TRANSFER_SUPPORT_MASK = 128
+
 @dataclasses.dataclass
 class UwbRangingReconfigureParams():
   """Class for UWB ranging reconfigure parameters.

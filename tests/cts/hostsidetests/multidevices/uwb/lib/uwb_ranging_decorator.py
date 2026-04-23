@@ -130,6 +130,17 @@ class UwbRangingDecorator():
     """
     return self.ad.uwb.queryLogicalLinkMaxDataSizeBytes(self._callback_keys[session])
 
+  def fira_query_max_data_size(self, session: int) -> int:
+    """Queries the maximum data size allowed for a FIRA session.
+
+    Args:
+        session: The ranging session ID.
+
+    Returns:
+        Maximum data size in bytes if successful, else -1.
+    """
+    return self.ad.uwb.queryMaxDataSizeBytes(self._callback_keys[session])
+
   def fira_send_logical_link_data(self, session: int, data: bytes) -> bool:
     """Sends data over a UWB logical link in a FIRA ranging session.
 
