@@ -37,6 +37,7 @@ import android.ranging.wifi.pd.WifiPdRangingCapabilities;
 
 import androidx.annotation.Nullable;
 
+import com.android.modules.utils.build.SdkLevel;
 import com.android.server.ranging.CapabilitiesProvider;
 import com.android.server.ranging.CapabilitiesProvider.CapabilitiesAdapter;
 import com.android.server.ranging.RangingInjector;
@@ -46,7 +47,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
-
 
 /**
  * Wifi pd capabilities adapter.
@@ -68,10 +68,12 @@ public class WifiPdCapabilitiesAdapter extends CapabilitiesAdapter {
     public static boolean isSupported(Context context, RangingInjector injector) {
         WifiRttManager wifiRttManager = context.getSystemService(WifiRttManager.class);
         try {
-            return RangingInjector.isFlagEnabled("rangingStackUpdates26Q2")
-                    //TODO: check why this fails
-//                    && RangingInjector.isFlagEnabled(
-//                            com.android.wifi.flags.Flags.class, "proximityRanging")
+            return SdkLevel.isAtLeastC()
+                    && RangingInjector.isFlagEnabled("rangingStackUpdates26Q2")
+                    // TODO: check why this fails
+                    //                    && RangingInjector.isFlagEnabled(
+                    //                            com.android.wifi.flags.Flags.class,
+                    // "proximityRanging")
                     && context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT)
                     && wifiRttManager != null
                     && wifiRttManager.getProximityDetectionCharacteristics() != null;
