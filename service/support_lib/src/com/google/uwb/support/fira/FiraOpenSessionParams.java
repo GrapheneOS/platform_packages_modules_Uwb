@@ -2277,8 +2277,10 @@ public class FiraOpenSessionParams extends FiraParams {
         }
 
         private void checkStsConfig() {
-            if (mStsConfig == STS_CONFIG_STATIC) {
+            if (mStsConfig == STS_CONFIG_STATIC &&
+                    mSessionType != SESSION_TYPE_HUS_PRIMARY_SESSION) {
                 // These two fields are used by Static STS only.
+                // Not available for HUS primary session.
                 checkArgument(mVendorId != null);
                 checkArgument(mVendorId.length == 2);
                 checkArgument(mStaticStsIV != null);

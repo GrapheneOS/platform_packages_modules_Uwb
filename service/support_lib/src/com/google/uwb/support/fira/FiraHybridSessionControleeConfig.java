@@ -143,9 +143,6 @@ public class FiraHybridSessionControleeConfig extends FiraParams {
         }
 
         public FiraHybridSessionControleeConfig build() {
-            if (mPhaseList.size() == 0) {
-                throw new IllegalStateException("No hybrid session phase list have been set");
-            }
             return new FiraHybridSessionControleeConfig(
                     mNumberOfPhases,
                     mPhaseList);
@@ -154,6 +151,7 @@ public class FiraHybridSessionControleeConfig extends FiraParams {
 
     /** Defines parameters for hybrid session's secondary phase list */
     public static class FiraHybridSessionPhaseList {
+        // Although this field is named as a session handle, it is used to store a session ID.
         private final int mSessionHandle;
 
         public FiraHybridSessionPhaseList(int sessionHandle) {

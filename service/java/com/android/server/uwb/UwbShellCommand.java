@@ -123,6 +123,8 @@ import com.google.uwb.support.ccc.CccParams;
 import com.google.uwb.support.ccc.CccPulseShapeCombo;
 import com.google.uwb.support.ccc.CccStartRangingParams;
 import com.google.uwb.support.dltdoa.DlTDoARangingRoundsUpdate;
+import com.google.uwb.support.fira.FiraHybridSessionControllerConfig;
+import com.google.uwb.support.fira.FiraHybridSessionControleeConfig;
 import com.google.uwb.support.fira.FiraOpenSessionParams;
 import com.google.uwb.support.fira.FiraParams;
 import com.google.uwb.support.fira.FiraRangingReconfigureParams;
@@ -134,6 +136,7 @@ import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
@@ -171,6 +174,47 @@ import java.util.concurrent.TimeoutException;
  *     --slot-duration-rstu 2400 --ranging-interval-ms 1000 \
  *     --preamble-code-index 12 --sts-iv 334455667788 --vendor-id 2211 \
  *     --device-address 772
+ *
+ * Example: Hybrid UWB Session (Controller) with two secondary sessions
+ * $ adb shell cmd uwb create-hus-primary-session \
+ *     --session-id 12 --channel-number 9 --device-type controller \
+ *     --slots-per-ranging-round 250 --slot-duration-rstu 2400 --ranging-interval-ms 1000 \
+ *     --preamble-code-index 12 --device-address 258
+ * $ adb shell cmd uwb create-hus-time-scheduled-session \
+ *     --session-id 34 --channel-number 9 --device-type controller \
+ *     --device-role initiator --round-usage ds-twr --slots-per-ranging-round 10 \
+ *     --slot-duration-rstu 2400 --ranging-interval-ms 200 --preamble-code-index 12 \
+ *     --sts-iv 334455667788 --vendor-id 2211 --device-address 772 \
+ *     --dest-addresses 4884 --multi-node-mode one-to-many
+ * $ adb shell cmd uwb create-hus-contention-based-session \
+ *     --session-id 56 --channel-number 9 --device-type controller \
+ *     --round-usage ss-twr-non-deferred --slots-per-ranging-round 10 \
+ *     --slot-duration-rstu 2400 --ranging-interval-ms 100 \
+ *     --preamble-code-index 12 --sts-iv 334455667788 --vendor-id 2211 \
+ *     --device-address 1286
+ * $ adb shell cmd uwb reconfigure-hus-controller-session 12 \
+ *     --number-of-phases 2 --phase-list 34:1:100:772,56:101:200:1286
+ * $ adb shell cmd uwb start-hus-ranging-session 12
+ *
+ * Example: Hybrid UWB Session (Controlee) with two secondary sessions
+ * $ adb shell cmd uwb create-hus-primary-session \
+ *     --session-id 12 --channel-number 9 --device-type controlee \
+ *     --slots-per-ranging-round 250 --slot-duration-rstu 2400 --ranging-interval-ms 1000 \
+ *     --preamble-code-index 12 --device-address 4370
+ * $ adb shell cmd uwb create-hus-time-scheduled-session \
+ *     --session-id 34 --channel-number 9 --device-type controlee \
+ *     --device-role responder --round-usage ds-twr --slots-per-ranging-round 10 \
+ *     --slot-duration-rstu 2400 --ranging-interval-ms 200 --preamble-code-index 12 \
+ *     --sts-iv 334455667788 --vendor-id 2211 --device-address 4884 \
+ *     --dest-addresses 772 --multi-node-mode one-to-many
+ * $ adb shell cmd uwb create-hus-contention-based-session \
+ *     --session-id 56 --channel-number 9 --device-type controlee \
+ *     --round-usage ss-twr-non-deferred --slots-per-ranging-round 10 \
+ *     --slot-duration-rstu 2400 --ranging-interval-ms 100 --preamble-code-index 12 \
+ *     --sts-iv 334455667788 --vendor-id 2211 --device-address 5398
+ * $ adb shell cmd uwb reconfigure-hus-controlee-session 12 \
+ *     --number-of-phases 2 --phase-list 34,56
+ * $ adb shell cmd uwb start-hus-ranging-session 12
  */
 public class UwbShellCommand extends BasicShellCommandHandler {
     @VisibleForTesting
@@ -202,6 +246,14 @@ public class UwbShellCommand extends BasicShellCommandHandler {
             "start-radar-session",
             "reconfigure-fira-ranging-session",
             "update-dl-tdoa-ranging-rounds",
+            "create-hus-primary-session",
+            "reconfigure-hus-controller-session",
+            "reconfigure-hus-controlee-session",
+            "create-hus-time-scheduled-session",
+            "create-hus-contention-based-session",
+            "start-hus-ranging-session",
+            "stop-hus-ranging-session",
+            "destroy-hus-ranging-session",
             "get-ranging-session-reports",
             "get-all-ranging-session-reports",
             "stop-ranging-session",
@@ -337,8 +389,71 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                         .setNumberOfBursts(NUMBER_OF_BURSTS_DEFAULT)
                         .setRadarDataType(RADAR_DATA_TYPE_RADAR_SWEEP_SAMPLES);
 
+    @VisibleForTesting
+    public static final FiraOpenSessionParams.Builder DEFAULT_HUS_PRIMARY_OPEN_SESSION_PARAMS =
+            new FiraOpenSessionParams.Builder()
+                    // Static parameters for HUS primary session
+                    .setProtocolVersion(FiraParams.PROTOCOL_VERSION_3_0)
+                    .setSessionType(FiraParams.SESSION_TYPE_HUS_PRIMARY_SESSION)
+                    .setRangingRoundUsage(FiraParams.RANGING_ROUND_USAGE_HYBRID_RANGING_MODE)
+                    .setScheduledMode(FiraParams.HYBRID_SCHEDULED_RANGING)
+                    .setStsConfig(FiraParams.STS_CONFIG_STATIC)
+                    .setMultiNodeMode(FiraParams.MULTI_NODE_MODE_ONE_TO_MANY)
+                    .setRangingTimeStruct(FiraParams.BLOCK_BASED_SCHEDULING)
+                    // Dynamic parameters for HUS primary session
+                    .setSessionId(1)
+                    .setChannelNumber(9)
+                    .setDeviceType(FiraParams.RANGING_DEVICE_TYPE_CONTROLLER)
+                    .setDeviceRole(FiraParams.RANGING_DEVICE_ROLE_INITIATOR)
+                    .setDeviceAddress(UwbAddress.fromBytes(new byte[] { 0x4, 0x6}));
+
+    @VisibleForTesting
+    public static final FiraOpenSessionParams.Builder DEFAULT_HUS_SCHEDULED_OPEN_SESSION_PARAMS =
+            new FiraOpenSessionParams.Builder()
+                    // Static parameters for HUS secondary time scheduled session
+                    .setProtocolVersion(FiraParams.PROTOCOL_VERSION_3_0)
+                    .setScheduledMode(FiraParams.TIME_SCHEDULED_RANGING)
+                    .setRangingTimeStruct(FiraParams.BLOCK_BASED_SCHEDULING)
+                    // Dynamic parameters for HUS secondary time scheduled session
+                    .setSessionId(1)
+                    .setChannelNumber(9)
+                    .setDeviceType(FiraParams.RANGING_DEVICE_TYPE_CONTROLLER)
+                    .setDeviceRole(FiraParams.RANGING_DEVICE_ROLE_INITIATOR)
+                    .setDeviceAddress(UwbAddress.fromBytes(new byte[] { 0x4, 0x6}))
+                    .setDestAddressList(Arrays.asList(UwbAddress.fromBytes(new byte[] { 0x4, 0x6})))
+                    .setMultiNodeMode(FiraParams.MULTI_NODE_MODE_ONE_TO_MANY)
+                    .setRangingRoundUsage(FiraParams.RANGING_ROUND_USAGE_DS_TWR_DEFERRED_MODE)
+                    .setSessionType(FiraParams.SESSION_TYPE_RANGING_ONLY_PHASE)
+                    .setRframeConfig(FiraParams.RFRAME_CONFIG_SP3)
+                    .setVendorId(new byte[]{0x8, 0x7})
+                    .setStaticStsIV(new byte[]{0x1, 0x2, 0x3, 0x4, 0x5, 0x6});
+
+    @VisibleForTesting
+    public static final FiraOpenSessionParams.Builder DEFAULT_HUS_CONTENTION_OPEN_RANGING_PARAMS =
+            new FiraOpenSessionParams.Builder()
+                    // Static parameters for contention-based ranging
+                    .setProtocolVersion(FiraParams.PROTOCOL_VERSION_2_0)
+                    .setScheduledMode(FiraParams.CONTENTION_BASED_RANGING)
+                    .setMultiNodeMode(FiraParams.MULTI_NODE_MODE_ONE_TO_MANY)
+                    .setRframeConfig(FiraParams.RFRAME_CONFIG_SP1)
+                    .setHasRangingControlPhase(true)
+                    // Dynamic parameters for contention-based ranging
+                    .setSessionId(1)
+                    .setChannelNumber(9)
+                    .setDeviceType(FiraParams.RANGING_DEVICE_TYPE_CONTROLLER)
+                    .setDeviceRole(FiraParams.RANGING_DEVICE_ROLE_INITIATOR)
+                    .setSessionType(FiraParams.SESSION_TYPE_RANGING_ONLY_PHASE)
+                    .setDeviceAddress(UwbAddress.fromBytes(new byte[] {0x4, 0x6}))
+                    .setRangingRoundUsage(FiraParams
+                            .RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED)
+                    .setMeasurementReportPhase(FiraParams.MEASUREMENT_REPORT_PHASE_SET)
+                    .setVendorId(new byte[]{0x8, 0x7})
+                    .setStaticStsIV(new byte[]{0x1, 0x2, 0x3, 0x4, 0x5, 0x6});
+
     private static final Map<Integer, SessionInfo> sSessionIdToInfo = new ArrayMap<>();
     private static int sSessionHandleIdNext = 0;
+    private static final Map<Integer, LinkedHashSet<Integer>> sSessionIdPrimaryToSecondary =
+            new ArrayMap<>();
 
     private final UwbInjector mUwbInjector;
     private final UwbServiceImpl mUwbService;
@@ -382,13 +497,17 @@ public class UwbShellCommand extends BasicShellCommandHandler {
         private final CompletableFuture mRangingStoppedFuture;
         private final CompletableFuture mRangingClosedFuture;
         private final CompletableFuture mRangingReconfiguredFuture;
+        private final CompletableFuture mHusControllerReconfiguredFuture;
+        private final CompletableFuture mHusControleeReconfiguredFuture;
 
         UwbRangingCallbacks(@NonNull SessionInfo sessionInfo, @NonNull PrintWriter pw,
                 @NonNull CompletableFuture rangingOpenedFuture,
                 @NonNull CompletableFuture rangingStartedFuture,
                 @NonNull CompletableFuture rangingStoppedFuture,
                 @NonNull CompletableFuture rangingClosedFuture,
-                @NonNull CompletableFuture rangingReconfiguredFuture) {
+                @NonNull CompletableFuture rangingReconfiguredFuture,
+                @NonNull CompletableFuture husControllerReconfiguredFuture,
+                @NonNull CompletableFuture husControleeReconfiguredFuture) {
             mSessionInfo = sessionInfo;
             mPw = pw;
             mRangingOpenedFuture = rangingOpenedFuture;
@@ -396,6 +515,8 @@ public class UwbShellCommand extends BasicShellCommandHandler {
             mRangingStoppedFuture = rangingStoppedFuture;
             mRangingClosedFuture = rangingClosedFuture;
             mRangingReconfiguredFuture = rangingReconfiguredFuture;
+            mHusControllerReconfiguredFuture = husControllerReconfiguredFuture;
+            mHusControleeReconfiguredFuture = husControleeReconfiguredFuture;
         }
 
         public void onRangingOpened(SessionHandle sessionHandle) {
@@ -453,7 +574,21 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                 PersistableBundle params) {
             mPw.println("Ranging session closed with reason: " + reason + " and params: "
                     + bundleToString(params));
+
+            // clear session info
             sSessionIdToInfo.remove(mSessionInfo.sessionId);
+
+            synchronized (sSessionIdPrimaryToSecondary) {
+                // clear session id mapping from primary to secondary if it is a secondary session
+                for (LinkedHashSet<Integer> secondarySessionIds :
+                        sSessionIdPrimaryToSecondary.values()) {
+                    secondarySessionIds.remove(mSessionInfo.sessionId);
+                }
+
+                // clear session id mapping from primary to secondary if it is a primary session
+                sSessionIdPrimaryToSecondary.remove(mSessionInfo.sessionId);
+            }
+
             mRangingClosedFuture.complete(true);
         }
 
@@ -511,16 +646,32 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                 PersistableBundle params) {}
 
         public void onHybridSessionControllerConfigured(SessionHandle sessionHandle,
-                PersistableBundle parameters) {}
+                PersistableBundle parameters) {
+            mPw.println("Hybrid session controller configured with params: "
+                    + bundleToString(parameters));
+            mHusControllerReconfiguredFuture.complete(true);
+        }
 
         public void onHybridSessionControllerConfigurationFailed(SessionHandle sessionHandle,
-                int reason, PersistableBundle parameters) {}
+                int reason, PersistableBundle parameters) {
+            mPw.println("Hybrid session controller configuration failed with reason: " + reason
+                    + " and params: " + bundleToString(parameters));
+            mHusControllerReconfiguredFuture.complete(false);
+        }
 
         public void onHybridSessionControleeConfigured(SessionHandle sessionHandle,
-                PersistableBundle parameters) {}
+                PersistableBundle parameters) {
+            mPw.println("Hybrid session controlee configured with params: "
+                    + bundleToString(parameters));
+            mHusControleeReconfiguredFuture.complete(true);
+        }
 
         public void onHybridSessionControleeConfigurationFailed(SessionHandle sessionHandle,
-                int reason, PersistableBundle parameters) {}
+                int reason, PersistableBundle parameters) {
+            mPw.println("Hybrid session controlee configuration failed with reason: " + reason
+                    + " and params: " + bundleToString(parameters));
+            mHusControleeReconfiguredFuture.complete(false);
+        }
 
         public void onRfTestNotificationReceived(SessionHandle sessionHandle,
                 PersistableBundle parameters) {}
@@ -557,6 +708,10 @@ public class UwbShellCommand extends BasicShellCommandHandler {
         public final CompletableFuture<Boolean> rangingClosedFuture = new CompletableFuture<>();
         public final CompletableFuture<Boolean> rangingReconfiguredFuture =
                 new CompletableFuture<>();
+        public final CompletableFuture<Boolean> husControllerReconfiguredFuture =
+                new CompletableFuture<>();
+        public final CompletableFuture<Boolean> husControleeReconfiguredFuture =
+                new CompletableFuture<>();
 
         SessionInfo(int sessionId, SessionHandle sessionHandle, @NonNull Params openRangingParams,
                 @NonNull PrintWriter pw, boolean isRadarSession) {
@@ -566,7 +721,8 @@ public class UwbShellCommand extends BasicShellCommandHandler {
             this.isRadarSession = isRadarSession;
             uwbRangingCbs = new UwbRangingCallbacks(this, pw, rangingOpenedFuture,
                     rangingStartedFuture, rangingStoppedFuture, rangingClosedFuture,
-                    rangingReconfiguredFuture);
+                    rangingReconfiguredFuture, husControllerReconfiguredFuture,
+                    husControleeReconfiguredFuture);
         }
 
         public void addRangingReport(@NonNull RangingReport rangingReport) {
@@ -1033,8 +1189,6 @@ public class UwbShellCommand extends BasicShellCommandHandler {
     }
 
     private void startContentionRangingSession(PrintWriter pw) throws Exception {
-        GenericSpecificationParams specificationParams =
-                mUwbServiceCore.getCachedSpecificationParams(mUwbService.getDefaultChipId());
         Pair<FiraOpenSessionParams, Boolean> openSessionParams =
                 buildContentionRangingOpenSessionParams();
         startRangingSession(
@@ -1324,13 +1478,13 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                 aliroOpenRangingParamsAndBlocking.second, pw);
     }
 
-    private void startRangingSession(@NonNull Params openRangingSessionParams,
-            @Nullable Params startRangingSessionParams, int sessionId,
-            boolean shouldBlockCall, @NonNull PrintWriter pw) throws Exception {
+    private boolean openRanging(
+            @NonNull Params openRangingSessionParams, int sessionId, PrintWriter pw)
+                    throws RemoteException {
         if (sSessionIdToInfo.containsKey(sessionId)) {
-            pw.println("Session with session ID: " + sessionId
-                    + " already ongoing. Stop that session before you start a new session");
-            return;
+            pw.println("Session with session ID: " + sessionId + " already exists."
+                    + " Close that session before you open a new session");
+            return false;
         }
         AttributionSource attributionSource = new AttributionSource.Builder(Process.SHELL_UID)
                 .setPackageName(SHELL_PACKAGE_NAME)
@@ -1355,11 +1509,92 @@ public class UwbShellCommand extends BasicShellCommandHandler {
         }
         if (!openCompleted) {
             pw.println("Failed to open ranging session. Aborting!");
-            return;
+            return false;
         }
         pw.println("Ranging session opened with params: "
                 + bundleToString(openRangingSessionParams.toBundle()));
         sSessionIdToInfo.put(sessionId, sessionInfo);
+        return true;
+    }
+
+    private boolean startRanging(
+            @NonNull Params startRangingSessionParams, int sessionId, PrintWriter pw)
+            throws RemoteException {
+        SessionInfo sessionInfo = sSessionIdToInfo.get(sessionId);
+        if (sessionInfo == null) {
+            pw.println("No existing session with session ID: " + sessionId + " found.");
+            return false;
+        }
+        mUwbService.startRanging(
+                sessionInfo.sessionHandle,
+                startRangingSessionParams != null
+                        ? startRangingSessionParams.toBundle()
+                        : new PersistableBundle());
+        boolean startCompleted = false;
+        try {
+            startCompleted = sessionInfo.rangingStartedFuture.get(
+                    RANGE_CTL_TIMEOUT_MILLIS, MILLISECONDS);
+        } catch (InterruptedException | CancellationException | TimeoutException
+                | ExecutionException e) {
+        }
+        if (!startCompleted) {
+            pw.println("Failed to start ranging session. Aborting!");
+            return false;
+        }
+        pw.println("Ranging session started for sessionId: " + sessionId);
+        return true;
+    }
+
+    private boolean stopRanging(int sessionId, PrintWriter pw) throws RemoteException {
+        SessionInfo sessionInfo = sSessionIdToInfo.get(sessionId);
+        if (sessionInfo == null) {
+            pw.println("No existing session with session ID: " + sessionId + " found.");
+            return false;
+        }
+        mUwbService.stopRanging(sessionInfo.sessionHandle);
+        boolean stopCompleted = false;
+        try {
+            stopCompleted = sessionInfo.rangingStoppedFuture.get(
+                    RANGE_CTL_TIMEOUT_MILLIS, MILLISECONDS);
+        } catch (InterruptedException | CancellationException | TimeoutException
+                | ExecutionException e) {
+        }
+        if (!stopCompleted) {
+            pw.println("Failed to stop ranging session. Aborting!");
+            return false;
+        }
+        pw.println("Ranging session stopped for sessionId: " + sessionId);
+        return true;
+    }
+
+    private boolean closeRanging(int sessionId, PrintWriter pw) throws RemoteException {
+        SessionInfo sessionInfo = sSessionIdToInfo.get(sessionId);
+        if (sessionInfo == null) {
+            pw.println("No existing session with session ID: " + sessionId + " found.");
+            return false;
+        }
+        mUwbService.closeRanging(sessionInfo.sessionHandle);
+        boolean closeCompleted = false;
+        try {
+            closeCompleted = sessionInfo.rangingClosedFuture.get(
+                    RANGE_CTL_TIMEOUT_MILLIS, MILLISECONDS);
+        } catch (InterruptedException | CancellationException | TimeoutException
+                | ExecutionException e) {
+        }
+        if (!closeCompleted) {
+            pw.println("Failed to close ranging session. Aborting!");
+            return false;
+        }
+        pw.println("Ranging session closed for sessionId: " + sessionId);
+        return true;
+    }
+
+    private void startRangingSession(@NonNull Params openRangingSessionParams,
+            @Nullable Params startRangingSessionParams, int sessionId,
+            boolean shouldBlockCall, @NonNull PrintWriter pw) throws Exception {
+        if (!openRanging(openRangingSessionParams, sessionId, pw)) {
+            return;
+        }
 
         if (openRangingSessionParams instanceof FiraOpenSessionParams
                 && ((FiraOpenSessionParams) openRangingSessionParams).getDeviceRole()
@@ -1378,23 +1613,11 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                 return;
             }
         }
-        mUwbService.startRanging(
-                sessionInfo.sessionHandle,
-                startRangingSessionParams != null
-                        ? startRangingSessionParams.toBundle()
-                        : new PersistableBundle());
-        boolean startCompleted = false;
-        try {
-            startCompleted = sessionInfo.rangingStartedFuture.get(
-                    RANGE_CTL_TIMEOUT_MILLIS, MILLISECONDS);
-        } catch (InterruptedException | CancellationException | TimeoutException
-                | ExecutionException e) {
-        }
-        if (!startCompleted) {
-            pw.println("Failed to start ranging session. Aborting!");
+
+        if (!startRanging(startRangingSessionParams, sessionId, pw)) {
             return;
         }
-        pw.println("Ranging session started for sessionId: " + sessionId);
+
         while (shouldBlockCall) {
             Thread.sleep(RANGE_CTL_TIMEOUT_MILLIS);
         }
@@ -1406,38 +1629,12 @@ public class UwbShellCommand extends BasicShellCommandHandler {
     }
 
     private void stopRangingSession(PrintWriter pw, int sessionId) throws RemoteException {
-        SessionInfo sessionInfo = sSessionIdToInfo.get(sessionId);
-        if (sessionInfo == null) {
-            pw.println("No active session with session ID: " + sessionId + " found");
+        if (!stopRanging(sessionId, pw)) {
             return;
         }
-        mUwbService.stopRanging(sessionInfo.sessionHandle);
-        boolean stopCompleted = false;
-        try {
-            stopCompleted = sessionInfo.rangingStoppedFuture.get(
-                    RANGE_CTL_TIMEOUT_MILLIS, MILLISECONDS);
-        } catch (InterruptedException | CancellationException | TimeoutException
-                | ExecutionException e) {
-        }
-        if (!stopCompleted) {
-            pw.println("Failed to stop ranging session. Aborting!");
+        if (!closeRanging(sessionId, pw)) {
             return;
         }
-        pw.println("Ranging session stopped");
-
-        mUwbService.closeRanging(sessionInfo.sessionHandle);
-        boolean closeCompleted = false;
-        try {
-            closeCompleted = sessionInfo.rangingClosedFuture.get(
-                    RANGE_CTL_TIMEOUT_MILLIS, MILLISECONDS);
-        } catch (InterruptedException | CancellationException | TimeoutException
-                | ExecutionException e) {
-        }
-        if (!closeCompleted) {
-            pw.println("Failed to close ranging session. Aborting!");
-            return;
-        }
-        pw.println("Ranging session closed");
     }
 
     private FiraRangingReconfigureParams buildFiraReconfigureParams() {
@@ -1585,6 +1782,609 @@ public class UwbShellCommand extends BasicShellCommandHandler {
         }
         DlTDoARangingRoundsUpdate rangingRounds = buildDlTdoaRangingRoundsUpdate(sessionId);
         updateDlTdoaRangingRounds(rangingRounds, pw);
+    }
+
+    private FiraOpenSessionParams buildHusPrimaryOpenSessionParams() {
+        FiraOpenSessionParams.Builder builder = DEFAULT_HUS_PRIMARY_OPEN_SESSION_PARAMS;
+
+        for (String option = getNextOption(); option != null; option = getNextOption()) {
+            switch (option) {
+                case "-i", "--session-id" ->
+                        builder.setSessionId(Integer.parseInt(getNextArgRequired()));
+                case "-c", "--channel-number" ->
+                        builder.setChannelNumber(Integer.parseInt(getNextArgRequired()));
+                case "-t", "--device-type" -> {
+                    String type = getNextArgRequired();
+                    // The Controller is the Initiator and the Controlee is the Responder.
+                    switch (type) {
+                        case "controller" -> {
+                            builder.setDeviceType(RANGING_DEVICE_TYPE_CONTROLLER);
+                            builder.setDeviceRole(RANGING_DEVICE_ROLE_INITIATOR);
+                        }
+                        case "controlee" -> {
+                            builder.setDeviceType(RANGING_DEVICE_TYPE_CONTROLEE);
+                            builder.setDeviceRole(RANGING_DEVICE_ROLE_RESPONDER);
+                        }
+                        default ->
+                                throw new IllegalArgumentException("Unknown device type: " + type);
+                    }
+                }
+                case "-s", "--slots-per-ranging-round" ->
+                    builder.setSlotsPerRangingRound(Integer.parseInt(getNextArgRequired()));
+                case "-h", "--slot-duration-rstu" ->
+                        builder.setSlotDurationRstu(Integer.parseInt(getNextArgRequired()));
+                case "-l", "--ranging-interval-ms" ->
+                        builder.setRangingIntervalMs(Integer.parseInt(getNextArgRequired()));
+                case "-p", "--preamble-code-index" ->
+                        builder.setPreambleCodeIndex(Integer.parseInt(getNextArgRequired()));
+                case "-a", "--device-address" ->
+                        builder.setDeviceAddress(
+                                UwbAddress.fromBytes(
+                                        ByteBuffer.allocate(SHORT_ADDRESS_BYTE_LENGTH)
+                                                .putShort(Short.parseShort(getNextArgRequired()))
+                                                .array()));
+                default -> throw new IllegalArgumentException("Unsupported option: " + option);
+            }
+        }
+        return builder.build();
+    }
+
+    private void createHusPrimarySession(PrintWriter pw) throws RemoteException {
+        FiraOpenSessionParams params = buildHusPrimaryOpenSessionParams();
+        openRanging(params, params.getSessionId(), pw);
+    }
+
+    private static class HusSessionControllerPhaseParams {
+        int sessionId;
+        short startSlotIndex;
+        short endSlotIndex;
+        UwbAddress macAddress;
+    }
+
+    private static class HusSessionControllerConfigParams {
+        FiraHybridSessionControllerConfig config =
+                new FiraHybridSessionControllerConfig.Builder().build();
+        List<Integer> secondarySessionIds = new ArrayList<>();
+    }
+
+    private HusSessionControllerConfigParams buildHusSessionControllerConfigParams(
+            int numberOfPhases, List<HusSessionControllerPhaseParams> phaseParamsList) {
+        FiraHybridSessionControllerConfig.Builder builder =
+                new FiraHybridSessionControllerConfig.Builder();
+        List<Integer> secondarySessionIds = new ArrayList<>();
+
+        builder.setNumberOfPhases(numberOfPhases);
+        for (HusSessionControllerPhaseParams phaseParams : phaseParamsList) {
+            SessionInfo sessionInfo = sSessionIdToInfo.get(phaseParams.sessionId);
+            if (sessionInfo == null) {
+                throw new IllegalArgumentException("Session not found for session ID: "
+                        + phaseParams.sessionId);
+            }
+            if (sessionInfo.openRangingParams == null ||
+                    !(sessionInfo.openRangingParams instanceof FiraOpenSessionParams)) {
+                throw new IllegalArgumentException("Open ranging params not found for session ID: "
+                        + phaseParams.sessionId);
+            }
+            FiraOpenSessionParams openRangingParams =
+                    (FiraOpenSessionParams) sessionInfo.openRangingParams;
+            boolean isCap =
+                    openRangingParams.getScheduledMode() == FiraParams.CONTENTION_BASED_RANGING;
+
+            builder.addPhaseList(new FiraHybridSessionControllerConfig.FiraHybridSessionPhaseList(
+                    phaseParams.sessionId,
+                    phaseParams.startSlotIndex,
+                    phaseParams.endSlotIndex,
+                    isCap ? (byte) 0x02 : (byte) 0x00,
+                    phaseParams.macAddress));
+            secondarySessionIds.add(phaseParams.sessionId);
+        }
+
+        HusSessionControllerConfigParams params = new HusSessionControllerConfigParams();
+        params.config = builder.build();
+        params.secondarySessionIds = secondarySessionIds;
+        return params;
+    }
+
+    private boolean reconfigureHusControllerSessionWithParams(
+            int sessionId, HusSessionControllerConfigParams params, PrintWriter pw)
+            throws RemoteException {
+        SessionInfo sessionInfo = sSessionIdToInfo.get(sessionId);
+        if (sessionInfo == null) {
+            pw.println("No existing session with session ID: " + sessionId + " found."
+                    + " Open a new session first.");
+            return false;
+        }
+
+        mUwbService.setHybridSessionControllerConfiguration(
+                sessionInfo.sessionHandle, params.config.toBundle());
+        boolean setConfigCompleted = false;
+        try {
+            setConfigCompleted = sessionInfo.husControllerReconfiguredFuture.get(
+                    RANGE_CTL_TIMEOUT_MILLIS, MILLISECONDS);
+        } catch (InterruptedException | CancellationException | TimeoutException
+                | ExecutionException e) {
+        }
+        if (!setConfigCompleted) {
+            pw.println("Failed to reconfigure HUS controller ranging session. Aborting!");
+            return false;
+        }
+
+        synchronized (sSessionIdPrimaryToSecondary) {
+            sSessionIdPrimaryToSecondary.put(sessionId,
+                    new LinkedHashSet<>(params.secondarySessionIds));
+        }
+
+        pw.println("HUS controller session reconfigured successfully for session ID: " + sessionId);
+        return true;
+    }
+
+    private void reconfigureHusControllerSession(PrintWriter pw) throws RemoteException {
+        int sessionId = Integer.parseInt(getNextArgRequired());
+        SessionInfo sessionInfo = sSessionIdToInfo.get(sessionId);
+        if (sessionInfo == null) {
+            pw.println("No existing session with session ID: " + sessionId + " found");
+            return;
+        }
+
+        int numberOfPhases = 0;
+        List<HusSessionControllerPhaseParams> phaseParamsList = new ArrayList<>();
+
+        for (String option = getNextOption(); option != null; option = getNextOption()) {
+            switch (option) {
+                case "--number-of-phases" -> {
+                    numberOfPhases = Integer.parseInt(getNextArgRequired());
+                }
+                case "--phase-list" -> {
+                    String phaseListStr = getNextArgRequired();
+                    for (String phaseStr : phaseListStr.split(",")) {
+                        String[] paramsListStr = phaseStr.split(":");
+                        if (paramsListStr.length != 4) {
+                            throw new IllegalArgumentException("Invalid phase configuration: "
+                                    + phaseStr);
+                        }
+                        HusSessionControllerPhaseParams phaseParams =
+                                new HusSessionControllerPhaseParams();
+                        phaseParams.sessionId = Integer.parseInt(paramsListStr[0]);
+                        phaseParams.startSlotIndex = (short) Integer.parseInt(paramsListStr[1]);
+                        phaseParams.endSlotIndex = (short) Integer.parseInt(paramsListStr[2]);
+                        phaseParams.macAddress = UwbAddress.fromBytes(
+                                ByteBuffer.allocate(SHORT_ADDRESS_BYTE_LENGTH)
+                                        .putShort(Short.parseShort(paramsListStr[3]))
+                                        .array());
+                        phaseParamsList.add(phaseParams);
+                    }
+                }
+                default -> throw new IllegalArgumentException("Unsupported option: " + option);
+            }
+        }
+
+        HusSessionControllerConfigParams params =
+                buildHusSessionControllerConfigParams(numberOfPhases, phaseParamsList);
+        reconfigureHusControllerSessionWithParams(sessionId, params, pw);
+        pw.println("Reconfigured HUS controller session: " + sessionId);
+    }
+
+    private static class HusSessionControleeConfigParams {
+        FiraHybridSessionControleeConfig config =
+                new FiraHybridSessionControleeConfig.Builder().build();
+        List<Integer> secondarySessionIds = new ArrayList<>();
+    }
+
+    private HusSessionControleeConfigParams buildHusSessionControleeConfigParams(
+            int numberOfPhases, List<Integer> secondarySessionIds) {
+        FiraHybridSessionControleeConfig.Builder builder =
+                new FiraHybridSessionControleeConfig.Builder();
+        builder.setNumberOfPhases(numberOfPhases);
+        for (int sessionId : secondarySessionIds) {
+            SessionInfo sessionInfo = sSessionIdToInfo.get(sessionId);
+            if (sessionInfo == null) {
+                throw new IllegalArgumentException("Session not found for session ID: "
+                        + sessionId);
+            }
+            if (sessionInfo.openRangingParams == null ||
+                    !(sessionInfo.openRangingParams instanceof FiraOpenSessionParams)) {
+                throw new IllegalArgumentException("Open ranging params not found for session ID: "
+                        + sessionId);
+            }
+            builder.addPhaseList(
+                    new FiraHybridSessionControleeConfig.FiraHybridSessionPhaseList(sessionId));
+        }
+
+        HusSessionControleeConfigParams params = new HusSessionControleeConfigParams();
+        params.config = builder.build();
+        params.secondarySessionIds = secondarySessionIds;
+        return params;
+    }
+
+    private boolean reconfigureHusControleeSessionWithParams(
+            int sessionId, HusSessionControleeConfigParams params, PrintWriter pw)
+            throws RemoteException {
+        SessionInfo sessionInfo = sSessionIdToInfo.get(sessionId);
+        if (sessionInfo == null) {
+            pw.println("No existing session with session ID: " + sessionId + " found."
+                    + " Open a new session first.");
+            return false;
+        }
+
+        mUwbService.setHybridSessionControleeConfiguration(
+                sessionInfo.sessionHandle, params.config.toBundle());
+        boolean setConfigCompleted = false;
+        try {
+            setConfigCompleted = sessionInfo.husControleeReconfiguredFuture.get(
+                    RANGE_CTL_TIMEOUT_MILLIS, MILLISECONDS);
+        } catch (InterruptedException | CancellationException | TimeoutException
+                | ExecutionException e) {
+        }
+        if (!setConfigCompleted) {
+            pw.println("Failed to reconfigure HUS controlee ranging session. Aborting!");
+            return false;
+        }
+
+        synchronized (sSessionIdPrimaryToSecondary) {
+            sSessionIdPrimaryToSecondary.put(sessionId,
+                    new LinkedHashSet<>(params.secondarySessionIds));
+        }
+
+        pw.println("HUS controlee session reconfigured successfully for session ID: " + sessionId);
+        return true;
+    }
+
+    private void reconfigureHusControleeSession(PrintWriter pw) throws RemoteException {
+        int sessionId = Integer.parseInt(getNextArgRequired());
+        SessionInfo sessionInfo = sSessionIdToInfo.get(sessionId);
+        if (sessionInfo == null) {
+            pw.println("No existing session with session ID: " + sessionId + " found");
+            return;
+        }
+
+        int numberOfPhases = 0;
+        List<Integer> secondarySessionIds = new ArrayList<>();
+
+        for (String option = getNextOption(); option != null; option = getNextOption()) {
+            switch (option) {
+                case "--number-of-phases" -> {
+                    numberOfPhases = Integer.parseInt(getNextArgRequired());
+                }
+                case "--phase-list" -> {
+                    String phaseListStr = getNextArgRequired();
+                    for (String phaseStr : phaseListStr.split(",")) {
+                        secondarySessionIds.add(Integer.parseInt(phaseStr));
+                    }
+                }
+                default -> throw new IllegalArgumentException("Unsupported option: " + option);
+            }
+        }
+
+        HusSessionControleeConfigParams params = buildHusSessionControleeConfigParams(
+                numberOfPhases, secondarySessionIds);
+        reconfigureHusControleeSessionWithParams(sessionId, params, pw);
+        pw.println("Reconfigured HUS controlee session: " + sessionId);
+    }
+
+    private FiraOpenSessionParams buildHusTimeScheduledOpenSessionParams() {
+        FiraOpenSessionParams.Builder builder = DEFAULT_HUS_SCHEDULED_OPEN_SESSION_PARAMS;
+        for (String option = getNextOption(); option != null; option = getNextOption()) {
+            switch (option) {
+                case "-i", "--session-id" ->
+                        builder.setSessionId(Integer.parseInt(getNextArgRequired()));
+                case "-c", "--channel-number" ->
+                        builder.setChannelNumber(Integer.parseInt(getNextArgRequired()));
+                case "-t", "--device-type" -> {
+                    String type = getNextArgRequired();
+                    switch (type) {
+                        case "controller" -> builder.setDeviceType(RANGING_DEVICE_TYPE_CONTROLLER);
+                        case "controlee" -> builder.setDeviceType(RANGING_DEVICE_TYPE_CONTROLEE);
+                        default ->
+                                throw new IllegalArgumentException("Unknown device type: " + type);
+                    }
+                }
+                case "-r", "--device-role" -> {
+                    String role = getNextArgRequired();
+                    switch (role) {
+                        case "initiator" -> builder.setDeviceRole(RANGING_DEVICE_ROLE_INITIATOR);
+                        case "responder" -> builder.setDeviceRole(RANGING_DEVICE_ROLE_RESPONDER);
+                        default ->
+                                throw new IllegalArgumentException("Unknown device role: " + role);
+                    }
+                }
+                case "-u", "--round-usage" -> {
+                    String usage = getNextArgRequired();
+                    switch (usage) {
+                        case "ds-twr" ->
+                                builder.setRangingRoundUsage(
+                                        RANGING_ROUND_USAGE_DS_TWR_DEFERRED_MODE);
+                        case "ss-twr" ->
+                                builder.setRangingRoundUsage(
+                                        RANGING_ROUND_USAGE_SS_TWR_DEFERRED_MODE);
+                        case "ds-twr-non-deferred" ->
+                                builder.setRangingRoundUsage(
+                                        RANGING_ROUND_USAGE_DS_TWR_NON_DEFERRED_MODE);
+                        case "ss-twr-non-deferred" ->
+                                builder.setRangingRoundUsage(
+                                        RANGING_ROUND_USAGE_SS_TWR_NON_DEFERRED_MODE);
+                        default ->
+                                throw new IllegalArgumentException("Unknown round usage: " + usage);
+                    }
+                }
+                case "-s", "--slots-per-ranging-round" ->
+                        builder.setSlotsPerRangingRound(Integer.parseInt(getNextArgRequired()));
+                case "-h", "--slot-duration-rstu" ->
+                        builder.setSlotDurationRstu(Integer.parseInt(getNextArgRequired()));
+                case "-l", "--ranging-interval-ms" ->
+                        builder.setRangingIntervalMs(Integer.parseInt(getNextArgRequired()));
+                case "-p", "--preamble-code-index" ->
+                        builder.setPreambleCodeIndex(Integer.parseInt(getNextArgRequired()));
+                case "-g", "--sts-iv" -> {
+                    String staticSTSIV = getNextArgRequired();
+                    if (staticSTSIV.length() == 12) {
+                        builder.setStaticStsIV(
+                                BaseEncoding.base16().decode(Ascii.toUpperCase(staticSTSIV)));
+                    } else {
+                        throw new IllegalArgumentException("staticSTSIV expecting 6 bytes");
+                    }
+                }
+                case "-v", "--vendor-id" -> {
+                    String vendorId = getNextArgRequired();
+                    if (vendorId.length() == 4) {
+                        builder.setVendorId(
+                                BaseEncoding.base16().decode(Ascii.toUpperCase(vendorId)));
+                    } else {
+                        throw new IllegalArgumentException("vendorId expecting 2 bytes");
+                    }
+                }
+                case "-a", "--device-address" ->
+                        builder.setDeviceAddress(
+                                UwbAddress.fromBytes(
+                                        ByteBuffer.allocate(SHORT_ADDRESS_BYTE_LENGTH)
+                                                .putShort(Short.parseShort(getNextArgRequired()))
+                                                .array()));
+                case "-d", "--dest-addresses" -> {
+                    String[] destAddressesString = getNextArgRequired().split(",");
+                    List<UwbAddress> destAddresses = new ArrayList<>();
+                    for (String destAddressString : destAddressesString) {
+                        destAddresses.add(
+                                UwbAddress.fromBytes(
+                                        ByteBuffer.allocate(SHORT_ADDRESS_BYTE_LENGTH)
+                                                .putShort(Short.parseShort(destAddressString))
+                                                .array()));
+                    }
+                    builder.setDestAddressList(destAddresses);
+                }
+                case "-m", "--multi-node-mode" -> {
+                    String mode = getNextArgRequired();
+                    switch (mode) {
+                        case "unicast" -> builder.setMultiNodeMode(MULTI_NODE_MODE_UNICAST);
+                        case "one-to-many" -> builder.setMultiNodeMode(MULTI_NODE_MODE_ONE_TO_MANY);
+                        default ->
+                                throw new IllegalArgumentException("Unknown multi-node-mode: "
+                                        + mode);
+                    }
+                }
+                case "--piggyback" -> {
+                    boolean isPiggybackEnabled =
+                            getNextArgRequiredTrueOrFalse("enabled", "disabled");
+                    if (isPiggybackEnabled) {
+                        builder.setSessionType(FiraParams.SESSION_TYPE_RANGING_WITH_DATA_PHASE);
+                        builder.setRframeConfig(FiraParams.RFRAME_CONFIG_SP1);
+                    } else {
+                        builder.setSessionType(FiraParams.SESSION_TYPE_RANGING_ONLY_PHASE);
+                        builder.setRframeConfig(FiraParams.RFRAME_CONFIG_SP3);
+                    }
+                }
+                default -> throw new IllegalArgumentException("Unsupported option: " + option);
+            }
+        }
+        return builder.build();
+    }
+
+    private void createHusTimeScheduledSession(PrintWriter pw) throws RemoteException {
+        FiraOpenSessionParams params = buildHusTimeScheduledOpenSessionParams();
+        openRanging(params, params.getSessionId(), pw);
+    }
+
+    private FiraOpenSessionParams buildHusContentionBasedOpenSessionParams() {
+        FiraOpenSessionParams.Builder builder = DEFAULT_HUS_CONTENTION_OPEN_RANGING_PARAMS;
+        for (String option = getNextOption(); option != null; option = getNextOption()) {
+            switch (option) {
+                case "-i", "--session-id" ->
+                        builder.setSessionId(Integer.parseInt(getNextArgRequired()));
+                case "-c", "--channel-number" ->
+                        builder.setChannelNumber(Integer.parseInt(getNextArgRequired()));
+                case "-t", "--device-type" -> {
+                    String type = getNextArgRequired();
+                    // The Controller shall always assume the role of the Initiator and the
+                    // Controlees shall always assume the role of the Responders.
+                    switch (type) {
+                        case "controller" -> {
+                            builder.setDeviceType(RANGING_DEVICE_TYPE_CONTROLLER);
+                            builder.setDeviceRole(RANGING_DEVICE_ROLE_INITIATOR);
+                        }
+                        case "controlee" -> {
+                            builder.setDeviceType(RANGING_DEVICE_TYPE_CONTROLEE);
+                            builder.setDeviceRole(RANGING_DEVICE_ROLE_RESPONDER);
+                        }
+                        default ->
+                                throw new IllegalArgumentException("Unknown device type: " + type);
+                    }
+                }
+                case "-u", "--round-usage" -> {
+                    String usage = getNextArgRequired();
+                    // default value for Measurement Report Phase:
+                    // - MEASUREMENT_REPORT_PHASE_NOTSET for SS-TWR and eSS-TWR
+                    // - MEASUREMENT_REPORT_PHASE_SET for DS-TWR and aDS-TWR
+                    switch (usage) {
+                        case "ss-twr-non-deferred" -> {
+                            builder.setRangingRoundUsage(
+                                    RANGING_ROUND_USAGE_SS_TWR_NON_DEFERRED_MODE);
+                            builder.setMeasurementReportPhase(MEASUREMENT_REPORT_PHASE_NOTSET);
+                        }
+                        case "ds-twr-non-deferred" -> {
+                            builder.setRangingRoundUsage(
+                                    RANGING_ROUND_USAGE_DS_TWR_NON_DEFERRED_MODE);
+                            builder.setMeasurementReportPhase(MEASUREMENT_REPORT_PHASE_SET);
+                        }
+                        case "ess-twr-non-deferred" -> {
+                            builder.setRangingRoundUsage(
+                                    RANGING_ROUND_USAGE_ESS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED);
+                            builder.setMeasurementReportPhase(MEASUREMENT_REPORT_PHASE_NOTSET);
+                        }
+                        case "ads-twr-non-deferred" -> {
+                            builder.setRangingRoundUsage(
+                                    RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED);
+                            builder.setMeasurementReportPhase(MEASUREMENT_REPORT_PHASE_SET);
+                        }
+                        default ->
+                                throw new IllegalArgumentException("Unknown round usage: " + usage);
+                    }
+                }
+                case "-s", "--slots-per-ranging-round" -> {
+                    int slotsPerRangingRound = Integer.parseInt(getNextArgRequired());
+                    builder.setSlotsPerRangingRound(slotsPerRangingRound);
+                    // Update CAP_SIZE_RANGE to be (slotsPerRangingRound - 1, MIN_CAP_SIZE)
+                    builder.setCapSize(new byte[]{(byte) (slotsPerRangingRound - 1), MIN_CAP_SIZE});
+                }
+                case "-h", "--slot-duration-rstu" ->
+                        builder.setSlotDurationRstu(Integer.parseInt(getNextArgRequired()));
+                case "-l", "--ranging-interval-ms" ->
+                        builder.setRangingIntervalMs(Integer.parseInt(getNextArgRequired()));
+                case "-p", "--preamble-code-index" ->
+                        builder.setPreambleCodeIndex(Integer.parseInt(getNextArgRequired()));
+                case "-g", "--sts-iv" -> {
+                    String staticSTSIV = getNextArgRequired();
+                    if (staticSTSIV.length() == 12) {
+                        builder.setStaticStsIV(
+                                BaseEncoding.base16().decode(Ascii.toUpperCase(staticSTSIV)));
+                    } else {
+                        throw new IllegalArgumentException("staticSTSIV expecting 6 bytes");
+                    }
+                }
+                case "-v", "--vendor-id" -> {
+                    String vendorId = getNextArgRequired();
+                    if (vendorId.length() == 4) {
+                        builder.setVendorId(
+                                BaseEncoding.base16().decode(Ascii.toUpperCase(vendorId)));
+                    } else {
+                        throw new IllegalArgumentException("vendorId expecting 2 bytes");
+                    }
+                }
+                case "-a", "--device-address" ->
+                        builder.setDeviceAddress(
+                                UwbAddress.fromBytes(
+                                        ByteBuffer.allocate(SHORT_ADDRESS_BYTE_LENGTH)
+                                                .putShort(Short.parseShort(getNextArgRequired()))
+                                                .array()));
+                case "--piggyback" -> {
+                    boolean isPiggybackEnabled =
+                            getNextArgRequiredTrueOrFalse("enabled", "disabled");
+                    builder.setSessionType(isPiggybackEnabled
+                            ? FiraParams.SESSION_TYPE_RANGING_WITH_DATA_PHASE
+                            : FiraParams.SESSION_TYPE_RANGING_ONLY_PHASE);
+                }
+                default -> throw new IllegalArgumentException("Unsupported option: " + option);
+            }
+        }
+        return builder.build();
+    }
+
+    private void createHusContentionBasedSession(PrintWriter pw) throws RemoteException {
+        FiraOpenSessionParams params = buildHusContentionBasedOpenSessionParams();
+        openRanging(params, params.getSessionId(), pw);
+    }
+
+    private void startHusRangingSession(PrintWriter pw) throws RemoteException {
+        int sessionId = Integer.parseInt(getNextArgRequired());
+        SessionInfo sessionInfo = sSessionIdToInfo.get(sessionId);
+        if (sessionInfo == null) {
+            pw.println("No existing session with session ID: " + sessionId + " found");
+            return;
+        }
+
+        boolean applyToSecondarySessions = true;
+        for (String option = getNextOption(); option != null; option = getNextOption()) {
+            switch (option) {
+                case "--apply-to-secondary-sessions" -> {
+                    applyToSecondarySessions = getNextArgRequiredTrueOrFalse("enabled", "disabled");
+                }
+                default -> throw new IllegalArgumentException("Unsupported option: " + option);
+            }
+        }
+
+        if (applyToSecondarySessions) {
+            ArrayList<Integer> secondarySessionIds = new ArrayList<>();
+            synchronized (sSessionIdPrimaryToSecondary) {
+                if (sSessionIdPrimaryToSecondary.containsKey(sessionId)) {
+                    secondarySessionIds.addAll(sSessionIdPrimaryToSecondary.get(sessionId));
+                }
+            }
+            for (int secondarySessionId : secondarySessionIds) {
+                startRanging(null, secondarySessionId, pw);
+            }
+        }
+        startRanging(null, sessionId, pw);
+    }
+
+    private void stopHusRangingSession(PrintWriter pw) throws RemoteException {
+        int sessionId = Integer.parseInt(getNextArgRequired());
+        SessionInfo sessionInfo = sSessionIdToInfo.get(sessionId);
+        if (sessionInfo == null) {
+            pw.println("No existing session with session ID: " + sessionId + " found");
+            return;
+        }
+
+        boolean applyToSecondarySessions = true;
+        for (String option = getNextOption(); option != null; option = getNextOption()) {
+            switch (option) {
+                case "--apply-to-secondary-sessions" -> {
+                    applyToSecondarySessions = getNextArgRequiredTrueOrFalse("enabled", "disabled");
+                }
+                default -> throw new IllegalArgumentException("Unsupported option: " + option);
+            }
+        }
+
+        if (applyToSecondarySessions) {
+            ArrayList<Integer> secondarySessionIds = new ArrayList<>();
+            synchronized (sSessionIdPrimaryToSecondary) {
+                if (sSessionIdPrimaryToSecondary.containsKey(sessionId)) {
+                    secondarySessionIds.addAll(sSessionIdPrimaryToSecondary.get(sessionId));
+                }
+            }
+            for (int secondarySessionId : secondarySessionIds) {
+                stopRanging(secondarySessionId, pw);
+            }
+        }
+        stopRanging(sessionId, pw);
+    }
+
+    private void destroyHusRangingSession(PrintWriter pw) throws RemoteException {
+        int sessionId = Integer.parseInt(getNextArgRequired());
+        SessionInfo sessionInfo = sSessionIdToInfo.get(sessionId);
+        if (sessionInfo == null) {
+            pw.println("No existing session with session ID: " + sessionId + " found");
+            return;
+        }
+
+        boolean applyToSecondarySessions = true;
+        for (String option = getNextOption(); option != null; option = getNextOption()) {
+            switch (option) {
+                case "--apply-to-secondary-sessions" -> {
+                    applyToSecondarySessions = getNextArgRequiredTrueOrFalse("enabled", "disabled");
+                }
+                default -> throw new IllegalArgumentException("Unsupported option: " + option);
+            }
+        }
+
+        if (applyToSecondarySessions) {
+            ArrayList<Integer> secondarySessionIds = new ArrayList<>();
+            synchronized (sSessionIdPrimaryToSecondary) {
+                if (sSessionIdPrimaryToSecondary.containsKey(sessionId)) {
+                    secondarySessionIds.addAll(sSessionIdPrimaryToSecondary.get(sessionId));
+                }
+            }
+            for (int secondarySessionId : secondarySessionIds) {
+                closeRanging(secondarySessionId, pw);
+            }
+        }
+        closeRanging(sessionId, pw);
     }
 
     private int runTaskOnSingleThreadExecutor(FutureTask<Integer> task) {
@@ -1828,6 +2628,30 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                     return 0;
                 case "update-dl-tdoa-ranging-rounds":
                     onCmdUpdateDlTdoaRangingRounds(pw);
+                    return 0;
+                case "create-hus-primary-session":
+                    createHusPrimarySession(pw);
+                    return 0;
+                case "reconfigure-hus-controller-session":
+                    reconfigureHusControllerSession(pw);
+                    return 0;
+                case "reconfigure-hus-controlee-session":
+                    reconfigureHusControleeSession(pw);
+                    return 0;
+                case "create-hus-time-scheduled-session":
+                    createHusTimeScheduledSession(pw);
+                    return 0;
+                case "create-hus-contention-based-session":
+                    createHusContentionBasedSession(pw);
+                    return 0;
+                case "start-hus-ranging-session":
+                    startHusRangingSession(pw);
+                    return 0;
+                case "stop-hus-ranging-session":
+                    stopHusRangingSession(pw);
+                    return 0;
+                case "destroy-hus-ranging-session":
+                    destroyHusRangingSession(pw);
                     return 0;
                 case "get-ranging-session-reports": {
                     int sessionId = Integer.parseInt(getNextArgRequired());
@@ -2150,6 +2974,82 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                     Updates the number of ranging rounds and the ranging round indexes for a \
                 FiRa DL-TDoA ranging session.
                 """);
+        pw.print("""
+                  create-hus-primary-session
+                    [-i <sessionId>](session-id)
+                    [-c <channel>](channel-number)
+                    [-t controller|controlee](device-type)
+                    [-s <slots-per-ranging-round>](slots-per-ranging-round)
+                    [-h <slot-duration-rstu>(slot-duration-rstu)
+                    [-l <ranging-interval-ms>](ranging-interval-ms)
+                    [-p <preambleCodeIndex>](preamble-code-index)
+                    [-a <deviceAddress>](device-address)
+                    Creates a new HUS primary session.
+                """);
+        pw.print("""
+                  reconfigure-hus-controller-session <sessionId>
+                    [--number-of-phases <int>]
+                    [--phase-list sessionId-1:startSlotIndex-1:endSlotIndex-1:controllerAddress-1,\
+                sessionId-2:startSlotIndex-2:endSlotIndex-2:controllerAddress-2,...]
+                    Reconfigures an existing HUS primary controller session.
+                """);
+        pw.print("""
+                  reconfigure-hus-controlee-session <sessionId>
+                    [--number-of-phases <int>]
+                    [--phase-list sessionId-1,sessionId-2,...]
+                    Reconfigures an existing HUS primary controlee session.
+                """);
+        pw.print("""
+                  create-hus-time-scheduled-session
+                    [-i <sessionId>](session-id)
+                    [-c <channel>](channel-number)
+                    [-t controller|controlee](device-type)
+                    [-r initiator|responder](device-role)
+                    [-u ss-twr|ds-twr|ss-twr-non-deferred|ds-twr-non-deferred](round-usage)
+                    [-s <slots-per-ranging-round>](slots-per-ranging-round)
+                    [-h <slot-duration-rstu>(slot-duration-rstu)
+                    [-l <ranging-interval-ms>](ranging-interval-ms)
+                    [-p <preambleCodeIndex>](preamble-code-index)
+                    [-g <staticStsIV>(sts-iv: staticStsIV 6-bytes)
+                    [-v <staticStsVendorId>(vendor-id: staticStsVendorId 2-bytes)
+                    [-a <deviceAddress>](device-address)
+                    [-d <destAddress-1, destAddress-2,...>](dest-addresses)
+                    [-m unicast|one-to-many](multi-node-mode)
+                    [--piggyback enabled|disabled](default=disabled)
+                    Creates a new HUS secondary time scheduled session.
+                """);
+        pw.print("""
+                  create-hus-contention-based-session
+                    [-i <sessionId>](session-id)
+                    [-c <channel>](channel-number)
+                    [-t controller|controlee](device-type)
+                    [-u ss-twr-non-deferred|ds-twr-non-deferred|ess-twr-non-deferred|\
+                ads-twr-non-deferred](round-usage)
+                    [-s <slots-per-ranging-round>](slots-per-ranging-round)
+                    [-h <slot-duration-rstu>(slot-duration-rstu)
+                    [-l <ranging-interval-ms>](ranging-interval-ms)
+                    [-p <preambleCodeIndex>](preamble-code-index)
+                    [-g <staticStsIV>(sts-iv: staticStsIV 6-bytes)
+                    [-v <staticStsVendorId>(vendor-id: staticStsVendorId 2-bytes)
+                    [-a <deviceAddress>](device-address)
+                    [--piggyback enabled|disabled](default=disabled)
+                    Creates a new HUS secondary contention-based session.
+                """);
+        pw.print("""
+                  start-hus-ranging-session <sessionId>
+                    [--apply-to-secondary-sessions enabled|disabled](default=enabled)
+                    Starts an existing HUS ranging session.
+                """);
+        pw.print("""
+                  stop-hus-ranging-session <sessionId>
+                    [--apply-to-secondary-sessions enabled|disabled](default=enabled)
+                    Stops an existing HUS ranging session.
+                """);
+        pw.print("""
+                  destroy-hus-ranging-session <sessionId>
+                    [--apply-to-secondary-sessions enabled|disabled](default=enabled)
+                    Destroys an existing HUS session.
+                """);
         pw.println("  get-ranging-session-reports <sessionId>");
         pw.println("    Displays latest cached ranging reports for an ongoing ranging session");
         pw.println("  get-all-ranging-session-reports");
@@ -2206,5 +3106,8 @@ public class UwbShellCommand extends BasicShellCommandHandler {
     public void reset() {
         sSessionHandleIdNext = 0;
         sSessionIdToInfo.clear();
+        synchronized (sSessionIdPrimaryToSecondary) {
+            sSessionIdPrimaryToSecondary.clear();
+        }
     }
 }
