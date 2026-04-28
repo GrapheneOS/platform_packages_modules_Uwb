@@ -151,6 +151,10 @@ public class UwbManagerTest {
                 || PropertyUtil.propertyEquals("ro.hardware", "ranchu");
     }
 
+    private static boolean isWatch() {
+        return PropertyUtil.propertyMatches("ro.build.characteristics", ".*watch.*");
+    }
+
     private final Context mContext = InstrumentationRegistry.getContext();
     private UwbManager mUwbManager;
     private String mDefaultChipId;
@@ -2759,6 +2763,7 @@ public class UwbManagerTest {
         FiraSpecificationParams params = getFiraSpecificationParams();
         FiraProtocolVersion firaProtocolVersion = params.getMaxMacVersionSupported();
         assumeTrue(params.hasLogicalLinkSupport());
+        assumeFalse(this.isWatch()); // Skip on Wearable
 
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         CancellationSignal cancellationSignal = null;
