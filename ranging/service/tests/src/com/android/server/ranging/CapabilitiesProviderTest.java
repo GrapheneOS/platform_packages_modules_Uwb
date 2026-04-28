@@ -166,4 +166,24 @@ public class CapabilitiesProviderTest {
         verify(mMockCallback, times(1 + mMockAdapters.size())).onRangingCapabilities(any());
         verify(anotherMockCallback, times(1 + mMockAdapters.size())).onRangingCapabilities(any());
     }
+
+    @Test
+    public void shouldNot_reinitializeAdaptersWhenDumped() throws RemoteException {
+        registerInitialCallback();
+
+        for (RangingTechnology technology : RangingTechnology.TECHNOLOGIES) {
+            verify(mMockInjector, times(1))
+                    .createCapabilitiesAdapter(eq(technology), any());
+        }
+
+        mCapabilitiesProvider.dump(
+                null,
+                new java.io.PrintWriter(new java.io.ByteArrayOutputStream()),
+                null);
+
+        for (RangingTechnology technology : RangingTechnology.TECHNOLOGIES) {
+            verify(mMockInjector, times(1))
+                    .createCapabilitiesAdapter(eq(technology), any());
+        }
+    }
 }
