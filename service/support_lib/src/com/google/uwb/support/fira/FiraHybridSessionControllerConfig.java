@@ -169,9 +169,6 @@ public class FiraHybridSessionControllerConfig extends FiraParams {
         }
 
         public FiraHybridSessionControllerConfig build() {
-            if (mPhaseList.size() == 0) {
-                throw new IllegalStateException("No hybrid session phase list have been set");
-            }
             return new FiraHybridSessionControllerConfig(
                     mNumberOfPhases,
                     mPhaseList);
