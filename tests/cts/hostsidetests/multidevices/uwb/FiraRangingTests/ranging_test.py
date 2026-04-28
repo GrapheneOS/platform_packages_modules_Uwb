@@ -19,6 +19,8 @@ from android.platform.test.annotations import ApiTest
 
 RESPONDER_STOP_CALLBACK_TIMEOUT = 60
 
+WAIT_TIME_SEC = uwb_test_utils.WAIT_TIME_SEC
+
 _TEST_CASES = (
     "test_ranging_device_tracker_profile_default",
     "test_ranging_device_tracker_profile_p_sts_default",
@@ -116,7 +118,8 @@ class RangingTest(uwb_base_test.UwbBaseTest):
       responder_params: uwb_ranging_params.UwbRangingParams,
       peer_addr: List[int],
       session: int = 0,
-      verify_on_initiator: bool = True):
+      verify_on_initiator: bool = True,
+      timeout: int = WAIT_TIME_SEC):
     """Verifies ranging between two uwb devices.
 
     Args:
@@ -133,9 +136,9 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     initiator.start_fira_ranging(session=session)
     responder.start_fira_ranging(session=session)
     if verify_on_initiator:
-      uwb_test_utils.verify_peer_found(initiator, peer_addr, session=session)
+      uwb_test_utils.verify_peer_found(initiator, peer_addr, session=session, timeout=timeout)
     else:
-      uwb_test_utils.verify_peer_found(responder, peer_addr, session=session)
+      uwb_test_utils.verify_peer_found(responder, peer_addr, session=session, timeout=timeout)
 
   def _verify_one_to_one_ranging_reconfigured_controlee_params(
       self, initiator: uwb_ranging_decorator.UwbRangingDecorator,
@@ -2253,31 +2256,41 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     initiator_params = uwb_ranging_params.UwbRangingParams(
         device_role=uwb_ranging_params.FiraParamEnums.DEVICE_ROLE_INITIATOR,
         device_type=uwb_ranging_params.FiraParamEnums.DEVICE_TYPE_CONTROLLER,
-        device_address=self.initiator_addr,
-        destination_addresses=[self.responder_addr],
+        device_address=self.initiator_addr,  # Will be over-ridden
+        destination_addresses=[self.responder_addr],  # Will be over-ridden
         multi_node_mode=uwb_ranging_params.FiraParamEnums
         .MULTI_NODE_MODE_UNICAST,
-        ranging_interval_ms=240,
+        ranging_interval_ms=240 * max_fira_ranging_sessions,
         slots_per_ranging_round=6,
         in_band_termination_attempt_count=3,
     )
     responder_params = uwb_ranging_params.UwbRangingParams(
         device_role=uwb_ranging_params.FiraParamEnums.DEVICE_ROLE_RESPONDER,
         device_type=uwb_ranging_params.FiraParamEnums.DEVICE_TYPE_CONTROLEE,
-        device_address=self.responder_addr,
-        destination_addresses=[self.initiator_addr],
+        device_address=self.responder_addr,   # Will be over-ridden
+        destination_addresses=[self.initiator_addr],   # Will be over-ridden
         multi_node_mode=uwb_ranging_params.FiraParamEnums
         .MULTI_NODE_MODE_UNICAST,
-        ranging_interval_ms=240,
+        ranging_interval_ms=240 * max_fira_ranging_sessions,
         slots_per_ranging_round=6,
         in_band_termination_attempt_count=3,
     )
     for i in range(max_fira_ranging_sessions):
-      initiator_params.update(session_id=10+i)
-      responder_params.update(session_id=10+i)
+      addr_i = [1, i]
+      addr_r = [4, i]
+      initiator_params.update(
+        session_id=10+i,
+        device_address = addr_i,
+        destination_addresses = [addr_r],
+      )
+      responder_params.update(
+        session_id=10+i,
+        device_address = addr_r,
+        destination_addresses = [addr_i],
+      )
       self._verify_one_to_one_ranging(self.initiator, self.responder,
                                       initiator_params, responder_params,
-                                      self.responder_addr, session=i)
+                                      addr_r, session=i, timeout = 30)
     # This should fail.
     if max_fira_ranging_sessions == initiator_max_fira_ranging_sessions:
       initiator_params.update(session_id=10+max_fira_ranging_sessions)
