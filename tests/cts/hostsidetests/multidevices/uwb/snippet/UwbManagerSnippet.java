@@ -1272,6 +1272,8 @@ public class UwbManagerSnippet implements Snippet {
                 rangingSessionCallback.rangingSession.getLogicalLinkCreationParams(
                     rangingSessionCallback.mConnectId));
 
+        Log.d(TAG + " logical link params: " + getParamsResponse) ;
+
         return getParamsResponse != null;
     }
 
@@ -1282,7 +1284,17 @@ public class UwbManagerSnippet implements Snippet {
         int maxDataSize = runWithShellPermission(() ->
             rangingSessionCallback.rangingSession.queryLogicalLinkMaxDataSizeBytes(
                 rangingSessionCallback.mConnectId));
+        Log.d(TAG + "Logical link max data size: " + maxDataSize);
+        return maxDataSize;
+    }
 
+    @Rpc(description = "Query max data size of a UWB session")
+    public int queryMaxDataSizeBytes(String key) throws Throwable {
+        RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
+
+        int maxDataSize = runWithShellPermission(() ->
+                rangingSessionCallback.rangingSession.queryMaxDataSizeBytes());
+        Log.d(TAG + "Session max data size: " + maxDataSize);
         return maxDataSize;
     }
 
@@ -1294,7 +1306,7 @@ public class UwbManagerSnippet implements Snippet {
         UwbAddress address = UwbAddress.fromBytes(new byte[] {(byte) 0xff, (byte) 0xff});
 
         runWithShellPermission(() ->
-            rangingSessionCallback.rangingSession.sendData(address, bundle, data));
+                rangingSessionCallback.rangingSession.sendData(address, bundle, data));
     }
 
     @Rpc(description = "Verify received logical link data")
