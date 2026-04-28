@@ -123,6 +123,9 @@ public class CapabilitiesProvider {
     }
 
     private synchronized void initializeAdaptersForAllTechnologies() {
+        if (!mCapabilityAdapters.isEmpty()) {
+            return;
+        }
         Log.i(TAG, "Registering availability listeners for each technology");
         // Any calls to the corresponding technology stacks must be
         // done with a clear calling identity.
