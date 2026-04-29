@@ -131,10 +131,14 @@ class RangingTest(uwb_base_test.UwbBaseTest):
       session: Session key to use.
       verify_on_initiator: Whether to verify on initiator.
     """
-    initiator.open_fira_ranging(initiator_params, session=session)
     responder.open_fira_ranging(responder_params, session=session)
-    initiator.start_fira_ranging(session=session)
+    initiator.open_fira_ranging(initiator_params, session=session)
+    # Start Responder first, so that it will lock to initiator
+    # fast when initiator comes.  Else the responder will have to
+    # wait for the full ranging round. The Previous round will
+    # definitely be missed.
     responder.start_fira_ranging(session=session)
+    initiator.start_fira_ranging(session=session)
     if verify_on_initiator:
       uwb_test_utils.verify_peer_found(initiator, peer_addr, session=session, timeout=timeout)
     else:
