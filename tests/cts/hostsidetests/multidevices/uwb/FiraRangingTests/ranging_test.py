@@ -1975,7 +1975,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
                      session)
 
     data = [random.randint(0, 255) for _ in range(20)]
-    if not self.initiator.fira_send_logical_link_data(session, data):
+    if not self.initiator.fira_send_bypass_data(session, self.responder_addr, data):
         asserts.fail("Initiator: Failed to send data for session %s: %s",
                      session, data)
 
@@ -1988,7 +1988,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
                       session)
 
     data = [random.randint(0, 255) for _ in range(20)]
-    if not self.responder.fira_send_logical_link_data(session, data):
+    if not self.responder.fira_send_bypass_data(session, self.initiator_addr, data):
         asserts.fail("Initiator: Failed to send logical link data for session %s: %s",
                      session, data)
 
@@ -2207,7 +2207,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
                      session)
 
     data = [random.randint(0, 255) for _ in range(max_data_size - 10)]
-    if not self.initiator.fira_send_logical_link_data(session, data):
+    if not self.initiator.fira_send_bypass_data(session, self.responder_addr, data):
         asserts.fail("Initiator: Failed to send data for session %s: %s",
                      session, data)
 
@@ -2218,15 +2218,13 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     if max_data_size <= 0:
         asserts.fail("Responder: Failed to query logical link max data size for session %s",
                       session)
-      # TODO: Needs more testing
-#     time.sleep(2)
-#     data = [random.randint(0, 255) for _ in range(max_data_size)]
-#     if not self.responder.fira_send_logical_link_data(session, data):
-#         asserts.fail("Responder: Failed to send logical link data for session %s: %s",
-#                      session, data)
-#
-#     self.responder.verify_callback_received("DataSent", session)
-#     self.initiator.verify_callback_received("DataReceived", session)
+    data = [random.randint(0, 255) for _ in range(max_data_size - 10)]
+    if not self.responder.fira_send_bypass_data(session, self.initiator_addr, data):
+        asserts.fail("Responder: Failed to send bypass data for session %s: %s",
+                     session, data)
+
+    self.responder.verify_callback_received("DataSent", session)
+    self.initiator.verify_callback_received("DataReceived", session)
     # Stop and close sessions
     self.initiator.stop_ranging(session)
 

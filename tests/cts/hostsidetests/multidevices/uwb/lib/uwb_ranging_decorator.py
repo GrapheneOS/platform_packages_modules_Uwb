@@ -158,6 +158,24 @@ class UwbRangingDecorator():
         self.log.error("Failed to send logical link data for session %s: %s", session, str(e))
         return False
 
+  def fira_send_bypass_data(self, session: int, address: list, data: bytes) -> bool:
+    """Sends bypass data to a specific device in a FIRA ranging session.
+
+    Args:
+        session: The ranging session ID.
+        address: list, peer address.
+        data: Byte array of data to send.
+
+    Returns:
+        True if data was sent successfully, False otherwise.
+    """
+    try:
+        self.ad.uwb.sendBypassData(self._callback_keys[session], address, data)
+        return True
+    except Exception as e:
+        self.log.error("Failed to send bypass data for session %s: %s", session, str(e))
+        return False
+
   def fira_verify_logical_link_data(self, session: int, expected_data: bytes) -> bool:
     """Verifies if the received data on a UWB logical link matches the expected data.
 

@@ -1309,6 +1309,15 @@ public class UwbManagerSnippet implements Snippet {
                 rangingSessionCallback.rangingSession.sendData(address, bundle, data));
     }
 
+    @Rpc(description = "Send bypass mode data to a remote device")
+    public void sendBypassData(String key, byte[] address, byte[] data) throws Throwable {
+        RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
+        UwbAddress uwbAddress = UwbAddress.fromBytes(address);
+        PersistableBundle bundle = new PersistableBundle();
+        runWithShellPermission(() ->
+                rangingSessionCallback.rangingSession.sendData(uwbAddress, bundle, data));
+    }
+
     @Rpc(description = "Verify received logical link data")
     public boolean verifyData(String key, byte[] expectedData) {
         RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
