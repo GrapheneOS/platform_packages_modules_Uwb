@@ -42,6 +42,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.google.common.hash.Hashing;
+import com.google.uwb.support.dltdoa.DlTDoARangingRoundsUpdateStatus;
 import com.google.uwb.support.fira.FiraOnControleeAddRemoveParams;
 import com.google.uwb.support.fira.FiraOpenSessionParams;
 import com.google.uwb.support.multichip.ChipInfoParams;
@@ -286,7 +287,7 @@ public abstract class RangingDevice {
         mBackendCallbackExecutor.execute(action);
     }
 
-    private UwbDevice getUwbDevice() {
+    protected UwbDevice getUwbDevice() {
         return UwbDevice.createForAddress(getLocalAddress().toBytes());
     }
 
@@ -418,8 +419,10 @@ public abstract class RangingDevice {
             @WorkerThread
             @Override
             public void onRangingRoundsUpdateDtTagStatus(PersistableBundle params) {
-                // Failure to set ranging rounds is not handled.
-                mOpAsyncCallbackRunner.complete(true);
+                DlTDoARangingRoundsUpdateStatus status =
+                        DlTDoARangingRoundsUpdateStatus.fromBundle(params);
+                handleRangingRoundsUpdateDtTagStatus(status, callback);
+                mOpAsyncCallbackRunner.completeIfActive(true);
             }
 
             @WorkerThread
@@ -659,5 +662,8 @@ public abstract class RangingDevice {
     public void setRangingRoundFailureCallback(
             @Nullable RangingRoundFailureCallback rangingRoundFailureCallback) {
         this.mRangingRoundFailureCallback = rangingRoundFailureCallback;
+    }
+    protected void handleRangingRoundsUpdateDtTagStatus(
+            DlTDoARangingRoundsUpdateStatus status, RangingSessionCallback callback) {
     }
 }

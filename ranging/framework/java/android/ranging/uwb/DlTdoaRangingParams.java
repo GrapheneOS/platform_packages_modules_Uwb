@@ -24,16 +24,14 @@ import android.annotation.Nullable;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.ranging.uwb.UwbRangingParams.SlotDuration;
+import android.util.Log;
 
 import com.android.ranging.flags.Flags;
 
-import java.io.ByteArrayOutputStream;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.Arrays;
-import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -42,6 +40,7 @@ import java.util.Set;
  */
 @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
 public final class DlTdoaRangingParams implements Parcelable {
+    private static final String TAG = "DlTdoaRangingParams";
 
     /**
      * Defines supported DL-TDoA Ranging Measurement notification and result versions.
@@ -52,6 +51,7 @@ public final class DlTdoaRangingParams implements Parcelable {
     public static final int MEASUREMENT_VERSION_2 = 2;
     /** DL-TDoA Ranging Measurement version unknown */
     public static final int MEASUREMENT_VERSION_UNKNOWN = Integer.MAX_VALUE;
+
     /** @hide */
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
@@ -59,7 +59,8 @@ public final class DlTdoaRangingParams implements Parcelable {
             MEASUREMENT_VERSION_2,
             MEASUREMENT_VERSION_UNKNOWN,
     })
-    public @interface MeasurementVersion {}
+    public @interface MeasurementVersion {
+    }
 
     // Vendor Specific Element
     private static final int FIRA_OOB_BLE_VSE_MINIMUM_TOTAL_LENGTH = 5;
@@ -143,28 +144,31 @@ public final class DlTdoaRangingParams implements Parcelable {
 
     public static final @NonNull Creator<DlTdoaRangingParams> CREATOR =
             new Creator<DlTdoaRangingParams>() {
-        @Override
-        public DlTdoaRangingParams createFromParcel(Parcel in) {
-            return new DlTdoaRangingParams(in);
-        }
+                @Override
+                public DlTdoaRangingParams createFromParcel(Parcel in) {
+                    return new DlTdoaRangingParams(in);
+                }
 
-        @Override
-        public DlTdoaRangingParams[] newArray(int size) {
-            return new DlTdoaRangingParams[size];
-        }
-    };
+                @Override
+                public DlTdoaRangingParams[] newArray(int size) {
+                    return new DlTdoaRangingParams[size];
+                }
+            };
 
     /**
      * Creates a {@link DlTdoaRangingParams} from a FiRa compliant configuration packet.
      *
-     * @param config The byte array containing the FiRa Specific OOB Vendor Specific Element (VSE)
-     * for BLE or WiFi.
+     * @param config              The byte array containing the FiRa Specific OOB Vendor Specific
+     *                            Element (VSE)
+     *                            for BLE or WiFi.
      * @param rangingRoundIndexes The active ranging round indexes. If {@code null}, the indexes
-     * may be extracted from the WiFi Time Sync sub-element in {@code config} if present; otherwise,
-     * the default value from {@link DlTdoaRangingParams.Builder} is used.
+     *                            may be extracted from the WiFi Time Sync sub-element in
+     *                            {@code config} if present; otherwise,
+     *                            the default value from {@link DlTdoaRangingParams.Builder} is
+     *                            used.
      * @return A {@link DlTdoaRangingParams} instance.
      * @throws IllegalArgumentException if the configuration packet is malformed or missing
-     * mandatory fields.
+     *                                  mandatory fields.
      * @see <a href="https://groups.firaconsortium.org/wg/FPSG/document/5944">FiRa Specific OOB
      * Profile Advertisement Message</a> for the configuration packet format.
      */
@@ -173,328 +177,61 @@ public final class DlTdoaRangingParams implements Parcelable {
             @NonNull byte[] config, @Nullable byte[] rangingRoundIndexes) {
         Objects.requireNonNull(config);
 
-        ByteArrayOutputStream payloadStream = new ByteArrayOutputStream();
-        int adOffset = 0;
-        // Determine technology based on first packet
-        boolean isBle = false;
-        boolean isWifi = false;
-        if (config.length >= FIRA_OOB_BLE_VSE_MINIMUM_TOTAL_LENGTH
-                && (config[1] & 0xFF) == FIRA_OOB_BLE_DATA_TYPE_UUID_16BITS) {
-            int u0 = config[2] & 0xFF;
-            int u1 = config[3] & 0xFF;
-            if ((u0 == FIRA_OOB_BLE_CP_UUID_0 && u1 == FIRA_OOB_BLE_CP_UUID_1)
-                    || (u0 == FIRA_OOB_BLE_CS_UUID_0 && u1 == FIRA_OOB_BLE_CS_UUID_1)) {
-                isBle = true;
-            }
-        }
-
-        if (!isBle && config.length >= FIRA_OOB_WIFI_VSE_MINIMUM_TOTAL_LENGTH
-                && (config[0] & 0xFF) == FIRA_OOB_WIFI_VSE_ID
-                && (config[2] & 0xFF) == FIRA_OOB_WIFI_OUI_0
-                && (config[3] & 0xFF) == FIRA_OOB_WIFI_OUI_1
-                && (config[4] & 0xFF) == FIRA_OOB_WIFI_OUI_2) {
-            isWifi = true;
-        }
-
-        if (isBle) {
-            while (adOffset + 3 < config.length) {
-                int adLength = config[adOffset] & 0xFF;
-                if (adLength < 3 || adOffset + 1 + adLength > config.length) break;
-                int adType = config[adOffset + 1] & 0xFF;
-                if (adType == FIRA_OOB_BLE_DATA_TYPE_UUID_16BITS) {
-                    int u0 = config[adOffset + 2] & 0xFF;
-                    int u1 = config[adOffset + 3] & 0xFF;
-                    if ((u0 == FIRA_OOB_BLE_CP_UUID_0 && u1 == FIRA_OOB_BLE_CP_UUID_1)
-                            || (u0 == FIRA_OOB_BLE_CS_UUID_0 && u1 == FIRA_OOB_BLE_CS_UUID_1)) {
-                        int payloadStart = adOffset + 4;
-                        int payloadLen = adLength - 3;
-                        if (payloadLen > 0 && (config[payloadStart] & 0xF0) == 0xF0) {
-                            // Skip fragmentation indication
-                            payloadStart++;
-                            payloadLen--;
-                        }
-                        payloadStream.write(config, payloadStart, payloadLen);
-                    }
-                }
-                adOffset += 1 + adLength;
-            }
-        } else if (isWifi) {
-            while (adOffset + 4 < config.length) {
-                if ((config[adOffset] & 0xFF) != FIRA_OOB_WIFI_VSE_ID) break;
-                int adLength = config[adOffset + 1] & 0xFF;
-                if (adLength < 3 || adOffset + 2 + adLength > config.length) break;
-                int o0 = config[adOffset + 2] & 0xFF;
-                int o1 = config[adOffset + 3] & 0xFF;
-                int o2 = config[adOffset + 4] & 0xFF;
-                if (o0 == FIRA_OOB_WIFI_OUI_0 && o1 == FIRA_OOB_WIFI_OUI_1
-                        && o2 == FIRA_OOB_WIFI_OUI_2) {
-                    payloadStream.write(config, adOffset + 5, adLength - 3);
-                }
-                adOffset += 2 + adLength;
-            }
-        } else {
-            throw new IllegalArgumentException("Unsupported or malformed OOB VSE.");
-        }
-
-        byte[] payload = payloadStream.toByteArray();
+        byte[] payload = DlTdoaPacketParser.extractPayload(config);
         if (payload.length == 0) {
             throw new IllegalArgumentException("No FiRa payload found.");
         }
 
-        // mandatory fields
-        Integer sessionId = null;
+        DlTdoaPacketParser.FiraConfigData data = DlTdoaPacketParser.parsePayload(payload);
 
-        // configurable fields with default values
-        Short channelNumber = null;
-        byte[] deviceMacAddress = null;
-        Integer slotDuration = null;
-        Long rangingDuration = null;
-        Short preambleCodeIndex = null;
-        Short slotsPerRangingRound = null;
-        byte[] vendorId = null;
-        byte[] staticStsIv = null;
-        Set<Byte> extractedRangingRoundIndexes = new LinkedHashSet<>();
-        Integer measurementVersion = null;
-
-        // Now parse sub-elements from collected payload
-        int offset = 0;
-        while (offset < payload.length) {
-            int header = payload[offset] & 0xFF;
-            int type = (header & 0xF0) >> 4;
-            int length = header & 0x0F;
-            int subElementDataOffset = offset + 1;
-
-            if (length == 0x0F) {
-                // parse extra bytes for length extension
-                int lengthExtensionOffset = subElementDataOffset;
-                if (lengthExtensionOffset >= payload.length) {
-                    throw new IllegalArgumentException("Invalid sub-element length extension.");
-                }
-                int extendedLength = 0x0F;
-                int lengthExtension = payload[lengthExtensionOffset++] & 0xFF;
-                while (lengthExtension == 0xFF && lengthExtensionOffset < payload.length) {
-                    extendedLength += lengthExtension;
-                    lengthExtension = payload[lengthExtensionOffset++] & 0xFF;
-                }
-                extendedLength += lengthExtension;
-                length = extendedLength;
-                // update offset for sub-element data
-                subElementDataOffset = lengthExtensionOffset;
-            }
-
-            if ((subElementDataOffset + length) > payload.length) {
-                throw new IllegalArgumentException(
-                        "Not enough bytes for Sub-Element content.");
-            }
-
-            if (type == FIRA_SUB_ELEMENT_TYPE_UWB_CONFIG) {
-                if (length < FIRA_OOB_UWB_CONFIGURATION_HEADER_LENGTH) {
-                    throw new IllegalArgumentException(
-                            "Invalid UWB Configuration Sub-Element length.");
-                }
-
-                // Validate UWB configuration data header
-                if ((payload[subElementDataOffset] & 0xFF)
-                        != FIRA_UWB_UNTRACKED_NAVIGATION_PROFILE_ID) {
-                    throw new IllegalArgumentException(
-                            "Invalid UWB Configuration Sub-Element header.");
-                }
-
-                int tagOffset = subElementDataOffset + FIRA_OOB_UWB_CONFIGURATION_HEADER_LENGTH;
-                int subElementEnd = subElementDataOffset + length;
-                while (tagOffset + 1 < subElementEnd) {
-                    int tag = payload[tagOffset++] & 0xFF;
-                    int tagLength = payload[tagOffset++] & 0xFF;
-
-                    if (tagOffset + tagLength > subElementEnd) {
-                        throw new IllegalArgumentException(
-                                "Not enough bytes for UWB Configuration Parameter List content.");
-                    }
-
-                    // Helper to read Little Endian values
-                    ByteBuffer buffer = ByteBuffer.wrap(payload, tagOffset, tagLength).order(
-                            ByteOrder.LITTLE_ENDIAN);
-
-                    switch (tag) {
-                        case TAG_CHANNEL_NUMBER -> {
-                            if (tagLength != 1) {
-                                throw new IllegalArgumentException(
-                                        "Invalid length for CHANNEL_NUMBER.");
-                            }
-                            channelNumber = (short) (buffer.get() & 0xFF);
-                        }
-                        case TAG_DEVICE_MAC_ADDRESS -> {
-                            if (tagLength != UwbAddress.SHORT_ADDRESS_BYTE_LENGTH
-                                    && tagLength != UwbAddress.EXTENDED_ADDRESS_BYTE_LENGTH) {
-                                throw new IllegalArgumentException(
-                                        "Invalid length for DEVICE_MAC_ADDRESS.");
-                            }
-                            deviceMacAddress = new byte[tagLength];
-                            buffer.get(deviceMacAddress);
-                        }
-                        case TAG_SLOT_DURATION -> {
-                            if (tagLength != 2) {
-                                throw new IllegalArgumentException(
-                                        "Invalid length for SLOT_DURATION.");
-                            }
-                            slotDuration = buffer.getShort() & 0xFFFF; // Reads 2 bytes as LE
-                        }
-                        case TAG_RANGING_DURATION -> {
-                            if (tagLength != 4) {
-                                throw new IllegalArgumentException(
-                                        "Invalid length for RANGING_DURATION.");
-                            }
-                            rangingDuration = buffer.getInt() & 0xFFFFFFFFL; // Reads 4 bytes as LE
-                        }
-                        case TAG_PREAMBLE_CODE_INDEX -> {
-                            if (tagLength != 1) {
-                                throw new IllegalArgumentException(
-                                        "Invalid length for PREAMBLE_CODE_INDEX.");
-                            }
-                            preambleCodeIndex = (short) (buffer.get() & 0xFF);
-                        }
-                        case TAG_SLOTS_PER_RR -> {
-                            if (tagLength != 1) {
-                                throw new IllegalArgumentException(
-                                        "Invalid length for SLOTS_PER_RR.");
-                            }
-                            slotsPerRangingRound = (short) (buffer.get() & 0xFF);
-                        }
-                        case TAG_VENDOR_ID -> {
-                            if (tagLength != 2) {
-                                throw new IllegalArgumentException("Invalid length for VENDOR_ID.");
-                            }
-                            vendorId = new byte[tagLength];
-                            buffer.get(vendorId);
-                        }
-                        case TAG_STATIC_STS_IV -> {
-                            if (tagLength != 6) {
-                                throw new IllegalArgumentException(
-                                        "Invalid length for STATIC_STS_IV.");
-                            }
-                            staticStsIv = new byte[tagLength];
-                            buffer.get(staticStsIv);
-                        }
-                        case TAG_DL_TDOA_MEASUREMENT_NTF_V2 -> {
-                            if (tagLength != 1) {
-                                throw new IllegalArgumentException(
-                                        "Invalid length for DL_TDOA_MEASUREMENT_NTF_V2.");
-                            }
-                            int version = buffer.get() & 0xFF;
-                            measurementVersion = switch (version) {
-                                case 0x00 -> MEASUREMENT_VERSION_1;
-                                case 0x01 -> MEASUREMENT_VERSION_2;
-                                default -> throw new IllegalArgumentException(
-                                        "Invalid measurement version.");
-                            };
-                        }
-                        case TAG_INITIATOR_DT_ANCHOR_ROUND_INDEX -> {
-                            for (int i = 0; i < tagLength; i++) {
-                                extractedRangingRoundIndexes.add(buffer.get());
-                            }
-                        }
-                        case TAG_SESSION_ID -> {
-                            if (tagLength != 4) {
-                                throw new IllegalArgumentException(
-                                        "Invalid length for SESSION_ID.");
-                            }
-                            sessionId = buffer.getInt(); // Reads 4 bytes as LE
-                        }
-                        default -> {
-                            // Skip unknown tags
-                        }
-                    }
-                    // Move tagOffset past the value
-                    tagOffset += tagLength;
-                }
-            } else if (type == FIRA_SUB_ELEMENT_TYPE_WIFI_TIME_SYNC) {
-                if (length >= 2) {
-                    int pos = subElementDataOffset;
-                    pos++; // Skip Profile ID
-                    int modeAndControl = payload[pos++] & 0xFF;
-                    int addressMode = (modeAndControl & 0xF0) >> 4;
-                    int infoControl = modeAndControl & 0x0F;
-
-                    int addrLen = (addressMode == 0x0) ? 2 : 8;
-                    if (pos + addrLen <= subElementDataOffset + length) {
-                        pos += addrLen; // Skip DT-Anchor Address
-
-                        if ((infoControl & 0x01) != 0) { // b0 = 1
-                            pos += 6; // Skip Time Offset (4) and Uncertainty (2)
-                        }
-
-                        if (pos + 1 <= subElementDataOffset + length) {
-                            extractedRangingRoundIndexes.add(payload[pos++]);
-                        }
-
-                        if ((infoControl & 0x02) != 0) { // b1 = 1
-                            if (pos + 1 <= subElementDataOffset + length) {
-                                int count = payload[pos++] & 0xFF;
-                                for (int i = 0; i < count; i++) {
-                                    if (pos + addrLen + 1 <= subElementDataOffset + length) {
-                                        pos += addrLen; // Skip Address
-                                        extractedRangingRoundIndexes.add(payload[pos++]);
-                                    } else {
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            offset = subElementDataOffset + length;
+        if (data.sessionId == null) {
+            throw new IllegalArgumentException("Missing SESSION_ID parameter.");
         }
 
-        if (sessionId == null) {
-            throw new IllegalArgumentException(
-                    "Missing SESSION_ID parameter in UWB Configuration Parameter List.");
-        }
+        Builder builder = new Builder(data.sessionId);
 
-        Builder builder = new Builder(sessionId);
-
-        if (channelNumber != null || preambleCodeIndex != null) {
-            int channel = channelNumber == null
-                    ? UwbConstants.DEFAULT_DLTDOA_CHANNEL_9 : channelNumber;
-            int preambleIndex = preambleCodeIndex == null
-                    ? UwbConstants.DEFAULT_DLTDOA_PREAMBLE_INDEX_10 : preambleCodeIndex;
+        if (data.channelNumber != null || data.preambleCodeIndex != null) {
+            int channel = data.channelNumber == null
+                    ? UwbConstants.DEFAULT_DLTDOA_CHANNEL_9 : data.channelNumber;
+            int preambleIndex = data.preambleCodeIndex == null
+                    ? UwbConstants.DEFAULT_DLTDOA_PREAMBLE_INDEX_10 : data.preambleCodeIndex;
             builder.setComplexChannel(new UwbComplexChannel.Builder()
                     .setChannel(channel)
                     .setPreambleIndex(preambleIndex)
                     .build());
         }
 
-        if (deviceMacAddress != null) {
-            builder.setDeviceAddress(UwbAddress.fromBytes(deviceMacAddress));
+        if (data.deviceMacAddress != null) {
+            builder.setDeviceAddress(UwbAddress.fromBytes(data.deviceMacAddress));
         }
 
-        if (slotDuration != null) {
-            builder.setSlotDuration(slotDuration / RSTU_PER_MS);
+        if (data.slotDuration != null) {
+            builder.setSlotDuration(data.slotDuration / RSTU_PER_MS);
         }
 
-        if (rangingDuration != null) {
-            builder.setRangingIntervalMillis(rangingDuration.intValue());
+        if (data.rangingDuration != null) {
+            builder.setRangingIntervalMillis(data.rangingDuration.intValue());
         }
 
-        if (slotsPerRangingRound != null) {
-            builder.setSlotsPerRangingRound(slotsPerRangingRound);
+        if (data.slotsPerRangingRound != null) {
+            builder.setSlotsPerRangingRound(data.slotsPerRangingRound);
         }
 
-        if (vendorId != null && staticStsIv != null) {
-            byte[] sessionKeyInfo = new byte[vendorId.length + staticStsIv.length];
-            System.arraycopy(vendorId, 0, sessionKeyInfo, 0, vendorId.length);
-            System.arraycopy(staticStsIv, 0, sessionKeyInfo, vendorId.length, staticStsIv.length);
+        if (data.vendorId != null && data.staticStsIv != null) {
+            byte[] sessionKeyInfo = new byte[data.vendorId.length + data.staticStsIv.length];
+            System.arraycopy(data.vendorId, 0, sessionKeyInfo, 0, data.vendorId.length);
+            System.arraycopy(data.staticStsIv, 0, sessionKeyInfo, data.vendorId.length,
+                    data.staticStsIv.length);
             builder.setSessionKeyInfo(sessionKeyInfo);
         }
 
         byte[] finalRangingRoundIndexes = null;
         if (rangingRoundIndexes != null) {
             finalRangingRoundIndexes = rangingRoundIndexes;
-        } else if (!extractedRangingRoundIndexes.isEmpty()) {
-            finalRangingRoundIndexes = new byte[extractedRangingRoundIndexes.size()];
+        } else if (!data.rangingRoundIndexes.isEmpty()) {
+            finalRangingRoundIndexes = new byte[data.rangingRoundIndexes.size()];
             int i = 0;
-            for (Byte b : extractedRangingRoundIndexes) {
+            for (Byte b : data.rangingRoundIndexes) {
                 finalRangingRoundIndexes[i++] = b;
             }
         }
@@ -503,11 +240,56 @@ public final class DlTdoaRangingParams implements Parcelable {
             builder.setRangingRoundIndexes(finalRangingRoundIndexes);
         }
 
-        if (measurementVersion != null) {
-            builder.setMeasurementVersion(measurementVersion);
+        if (data.measurementVersion != null) {
+            builder.setMeasurementVersion(data.measurementVersion);
         }
 
         return builder.build();
+    }
+
+    /**
+     * Creates a {@link DlTdoaRangingParams} from a list of FiRa compliant configuration packets.
+     *
+     * @param configPackets The list of byte arrays containing the FiRa Specific OOB Vendor Specific
+     *                      Elements. The first packet is used for the main configuration, while
+     *                      ranging round indexes are extracted from all packets that match the
+     *                      session ID of the first packet.
+     * @return A {@link DlTdoaRangingParams} instance.
+     * @throws IllegalArgumentException if the configuration packets are empty, or the first packet
+     *                                  is malformed.
+     */
+    @NonNull
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public static DlTdoaRangingParams createFromFiraConfigPackets(
+            @NonNull List<byte[]> configPackets) {
+        Objects.requireNonNull(configPackets);
+        if (configPackets.isEmpty()) {
+            throw new IllegalArgumentException("Config packets list cannot be empty.");
+        }
+
+        // Parse first packet to get session ID for filtering
+        byte[] firstPacket = configPackets.get(0);
+        byte[] firstPayload = DlTdoaPacketParser.extractPayload(firstPacket);
+        if (firstPayload.length == 0) {
+            throw new IllegalArgumentException("No FiRa payload found in first packet.");
+        }
+        DlTdoaPacketParser.FiraConfigData firstData = DlTdoaPacketParser.parsePayload(firstPayload);
+        Integer sessionId = firstData.sessionId;
+        if (sessionId == null) {
+            throw new IllegalArgumentException("Missing SESSION_ID parameter in first packet.");
+        }
+
+        Set<Byte> rangingRoundIndexesSet = extractRangingRoundIndexes(configPackets, sessionId);
+        byte[] rangingRoundIndexes = null;
+        if (!rangingRoundIndexesSet.isEmpty()) {
+            rangingRoundIndexes = new byte[rangingRoundIndexesSet.size()];
+            int i = 0;
+            for (Byte b : rangingRoundIndexesSet) {
+                rangingRoundIndexes[i++] = b;
+            }
+        }
+
+        return createFromFiraConfigPacket(firstPacket, rangingRoundIndexes);
     }
 
     /**
@@ -656,6 +438,46 @@ public final class DlTdoaRangingParams implements Parcelable {
     }
 
     /**
+     * Helper to get the ranging round indexes that were able to be parsed from FiRa OOB packets
+     * and match the specified session ID.
+     *
+     * @param firaOobDtPackets list of FiRa OOB packets.
+     * @param sessionId        the session ID to filter by.
+     * @return list of ranging round indexes.
+     */
+    @NonNull
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public static List<Integer> getDtRangingRoundsFiraPacket(
+            @NonNull List<byte[]> firaOobDtPackets, int sessionId) {
+        Set<Byte> indexes = extractRangingRoundIndexes(firaOobDtPackets, sessionId);
+        List<Integer> result = new java.util.ArrayList<>();
+        for (Byte b : indexes) {
+            result.add((int) b);
+        }
+        return result;
+    }
+
+    private static Set<Byte> extractRangingRoundIndexes(
+            List<byte[]> firaOobDtPackets, int sessionId) {
+        Set<Byte> allIndexes = new java.util.LinkedHashSet<>();
+        for (byte[] packet : firaOobDtPackets) {
+            byte[] payload = DlTdoaPacketParser.extractPayload(packet);
+            if (payload.length > 0) {
+                try {
+                    DlTdoaPacketParser.FiraConfigData data =
+                            DlTdoaPacketParser.parsePayload(payload);
+                    if (data.sessionId.equals(sessionId)) {
+                        allIndexes.addAll(data.rangingRoundIndexes);
+                    }
+                } catch (IllegalArgumentException e) {
+                    Log.w(TAG, "Failed to parse payload: " + e.getMessage());
+                }
+            }
+        }
+        return allIndexes;
+    }
+
+    /**
      * Builder for {@link DlTdoaRangingParams}.
      */
     public static final class Builder {
@@ -678,6 +500,7 @@ public final class DlTdoaRangingParams implements Parcelable {
 
         /**
          * Constructor for the Builder.
+         *
          * @param sessionId The session ID.
          */
         public Builder(int sessionId) {

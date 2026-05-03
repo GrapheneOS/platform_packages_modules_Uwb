@@ -56,6 +56,7 @@ import com.android.ranging.uwb.backend.internal.UwbDevice;
 import com.android.ranging.uwb.backend.internal.UwbHwSwitchHelper;
 import com.android.ranging.uwb.backend.internal.UwbRangeLimitsConfig;
 import com.android.ranging.uwb.backend.internal.UwbServiceImpl;
+import com.android.ranging.uwb.backend.internal.RangingTag;
 import com.android.server.ranging.CapabilitiesProvider;
 import com.android.server.ranging.RangingAdapter;
 import com.android.server.ranging.RangingInjector;
@@ -354,6 +355,14 @@ public class UwbAdapter implements RangingAdapter {
     }
 
     @Override
+    public void updateRangingRoundsDtTag(byte[] rangingRoundIndexes) {
+        Log.i(TAG, "Update ranging rounds DT Tag called");
+        if (mUwbClient instanceof RangingTag tag) {
+            tag.updateRangingRounds(rangingRoundIndexes);
+        }
+    }
+
+    @Override
     public void appMovedToBackground() {
         if (mNonPrivilegedAttributionSource != null && mDataNotificationManager != null
                 && !mIsDlTdoaSession) {
@@ -501,6 +510,18 @@ public class UwbAdapter implements RangingAdapter {
                     RangingDevice anchorDevice = convertPeerDevice(anchor);
                     if (anchorDevice != null) {
                         mCallbacks.onDlTdoaRangingResult(anchorDevice, dlTdoaMeasurement);
+                    }
+                }
+            }
+        }
+
+        @Override
+        public void onRangingRoundsUpdateDtTagStatus(UwbDevice device, int status,
+                byte[] rangingRoundIndexes) {
+            synchronized (mLock) {
+                if (mStateMachine.getState() == State.STARTED) {
+                    if (status == Utils.STATUS_OK) {
+                        mCallbacks.onRangingRoundsUpdateDtTagStatus(rangingRoundIndexes);
                     }
                 }
             }

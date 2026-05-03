@@ -39,6 +39,10 @@ public interface RangingSessionCallback {
     /** Callback when a peer was added to the session. */
     void onPeerConnected(UwbDevice peer);
 
+    /** Callback when ranging rounds are updated for DT Tag. */
+    default void onRangingRoundsUpdateDtTagStatus(UwbDevice device, int status,
+            byte[] rangingRoundIndexes) {}
+
     /** Reason why ranging was stopped. */
     @IntDef({
             REASON_UNKNOWN,

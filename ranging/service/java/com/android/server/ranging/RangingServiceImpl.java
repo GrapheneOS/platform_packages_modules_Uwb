@@ -88,6 +88,13 @@ public class RangingServiceImpl extends IRangingAdapter.Stub {
     }
 
     @Override
+    public void updateRangingRoundsDtTag(SessionHandle sessionHandle, byte[] rangingRoundIndexes) {
+        enforceRangingPermission();
+        mRangingInjector.getRangingServiceManager().updateRangingRoundsDtTag(sessionHandle,
+                rangingRoundIndexes);
+    }
+
+    @Override
     public void addRawDevice(SessionHandle sessionHandle, RawResponderRangingConfig rangingParams) {
         enforceRangingPermission();
         mRangingInjector.getRangingServiceManager().addRawPeer(sessionHandle, rangingParams);

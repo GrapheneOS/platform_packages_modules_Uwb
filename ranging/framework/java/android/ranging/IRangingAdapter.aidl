@@ -37,6 +37,8 @@ interface IRangingAdapter {
 
     void reconfigureRangingInterval(in SessionHandle sessionHandle, int intervalSkipCount);
 
+    void updateRangingRoundsDtTag(in SessionHandle sessionHandle, in byte[] rangingRoundIndexes);
+
     void addRawDevice(in SessionHandle sessionHandle, in RawResponderRangingConfig rangingConfig);
 
     void addOobDevice(in SessionHandle sessionHandle, in OobResponderRangingConfig rangingConfig);

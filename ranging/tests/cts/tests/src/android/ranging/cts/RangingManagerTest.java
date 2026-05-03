@@ -44,6 +44,7 @@ import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentat
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -660,6 +661,8 @@ public class RangingManagerTest {
         private CountDownLatch mOnPeerRemoved = new CountDownLatch(1);
         private CountDownLatch mOnOpenFailed = new CountDownLatch(1);
         private CountDownLatch mOnDlTdoaResultsCalled = new CountDownLatch(1);
+        private CountDownLatch mOnDlTdoaRrIndexesUpdated = new CountDownLatch(1);
+        public byte[] mRangingRoundIndexes;
 
         public void replaceOnPeerAddedLatch(CountDownLatch countDownLatch) {
             mOnPeerAdded = countDownLatch;
@@ -671,6 +674,10 @@ public class RangingManagerTest {
 
         public void replaceOnClosedCalled(CountDownLatch countDownLatch) {
             mOnClosedCalled = countDownLatch;
+        }
+
+        public void replaceOnDlTdoaRrIndexesUpdated(CountDownLatch countDownLatch) {
+            mOnDlTdoaRrIndexesUpdated = countDownLatch;
         }
 
         @Override
@@ -702,6 +709,12 @@ public class RangingManagerTest {
         @Override
         public void onStopped(@NonNull RangingDevice peer, int technology) {
             mOnPeerRemoved.countDown();
+        }
+
+        @RequiresFlagsEnabled(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        public void onDlTdoaRangingRoundIndexesUpdated(@NonNull byte[] rangingRoundIndexes) {
+            mRangingRoundIndexes = rangingRoundIndexes;
+            mOnDlTdoaRrIndexesUpdated.countDown();
         }
 
         @Override
@@ -2142,5 +2155,88 @@ public class RangingManagerTest {
                 UUID.fromString("12345678-1234-1234-1234-123456789012"));
         assertThat(rangingDevice.getDlTdoaUwbAddress()).isEqualTo(
                 UwbAddress.fromBytes(new byte[] {(byte) 0x01, (byte) 0x02}));
+    }
+
+    @Test
+    @CddTest(requirements = {"7.3.13/C-1-1,C-1-2"})
+    //@RequiresFlagsEnabled(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public void testDlTdoaUpdateRangingRounds() throws Exception {
+        checkUwbDlTDoaSupport();
+        assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB));
+        enableUwb();
+
+        CapabilitiesCallback capabilitiesCallback = new CapabilitiesCallback(new CountDownLatch(1));
+        mRangingManager.registerCapabilitiesCallback(Executors.newSingleThreadExecutor(),
+                capabilitiesCallback);
+        assertThat(capabilitiesCallback.mCountDownLatch.await(2, TimeUnit.SECONDS)).isTrue();
+        RangingCapabilities rangingCapabilities = capabilitiesCallback.mRangingCapabilities;
+        assertThat(rangingCapabilities).isNotNull();
+        UwbRangingCapabilities uwbCapabilities = rangingCapabilities.getUwbCapabilities();
+        assertThat(uwbCapabilities).isNotNull();
+        assumeTrue(uwbCapabilities.isDlTdoaSupported());
+
+        UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+
+        RangingSessionCallback callback = new RangingSessionCallback();
+
+        Executor executor = Executors.newSingleThreadExecutor();
+        RangingSession rangingSession = mRangingManager.createRangingSession(executor, callback);
+        assertThat(rangingSession).isNotNull();
+
+        byte[] rangingRoundIndexes = new byte[] {1, 2};
+        UwbAddress deviceAddress = UwbAddress.createRandomShortAddress();
+        assertThat(deviceAddress.getAddressBytes()).isNotNull();
+        DlTdoaRangingParams dlTdoaParams = new DlTdoaRangingParams.Builder(1)
+                .setComplexChannel(new UwbComplexChannel.Builder()
+                        .setChannel(9).setPreambleIndex(10).build())
+                .setDeviceAddress(deviceAddress)
+                .setSessionKeyInfo(new byte[]{0x01, 0x02, 0x03, 0x04})
+                .setRangingIntervalMillis(240)
+                .setSlotDuration(UwbRangingParams.DURATION_2_MS)
+                .setSlotsPerRangingRound(20)
+                .setRangingRoundIndexes(rangingRoundIndexes)
+                .build();
+
+        RangingDevice rangingDevice = new RangingDevice.Builder().build();
+
+        RawRangingDevice rawTagDevice = new RawRangingDevice.Builder()
+                .setRangingDevice(rangingDevice)
+                .setDlTdoaRangingParams(dlTdoaParams)
+                .build();
+        assertThat(rawTagDevice.getDlTdoaRangingParams()).isEqualTo(dlTdoaParams);
+
+        RawDtTagRangingConfig dtTagConfig = new RawDtTagRangingConfig.Builder(rawTagDevice)
+                .build();
+        assertThat(dtTagConfig.getDtTag()).isEqualTo(rawTagDevice);
+
+        RangingPreference preference = new RangingPreference.Builder(
+                DEVICE_ROLE_DT_TAG, dtTagConfig)
+                .setSessionConfig(new SessionConfig.Builder()
+                        .build())
+                .build();
+        assertThat(preference.getDeviceRole()).isEqualTo(DEVICE_ROLE_DT_TAG);
+        assertThat(preference.getRangingParams()).isEqualTo(dtTagConfig);
+
+
+        Log.i(TAG, "Starting DL-TDOA ranging session with preference: " + preference);
+        rangingSession.start(preference);
+        assertThat(callback.mOnDlTdoaRrIndexesUpdated.await(2, TimeUnit.SECONDS)).isTrue();
+        assertArrayEquals(callback.mRangingRoundIndexes, rangingRoundIndexes);
+        assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
+
+
+        callback.replaceOnDlTdoaRrIndexesUpdated(new CountDownLatch(1));
+        rangingRoundIndexes = new byte[] {1, 2, 4};
+        rangingSession.updateDtRangingRounds(rangingRoundIndexes);
+        assertThat(callback.mOnDlTdoaRrIndexesUpdated.await(2, TimeUnit.SECONDS)).isTrue();
+        assertArrayEquals(callback.mRangingRoundIndexes, rangingRoundIndexes);
+
+        Log.i(TAG, "DL-TDOA ranging session opened. Closing.");
+        rangingSession.close();
+        assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
+        Log.i(TAG, "DL-TDOA ranging session closed.");
+
+        uiAutomation.dropShellPermissionIdentity();
     }
 }

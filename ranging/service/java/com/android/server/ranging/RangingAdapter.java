@@ -62,6 +62,8 @@ public interface RangingAdapter {
 
     default void reconfigureRangingInterval(int intervalSkipCount) {}
 
+    default void updateRangingRoundsDtTag(byte[] rangingRoundIndexes) {}
+
     default void appForegroundStateUpdated(boolean appInForeground) {
         if (appInForeground) {
             appMovedToForeground();
@@ -122,5 +124,7 @@ public interface RangingAdapter {
          * @param reason why the session was closed.
          */
         void onClosed(@InternalReason int reason);
+
+        default void onRangingRoundsUpdateDtTagStatus(@NonNull byte[] rangingRoundIndexes) {}
     }
 }

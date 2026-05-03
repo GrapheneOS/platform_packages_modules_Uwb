@@ -20,6 +20,7 @@ import static com.android.ranging.uwb.backend.internal.Utils.INVALID_API_CALL;
 import static com.android.ranging.uwb.backend.internal.Utils.RANGING_ALREADY_STARTED;
 import static com.android.ranging.uwb.backend.internal.Utils.STATUS_OK;
 import static com.android.ranging.uwb.backend.internal.Utils.TAG;
+
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.SuppressLint;
@@ -27,16 +28,25 @@ import android.os.Build.VERSION_CODES;
 import android.os.PersistableBundle;
 import android.util.Log;
 import android.uwb.UwbManager;
-import androidx.annotation.Nullable;
+
 import androidx.annotation.RequiresApi;
+
 import com.google.uwb.support.dltdoa.DlTDoARangingRoundsUpdate;
+import com.google.uwb.support.dltdoa.DlTDoARangingRoundsUpdateStatus;
 import com.google.uwb.support.fira.FiraOpenSessionParams;
 import com.google.uwb.support.fira.FiraParams;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 
 /** Represents a UWB ranging DT-TAG for DL-TDoA sessions. */
 @RequiresApi(api = VERSION_CODES.S)
 public class RangingTag extends RangingDevice {
+
+    private byte[] mPendingRangingRoundIndexes;
 
     RangingTag(UwbManager manager, ExecutorService executor,
             OpAsyncCallbackRunner<Boolean> opAsyncCallbackRunner, UwbFeatureFlags uwbFeatureFlags) {
@@ -48,11 +58,11 @@ public class RangingTag extends RangingDevice {
         requireNonNull(mRangingParameters);
         FiraOpenSessionParams.Builder builder =
                 ConfigurationManager.createOpenSessionParams(
-                        FiraParams.RANGING_DEVICE_TYPE_DT_TAG,
-                        getLocalAddress(),
-                        mRangingParameters,
-                        mUwbFeatureFlags)
-                .toBuilder();
+                                FiraParams.RANGING_DEVICE_TYPE_DT_TAG,
+                                getLocalAddress(),
+                                mRangingParameters,
+                                mUwbFeatureFlags)
+                        .toBuilder();
 
         return builder.build();
     }
@@ -123,24 +133,7 @@ public class RangingTag extends RangingDevice {
 
         byte[] rangingRoundIndexes = ((DtTagParameters) mRangingParameters)
                                        .getRangingRoundIndexes();
-        if (rangingRoundIndexes == null || rangingRoundIndexes.length == 0) {
-            rangingRoundIndexes = new byte[]{0};
-        }
-        DlTDoARangingRoundsUpdate rangingRounds =
-                new DlTDoARangingRoundsUpdate.Builder()
-                        .setSessionId(openSessionParams.getSessionId())
-                        .setNoOfRangingRounds(rangingRoundIndexes.length)
-                        .setRangingRoundIndexes(rangingRoundIndexes)
-                        .build();
-        success =
-                mOpAsyncCallbackRunner.execOperation(
-                        () -> mRangingSession.updateRangingRoundsDtTag(
-                                rangingRounds.toBundle()),
-                        "Update ranging rounds for DT Tag");
-        if (!success) {
-            Log.w(TAG, "Failed to update ranging rounds for DT Tag.");
-        }
-
+        updateRangingRounds(rangingRoundIndexes);
         success =
                 mOpAsyncCallbackRunner.execOperation(
                         () -> mRangingSession.start(new PersistableBundle()), "Start ranging");
@@ -150,6 +143,62 @@ public class RangingTag extends RangingDevice {
             mRangingReportedAllowed = true;
         }
         return STATUS_OK;
+    }
+
+    public void updateRangingRounds(byte[] rangingRoundIndexes) {
+        if (rangingRoundIndexes == null || rangingRoundIndexes.length == 0) {
+            rangingRoundIndexes = new byte[]{0};
+        }
+        mPendingRangingRoundIndexes = rangingRoundIndexes;
+        DlTDoARangingRoundsUpdate rangingRounds =
+                new DlTDoARangingRoundsUpdate.Builder()
+                        .setSessionId(getOpenSessionParams().getSessionId())
+                        .setNoOfRangingRounds(rangingRoundIndexes.length)
+                        .setRangingRoundIndexes(rangingRoundIndexes)
+                        .build();
+        boolean success =
+                mOpAsyncCallbackRunner.execOperation(
+                        () -> mRangingSession.updateRangingRoundsDtTag(
+                                rangingRounds.toBundle()),
+                        "Update ranging rounds for DT Tag");
+        if (!success) {
+            Log.w(TAG, "Failed to update ranging rounds for DT Tag.");
+        }
+    }
+
+    @Override
+    protected void handleRangingRoundsUpdateDtTagStatus(
+            DlTDoARangingRoundsUpdateStatus status, RangingSessionCallback callback) {
+        byte[] failedIndexes = status.getRangingRoundIndexes();
+        byte[] activeIndexes = mPendingRangingRoundIndexes;
+
+        if (failedIndexes != null && failedIndexes.length > 0
+                && mPendingRangingRoundIndexes != null) {
+            activeIndexes = removeIndexes(mPendingRangingRoundIndexes, failedIndexes);
+        }
+
+        final byte[] finalActiveIndexes = activeIndexes;
+        // Setting status ok regardless and update only the active ranging rounds
+        runOnBackendCallbackThread(() -> callback.onRangingRoundsUpdateDtTagStatus(
+                getUwbDevice(), STATUS_OK, finalActiveIndexes));
+    }
+
+    private byte[] removeIndexes(byte[] pending, byte[] failed) {
+        Set<Byte> failedSet = new HashSet<>();
+        for (byte b : failed) {
+            failedSet.add(b);
+        }
+        List<Byte> activeList = new ArrayList<>();
+        for (byte b : pending) {
+            if (!failedSet.contains(b)) {
+                activeList.add(b);
+            }
+        }
+        byte[] active = new byte[activeList.size()];
+        for (int i = 0; i < active.length; i++) {
+            active[i] = activeList.get(i);
+        }
+        return active;
     }
 
     @Override

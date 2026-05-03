@@ -235,10 +235,13 @@ package android.ranging {
     method @RequiresPermission(android.Manifest.permission.RANGING) public void removeDeviceFromRangingSession(@NonNull android.ranging.RangingDevice);
     method @NonNull @RequiresPermission(android.Manifest.permission.RANGING) public android.os.CancellationSignal start(@NonNull android.ranging.RangingPreference);
     method @RequiresPermission(android.Manifest.permission.RANGING) public void stop();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @RequiresPermission(android.Manifest.permission.RANGING) public void updateDtRangingRounds(@NonNull byte[]);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @RequiresPermission(android.Manifest.permission.RANGING) public void updateDtRangingRoundsFiraPacket(@NonNull java.util.List<byte[]>);
   }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static interface RangingSession.Callback {
     method public void onClosed(int);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public default void onDlTdoaRangingRoundIndexesUpdated(@NonNull byte[]);
     method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public default void onDlTdoaResults(@NonNull android.ranging.RangingDevice, @NonNull android.ranging.DlTdoaMeasurement);
     method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public default void onMotionReceived(@NonNull android.ranging.RangingDevice, @NonNull android.ranging.MotionState);
     method public void onOpenFailed(int);
@@ -517,9 +520,11 @@ package android.ranging.uwb {
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class DlTdoaRangingParams implements android.os.Parcelable {
     method @NonNull public static android.ranging.uwb.DlTdoaRangingParams createFromFiraConfigPacket(@NonNull byte[], @Nullable byte[]);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public static android.ranging.uwb.DlTdoaRangingParams createFromFiraConfigPackets(@NonNull java.util.List<byte[]>);
     method public int describeContents();
     method @NonNull public android.ranging.uwb.UwbComplexChannel getComplexChannel();
     method @NonNull public android.ranging.uwb.UwbAddress getDeviceAddress();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public static java.util.List<Integer> getDtRangingRoundsFiraPacket(@NonNull java.util.List<byte[]>, int);
     method public int getMeasurementVersion();
     method public int getRangingIntervalMillis();
     method @Nullable public byte[] getRangingRoundIndexes();

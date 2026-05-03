@@ -36,6 +36,8 @@ public interface RangingSession extends AutoCloseable {
 
     void reconfigureInterval(int intervalSkipCount);
 
+    void updateRangingRoundsDtTag(byte[] rangingRoundIndexes);
+
     void appForegroundStateUpdated(boolean appInForeground);
 
     @Override

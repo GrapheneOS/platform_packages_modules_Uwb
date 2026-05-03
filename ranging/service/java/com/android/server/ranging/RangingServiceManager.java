@@ -81,7 +81,8 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
         TASK_STOP_RANGING(2),
         TASK_ADD_DEVICE(3),
         TASK_REMOVE_DEVICE(4),
-        TASK_RECONFIGURE_INTERVAL(5);
+        TASK_RECONFIGURE_INTERVAL(5),
+        TASK_UPDATE_RANGING_ROUNDS(6);
 
         private final int mVal;
 
@@ -199,6 +200,15 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
         }
         mRangingTaskManager.enqueueTask(RangingTask.TASK_RECONFIGURE_INTERVAL,
                 mSessions.get(handle), intervalSkipCount);
+    }
+
+    public void updateRangingRoundsDtTag(SessionHandle handle, byte[] rangingRoundIndexes) {
+        if (!mSessions.containsKey(handle)) {
+            Log.e(TAG, "Failed to update ranging rounds. Ranging session not found");
+            return;
+        }
+        mRangingTaskManager.enqueueTask(RangingTask.TASK_UPDATE_RANGING_ROUNDS,
+                new DtRangingRoundIndexesUpdate(mSessions.get(handle), rangingRoundIndexes));
     }
 
     public void stopRanging(SessionHandle handle) {
@@ -355,6 +365,15 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
             }
         }
 
+        public void onRangingRoundsUpdateDtTagStatus(@NonNull byte[] rangingRoundIndexes) {
+            try {
+                mRangingCallbacks.onRangingRoundsUpdateDtTagStatus(mSessionHandle,
+                        rangingRoundIndexes);
+            } catch (RemoteException e) {
+                Log.e(TAG, "onRangingRoundsUpdateDtTagStatus callback failed: " + e);
+            }
+        }
+
         public synchronized void onSessionClosed(@InternalReason int reason) {
             Log.v(TAG, "onSessionClosed reason " + reason);
             RangingSession rangingSession = mSessions.remove(mSessionHandle);
@@ -457,6 +476,12 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
                     RangingSession session = (RangingSession) msg.obj;
                     session.reconfigureInterval(msg.arg1);
                 }
+                case TASK_UPDATE_RANGING_ROUNDS -> {
+                    DtRangingRoundIndexesUpdate dtRangingRoundIndexesUpdate =
+                            (DtRangingRoundIndexesUpdate) msg.obj;
+                    dtRangingRoundIndexesUpdate.mSession.updateRangingRoundsDtTag(
+                            dtRangingRoundIndexesUpdate.mRangingRoundIndexes);
+                }
             }
         }
 
@@ -534,6 +559,17 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
             mSession = session;
             mRangingDevice = device;
         }
+    }
+
+    public static final class DtRangingRoundIndexesUpdate {
+        public final RangingSession mSession;
+        public final byte[] mRangingRoundIndexes;
+
+        public DtRangingRoundIndexesUpdate(RangingSession session, byte[] rangingRoundIndexes) {
+            mSession = session;
+            mRangingRoundIndexes = rangingRoundIndexes;
+        }
+
     }
 
     public void dump(FileDescriptor fd, PrintWriter pw, String[] args) {

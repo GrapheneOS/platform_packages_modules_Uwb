@@ -148,6 +148,17 @@ public final class RangingSessionManager extends IRangingCallbacks.Stub {
         mSessions.get(session).onMotionReceived(peer, motion);
     }
 
+    @Override
+    public void onRangingRoundsUpdateDtTagStatus(SessionHandle session,
+            byte[] rangingRoundIndexes) {
+        Log.v(TAG, "onRangingRoundsUpdateDtTagStatus - sessionHandle: " + session);
+        if (!mSessions.containsKey(session)) {
+            Log.e(TAG, "SessionHandle not found");
+            return;
+        }
+        mSessions.get(session).onDtRangingRoundsUpdated(rangingRoundIndexes);
+    }
+
     /**
      * Tells the service that OOB data has been received.
      *

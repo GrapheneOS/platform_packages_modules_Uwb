@@ -1908,13 +1908,6 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
         } catch (InterruptedException | ExecutionException e) {
             e.printStackTrace();
         }
-        // Native stack returns null if unsuccessful
-        if (status == null) {
-            status = new DtTagUpdateRangingRoundsStatus(
-                    UwbUciConstants.STATUS_CODE_ERROR_ROUND_INDEX_NOT_ACTIVATED,
-                    0,
-                    new byte[]{});
-        }
         PersistableBundle params = new DlTDoARangingRoundsUpdateStatus.Builder()
                 .setStatus(status.getStatus())
                 .setNoOfRangingRounds(status.getNoOfRangingRounds())

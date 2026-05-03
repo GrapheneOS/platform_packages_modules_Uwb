@@ -205,6 +205,12 @@ public class BaseRangingSession {
         }
     }
 
+    public synchronized void updateRangingRoundsDtTag(byte[] rangingRoundIndexes) {
+        for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
+            entry.getValue().updateRangingRoundsDtTag(rangingRoundIndexes);
+        }
+    }
+
     public synchronized void appForegroundStateUpdated(boolean appInForeground) {
         for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
             entry.getValue().appForegroundStateUpdated(appInForeground);
@@ -434,6 +440,17 @@ public class BaseRangingSession {
                     mSessionListener.onSessionClosed(maybeOverridden(reason));
                 }
                 mStopReasonOverride.remove(mConfig);
+            }
+        }
+
+        @Override
+        public void onRangingRoundsUpdateDtTagStatus(@NonNull byte[] rangingRoundIndexes) {
+            synchronized (BaseRangingSession.this) {
+                if (mStateMachine.getState() != State.STOPPING
+                        && mStateMachine.getState() != State.STOPPED
+                ) {
+                    mSessionListener.onRangingRoundsUpdateDtTagStatus(rangingRoundIndexes);
+                }
             }
         }
 

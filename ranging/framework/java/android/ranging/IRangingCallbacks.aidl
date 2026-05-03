@@ -34,4 +34,5 @@ oneway interface IRangingCallbacks {
     void onStopped(in SessionHandle session, in RangingDevice peer, in int technology);
     void onClosed(in SessionHandle session, in int reason);
     void onMotionReceived(in SessionHandle session, in RangingDevice peer, in MotionState motion);
+    void onRangingRoundsUpdateDtTagStatus(in SessionHandle session, in byte[] rangingRoundIndexes);
 }
