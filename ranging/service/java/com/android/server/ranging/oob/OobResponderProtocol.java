@@ -32,6 +32,8 @@ import static com.android.server.ranging.common.RangingUtils.bitset;
 import static com.android.server.ranging.common.RangingUtils.macAddressToBytes;
 import static com.android.server.ranging.common.RangingUtils.privateAddressIfUserBuild;
 
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
 import android.net.MacAddress;
 import android.ranging.RangingCapabilities;
 import android.ranging.RangingPreference;
@@ -95,7 +97,7 @@ import java.util.ArrayList;
 import java.util.Set;
 
 public class OobResponderProtocol {
-    private static final String TAG = OobInitiatorProtocol.class.getSimpleName();
+    private static final String TAG = OobResponderProtocol.class.getSimpleName();
     private static final String FAKE_BLE_ADDRESS = "00:00:00:00:00:00";
 
     private final RangingInjector mInjector;
@@ -148,9 +150,12 @@ public class OobResponderProtocol {
         BleCsRangingCapabilities cs = myCapabilities.getCsCapabilities();
         if (request.getRequestedTechnologies().getBleCs() && cs != null) {
             supported.setBleCs(true);
+            BluetoothAdapter bluetoothAdapter = mInjector.getContext()
+                    .getSystemService(BluetoothManager.class).getAdapter();
+            String localBluetoothAddress = (bluetoothAdapter != null) ?
+                    bluetoothAdapter.getAddress() : FAKE_BLE_ADDRESS;
             capabilities.add(new BleCsCapabilities.Builder()
-                    .setAddress(macAddressToBytes(privateAddressIfUserBuild(
-                            cs.getBluetoothAddress())))
+                    .setAddress(macAddressToBytes(privateAddressIfUserBuild(localBluetoothAddress)))
                     .setSecurityLevels((byte) bitset(cs.getSupportedSecurityLevels()))
                     .build());
         }
