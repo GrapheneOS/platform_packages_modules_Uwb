@@ -16,9 +16,9 @@
 
 package com.google.snippet.ranging;
 
+import static android.ranging.RangingPreference.DEVICE_ROLE_DT_TAG;
 import static android.ranging.RangingPreference.DEVICE_ROLE_INITIATOR;
 import static android.ranging.RangingPreference.DEVICE_ROLE_RESPONDER;
-import static android.ranging.RangingPreference.DEVICE_ROLE_DT_TAG;
 import static android.ranging.uwb.UwbComplexChannel.UWB_CHANNEL_9;
 import static android.ranging.uwb.UwbComplexChannel.UWB_PREAMBLE_CODE_INDEX_11;
 
@@ -93,9 +93,7 @@ public class RangingPreferenceConverter implements SnippetObjectConverter {
                 .build();
     }
 
-    private RangingConfig getRangingParams(
-            JSONObject j, @RangingPreference.DeviceRole int role
-    ) throws JSONException {
+    private RangingConfig getRangingParams(JSONObject j, int role) throws JSONException {
         RangingConfig params = null;
 
         if (j.getInt("session_type") == RangingConfig.RANGING_SESSION_RAW) {

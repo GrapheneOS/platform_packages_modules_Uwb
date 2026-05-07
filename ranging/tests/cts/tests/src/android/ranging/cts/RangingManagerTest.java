@@ -26,7 +26,6 @@ import static android.ranging.RangingPreference.DEVICE_ROLE_INITIATOR;
 import static android.ranging.RangingPreference.DEVICE_ROLE_RESPONDER;
 import static android.ranging.SessionConfig.ANTENNA_MODE_DIRECTIONAL;
 import static android.ranging.SessionConfig.ANTENNA_MODE_OMNI;
-import static android.ranging.SessionConfig.ANTENNA_MODE_UNSET;
 import static android.ranging.ble.cs.BleCsRangingCapabilities.CS_SECURITY_LEVEL_ONE;
 import static android.ranging.ble.cs.BleCsRangingParams.LOCATION_TYPE_INDOOR;
 import static android.ranging.ble.cs.BleCsRangingParams.SIGHT_TYPE_LINE_OF_SIGHT;
@@ -425,7 +424,7 @@ public class RangingManagerTest {
         assertEquals(preference.getSessionConfig()
                 .getSensorFusionParams().isSensorFusionEnabled(), false);
         assertEquals(preference.getSessionConfig().getRangingMeasurementsLimit(), 1000);
-        assertEquals(preference.getSessionConfig().getAntennaMode(), ANTENNA_MODE_UNSET);
+        assertEquals(preference.getSessionConfig().getAntennaMode(), /*ANTENNA_MODE_UNSET*/ 2);
         assertThat(preference.getSessionConfig().getDataNotificationConfig()).isNotNull();
         assertEquals(preference.getSessionConfig().getDataNotificationConfig()
                 .getNotificationConfigType(), NOTIFICATION_CONFIG_PROXIMITY_LEVEL);
@@ -685,8 +684,7 @@ public class RangingManagerTest {
         }
 
         @Override
-        public void onStarted(@NonNull RangingDevice peer,
-                @RangingManager.RangingTechnology int technology) {
+        public void onStarted(@NonNull RangingDevice peer, int technology) {
             mOnPeerAdded.countDown();
         }
 
@@ -702,8 +700,7 @@ public class RangingManagerTest {
         }
 
         @Override
-        public void onStopped(@NonNull RangingDevice peer,
-                @RangingManager.RangingTechnology int technology) {
+        public void onStopped(@NonNull RangingDevice peer, int technology) {
             mOnPeerRemoved.countDown();
         }
 

@@ -25,14 +25,13 @@ import android.ranging.RangingCapabilities;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.RangingManager;
-import android.ranging.RangingManager.RangingTechnology;
 import android.ranging.RangingMeasurement;
 import android.ranging.RangingPreference;
 import android.ranging.RangingSession;
 import android.ranging.oob.TransportHandle;
 import android.ranging.raw.RawResponderRangingConfig;
-import android.ranging.wifi.pd.WifiPdRangingCapabilities;
 import android.ranging.uwb.UwbRangingCapabilities;
+import android.ranging.wifi.pd.WifiPdRangingCapabilities;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -141,13 +140,13 @@ public class RangingSnippet implements Snippet {
         }
 
         @Override
-        public void onOpenFailed(@Reason int reason) {
+        public void onOpenFailed(int reason) {
             Log.d(TAG, "onOpenFailed");
             mEventCache.postEvent(new SnippetEvent(mCallbackId, Event.OPEN_FAILED.toString()));
         }
 
         @Override
-        public void onStarted(@NonNull RangingDevice peer, @RangingTechnology int technology) {
+        public void onStarted(@NonNull RangingDevice peer, int technology) {
             Log.d(TAG, "onStarted");
             SnippetEvent event = new SnippetEvent(mCallbackId, Event.STARTED.toString());
             event.getData().putString("peer_id", peer.getUuid().toString());
@@ -192,7 +191,7 @@ public class RangingSnippet implements Snippet {
         }
 
         @Override
-        public void onStopped(@NonNull RangingDevice peer, @RangingTechnology int technology) {
+        public void onStopped(@NonNull RangingDevice peer, int technology) {
             Log.d(TAG, "onStopped");
             SnippetEvent event = new SnippetEvent(mCallbackId, Event.STOPPED.toString());
             event.getData().putString("peer_id", peer.getUuid().toString());
@@ -201,7 +200,7 @@ public class RangingSnippet implements Snippet {
         }
 
         @Override
-        public void onClosed(@Reason int reason) {
+        public void onClosed(int reason) {
             Log.d(TAG, "onClosed");
             mEventCache.postEvent(new SnippetEvent(mCallbackId, Event.CLOSED.toString()));
         }

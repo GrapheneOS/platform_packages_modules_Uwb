@@ -55,7 +55,7 @@ custom_android_test {
         "compatibility-device-util-axt",
         "mockito-target-minus-junit4",
         "ranging_aconfig_flags_lib",
-        "framework-ranging.impl",
+        "framework-ranging.stubs.module_lib",
         "framework-bluetooth.stubs.module_lib",
         "bluetooth-test-util-lib",
         "framework-uwb.stubs.module_lib",
