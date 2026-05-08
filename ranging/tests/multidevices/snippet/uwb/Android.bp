@@ -33,7 +33,7 @@ android_test {
         "guava",
         "jsr330",
         "mobly-snippet-lib",
-        "framework-ranging.stubs.module_lib",
+        "framework-ranging.impl",
         "ranging_aconfig_flags_lib",
         "compatibility-device-util-axt",
     ],

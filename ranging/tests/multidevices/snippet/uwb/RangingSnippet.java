@@ -388,6 +388,21 @@ public class RangingSnippet implements Snippet {
     }
 
     /**
+     * Updates the application foreground state for a specific ranging session.
+     *
+     * @param sessionHandle   The handle for the ranging session.
+     * @param appInForeground True if the application is in the foreground, false otherwise.
+     */
+    @Rpc(description = "Update app foreground state for ranging session")
+    public void updateForegroundStateForTesting(String sessionHandle, boolean appInForeground) {
+        Log.d(TAG, "updateForegroundStateForTesting: appInForeground - " + appInForeground);
+        RangingSessionInfo sessionInfo = mSessions.get(sessionHandle);
+        if (sessionInfo != null) {
+            sessionInfo.getSession().updateForegroundStateForTesting(appInForeground);
+        }
+    }
+
+    /**
      * Handles motion state received from a peer via OOB.
      *
      * @param sessionHandle The handle for the ranging session.

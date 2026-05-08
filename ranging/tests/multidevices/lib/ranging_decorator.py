@@ -79,6 +79,10 @@ class RangingDecorator:
     payload = {"peer_id": preference.peer_id}
     self.ad.ranging.removeDeviceFromRangingSession(session_handle, payload)
 
+  def update_foreground_state(self, session_handle: str, app_in_foreground: bool):
+    """Update app foreground state for ranging session."""
+    self.ad.ranging.updateForegroundStateForTesting(session_handle, app_in_foreground)
+
   def move_snippet_to_bg(self):
     """Simulates moving snippet app to background."""
     self.ad.adb.shell([

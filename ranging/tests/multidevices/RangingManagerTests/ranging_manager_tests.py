@@ -612,11 +612,6 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
   @CddTest(requirements = ['7.3.13/C-1-1,C-1-2'])
   def test_uwb_ranging_app_switch_to_bg_and_fg(self):
       """ verifies Uwb ranging with foreground and background"""
-      #TODO: b/474105892 Add support via test api for AL.
-      asserts.skip_if(
-          self._is_pc(self.initiator.ad, self.responder.ad),
-          f"Skip test on AL",
-      )
       SESSION_HANDLE = str(uuid4())
       UWB_SESSION_ID = 5
       TECHNOLOGIES = {RangingTechnology.UWB}
@@ -670,7 +665,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       time.sleep(2)
 
       """Moving app to background"""
-      self.initiator.move_snippet_to_bg()
+      self.initiator.update_foreground_state(SESSION_HANDLE, False)
       time.sleep(2)
       self.initiator.clear_event_cache()
       asserts.assert_false(
@@ -681,7 +676,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       )
 
       """Moving app to foreground"""
-      self.initiator.move_snippet_to_fg()
+      self.initiator.update_foreground_state(SESSION_HANDLE, True)
       self.initiator.clear_event_cache()
       asserts.assert_true(
           self.initiator.verify_received_data_from_peer_using_technologies(
@@ -692,14 +687,10 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
 
       self.initiator.stop_ranging_and_assert_closed(SESSION_HANDLE)
       self.responder.stop_ranging_and_assert_closed(SESSION_HANDLE)
+
   @CddTest(requirements = ['7.4.3/C-10-1'])
   def test_ble_rssi_ranging_app_switch_to_bg_and_fg(self):
       """ verifies ble rssi ranging with foreground and background"""
-      #TODO: b/474105892 Add support via test api for AL.
-      asserts.skip_if(
-          self._is_pc(self.initiator.ad, self.responder.ad),
-          f"Skip test on AL",
-      )
       SESSION_HANDLE = str(uuid4())
       TECHNOLOGIES = {RangingTechnology.BLE_RSSI}
       asserts.skip_if(self.initiator.ad.is_emulator,
@@ -741,7 +732,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
               SESSION_HANDLE, initiator_preference
           )
           """Moving app to background"""
-          self.initiator.move_snippet_to_bg()
+          self.initiator.update_foreground_state(SESSION_HANDLE, False)
           time.sleep(2)
           self.initiator.clear_event_cache()
           asserts.assert_false(
@@ -751,7 +742,8 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
                   " Initiator should not receive in bg",
           )
           """Moving app to foreground"""
-          self.initiator.move_snippet_to_fg()
+          self.initiator.update_foreground_state(SESSION_HANDLE, True)
+          self.initiator.clear_event_cache()
           asserts.assert_true(
                   self.initiator.verify_received_data_from_peer_using_technologies(
                          SESSION_HANDLE, self.responder.id, TECHNOLOGIES,
@@ -762,14 +754,10 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       finally:
           self.initiator.stop_ranging_and_assert_closed(SESSION_HANDLE)
           self._ble_disconnect()
+
   @CddTest(requirements = ['7.3.13/C-11-1,C-11-2'])
   def test_ble_cs_ranging_app_switch_to_bg_and_fg(self):
       """ verifies ble cs ranging with foreground and background"""
-      #TODO: b/474105892 Add support via test api for AL.
-      asserts.skip_if(
-          self._is_pc(self.initiator.ad, self.responder.ad),
-          f"Skip test on AL",
-      )
       SESSION_HANDLE = str(uuid4())
       TECHNOLOGIES = {RangingTechnology.BLE_CS}
       asserts.skip_if(self.initiator.ad.is_emulator,
@@ -814,7 +802,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
               SESSION_HANDLE, initiator_preference
           )
           """Moving app to background"""
-          self.initiator.move_snippet_to_bg()
+          self.initiator.update_foreground_state(SESSION_HANDLE, False)
           time.sleep(2)
           self.initiator.clear_event_cache()
           asserts.assert_false(
@@ -825,7 +813,8 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
           )
 
           """Moving app to foreground"""
-          self.initiator.move_snippet_to_fg()
+          self.initiator.update_foreground_state(SESSION_HANDLE, True)
+          self.initiator.clear_event_cache()
           asserts.assert_true(
               self.initiator.verify_received_data_from_peer_using_technologies(
                   SESSION_HANDLE, self.responder.id, TECHNOLOGIES,
