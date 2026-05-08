@@ -288,7 +288,6 @@ public final class DlTdoaRangingParams implements Parcelable {
                 rangingRoundIndexes[i++] = b;
             }
         }
-
         return createFromFiraConfigPacket(firstPacket, rangingRoundIndexes);
     }
 
@@ -438,21 +437,25 @@ public final class DlTdoaRangingParams implements Parcelable {
     }
 
     /**
-     * Helper to get the ranging round indexes that were able to be parsed from FiRa OOB packets
-     * and match the specified session ID.
+     * Helper to get the ranging round indexes that were able to be parsed from FiRa OOB packets and
+     * match the specified session ID.
      *
      * @param firaOobDtPackets list of FiRa OOB packets.
-     * @param sessionId        the session ID to filter by.
-     * @return list of ranging round indexes.
+     * @param sessionId the session ID to filter by.
+     * @return byte[] of ranging round indexes.
+     *
+     * @see <a href="https://groups.firaconsortium.org/wg/FPSG/document/5944">FiRa Specific OOB
+     * Profile Advertisement Message</a> for the configuration packet format.
      */
     @NonNull
     @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
-    public static List<Integer> getDtRangingRoundsFiraPacket(
+    public static byte[] getDlTdoaRangingRoundsFiraPacket(
             @NonNull List<byte[]> firaOobDtPackets, int sessionId) {
         Set<Byte> indexes = extractRangingRoundIndexes(firaOobDtPackets, sessionId);
-        List<Integer> result = new java.util.ArrayList<>();
+        byte[] result = new byte[indexes.size()];
+        int i = 0;
         for (Byte b : indexes) {
-            result.add((int) b);
+            result[i++] = b;
         }
         return result;
     }

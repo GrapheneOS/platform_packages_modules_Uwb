@@ -504,7 +504,7 @@ public class DlTdoaRangingParamsTest {
     }
 
     @Test
-    public void testGetDtRangingRoundsFiraPacket_MultiplePackets() {
+    public void testGetDlTdoaRangingRoundsFiraPacket_MultiplePackets() {
         byte[] packet1 = {
                 // BLE Specific Header: Length 15, Type 0x16 (Service Data), UUID 0xFFF3
                 (byte) 0x0F, (byte) 0x16, (byte) 0xF3, (byte) 0xFF,
@@ -535,14 +535,14 @@ public class DlTdoaRangingParamsTest {
         packets.add(packet1);
         packets.add(packet2);
 
-        List<Integer> result = DlTdoaRangingParams.getDtRangingRoundsFiraPacket(packets,
-                0x01234567);
+        byte[] result =
+                DlTdoaRangingParams.getDlTdoaRangingRoundsFiraPacket(packets, 0x01234567);
 
-        assertThat(result).containsExactly(5, 6);
+        assertThat(result).isEqualTo(new byte[]{5, 6});
     }
 
     @Test
-    public void testGetDtRangingRoundsFiraPacket_MultiplePackets_WithFragIndication() {
+    public void testGetDlTdoaRangingRoundsFiraPacket_MultiplePackets_WithFragIndication() {
         byte[] packet1 = {
                 // BLE Specific Header: Length 16, Type 0x16 (Service Data), UUID 0xFFF3
                 (byte) 0x10, (byte) 0x16, (byte) 0xF3, (byte) 0xFF,
@@ -577,14 +577,14 @@ public class DlTdoaRangingParamsTest {
         packets.add(packet1);
         packets.add(packet2);
 
-        List<Integer> result = DlTdoaRangingParams.getDtRangingRoundsFiraPacket(packets,
-                0x01234567);
+        byte[] result =
+                DlTdoaRangingParams.getDlTdoaRangingRoundsFiraPacket(packets, 0x01234567);
 
-        assertThat(result).containsExactly(5, 6);
+        assertThat(result).isEqualTo(new byte[]{5, 6});
     }
 
     @Test
-    public void testGetDtRangingRoundsFiraPacket_MultipleComplexPreStitchedPackets() {
+    public void testGetDlTdoaRangingRoundsFiraPacket_MultipleComplexPreStitchedPackets() {
 
         byte[] fragPacket1 = new byte[]{
                 // Length (19)
@@ -722,14 +722,14 @@ public class DlTdoaRangingParamsTest {
         packets.add(packet2);
         packets.add(packet3);
 
-        List<Integer> result = DlTdoaRangingParams.getDtRangingRoundsFiraPacket(packets,
-                0x01234567);
+        byte[] result =
+                DlTdoaRangingParams.getDlTdoaRangingRoundsFiraPacket(packets, 0x01234567);
 
-        assertThat(result).containsExactly(4, 5, 6, 7);
+        assertThat(result).isEqualTo(new byte[]{4, 5, 6, 7});
     }
 
     @Test
-    public void testGetDtRangingRoundsFiraPacket_FreshComplexStitchedPackets() {
+    public void testGetDlTdoaRangingRoundsFiraPacket_FreshComplexStitchedPackets() {
         byte[] packet1 = {
                 // BLE Specific Header: Length 23 (0x17), Type 0x16 (Service Data), UUID 0xFFF3
                 (byte) 0x17, (byte) 0x16, (byte) 0xF3, (byte) 0xFF,
@@ -789,10 +789,10 @@ public class DlTdoaRangingParamsTest {
         packets.add(packet2);
         packets.add(packet3);
 
-        List<Integer> result = DlTdoaRangingParams.getDtRangingRoundsFiraPacket(packets,
-                0x04030201);
+        byte[] result =
+                DlTdoaRangingParams.getDlTdoaRangingRoundsFiraPacket(packets, 0x04030201);
 
-        assertThat(result).containsExactly(5, 6, 7);
+        assertThat(result).isEqualTo(new byte[]{5, 6, 7});
     }
 
     @Test
@@ -859,7 +859,7 @@ public class DlTdoaRangingParamsTest {
     }
 
     @Test
-    public void testGetDtRangingRoundsFiraPacket_filteringBySessionId() {
+    public void testGetDlTdoaRangingRoundsFiraPacket_filteringBySessionId() {
         byte[] packet1 = {
                 // BLE Specific Header: Length 15, Type 0x16 (Service Data), UUID 0xFFF3
                 (byte) 0x0F, (byte) 0x16, (byte) 0xF3, (byte) 0xFF,
@@ -891,14 +891,14 @@ public class DlTdoaRangingParamsTest {
         packets.add(packet2);
 
         // Filter by session 1
-        List<Integer> result1 = DlTdoaRangingParams.getDtRangingRoundsFiraPacket(packets,
-                0x01234567);
-        assertThat(result1).containsExactly(5);
+        byte[] result1 =
+                DlTdoaRangingParams.getDlTdoaRangingRoundsFiraPacket(packets, 0x01234567);
+        assertThat(result1).isEqualTo(new byte[]{5});
 
         // Filter by session 2
-        List<Integer> result2 = DlTdoaRangingParams.getDtRangingRoundsFiraPacket(packets,
-                0x07654321);
-        assertThat(result2).containsExactly(6);
+        byte[] result2 =
+                DlTdoaRangingParams.getDlTdoaRangingRoundsFiraPacket(packets, 0x07654321);
+        assertThat(result2).isEqualTo(new byte[]{6});
     }
 
     @Test
@@ -951,4 +951,3 @@ public class DlTdoaRangingParamsTest {
         assertThat(params.getRangingRoundIndexes()).isEqualTo(new byte[]{(byte) 0x05});
     }
 }
-

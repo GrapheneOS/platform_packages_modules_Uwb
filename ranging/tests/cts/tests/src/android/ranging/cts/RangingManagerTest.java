@@ -2159,7 +2159,7 @@ public class RangingManagerTest {
 
     @Test
     @CddTest(requirements = {"7.3.13/C-1-1,C-1-2"})
-    //@RequiresFlagsEnabled(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @RequiresFlagsEnabled(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
     public void testDlTdoaUpdateRangingRounds() throws Exception {
         checkUwbDlTDoaSupport();
         assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB));
@@ -2228,7 +2228,7 @@ public class RangingManagerTest {
 
         callback.replaceOnDlTdoaRrIndexesUpdated(new CountDownLatch(1));
         rangingRoundIndexes = new byte[] {1, 2, 4};
-        rangingSession.updateDtRangingRounds(rangingRoundIndexes);
+        rangingSession.updateDlTdoaRangingRounds(rangingRoundIndexes);
         assertThat(callback.mOnDlTdoaRrIndexesUpdated.await(2, TimeUnit.SECONDS)).isTrue();
         assertArrayEquals(callback.mRangingRoundIndexes, rangingRoundIndexes);
 

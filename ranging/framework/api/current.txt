@@ -235,8 +235,8 @@ package android.ranging {
     method @RequiresPermission(android.Manifest.permission.RANGING) public void removeDeviceFromRangingSession(@NonNull android.ranging.RangingDevice);
     method @NonNull @RequiresPermission(android.Manifest.permission.RANGING) public android.os.CancellationSignal start(@NonNull android.ranging.RangingPreference);
     method @RequiresPermission(android.Manifest.permission.RANGING) public void stop();
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @RequiresPermission(android.Manifest.permission.RANGING) public void updateDtRangingRounds(@NonNull byte[]);
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @RequiresPermission(android.Manifest.permission.RANGING) public void updateDtRangingRoundsFiraPacket(@NonNull java.util.List<byte[]>);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @RequiresPermission(android.Manifest.permission.RANGING) public void updateDlTdoaRangingRounds(@NonNull byte[]);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @RequiresPermission(android.Manifest.permission.RANGING) public void updateDlTdoaRangingRoundsFiraPacket(@NonNull java.util.List<byte[]>);
   }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static interface RangingSession.Callback {
@@ -524,7 +524,7 @@ package android.ranging.uwb {
     method public int describeContents();
     method @NonNull public android.ranging.uwb.UwbComplexChannel getComplexChannel();
     method @NonNull public android.ranging.uwb.UwbAddress getDeviceAddress();
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public static java.util.List<Integer> getDtRangingRoundsFiraPacket(@NonNull java.util.List<byte[]>, int);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public static byte[] getDlTdoaRangingRoundsFiraPacket(@NonNull java.util.List<byte[]>, int);
     method public int getMeasurementVersion();
     method public int getRangingIntervalMillis();
     method @Nullable public byte[] getRangingRoundIndexes();
