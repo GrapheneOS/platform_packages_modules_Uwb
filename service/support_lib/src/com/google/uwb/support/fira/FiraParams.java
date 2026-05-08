@@ -976,7 +976,9 @@ public abstract class FiraParams extends Params {
         HAS_ESS_TWR_SUPPORT(1 << 5),
         HAS_ADS_TWR_SUPPORT(1 << 6),
         HAS_DATA_TRANSFER_SUPPORT(1 << 7),
-        HAS_ALIRO_DS_TWR_DEFERRED_SUPPORT(1 << 8);
+        HAS_ALIRO_DS_TWR_DEFERRED_SUPPORT(1 << 8),
+        HAS_SS_TWR_NON_DEFERRED_SUPPORT(1 << 9),
+        HAS_DS_TWR_NON_DEFERRED_SUPPORT(1 << 10);
 
         private final long mValue;
 

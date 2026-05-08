@@ -829,6 +829,11 @@ public class UwbManagerSnippet implements Snippet {
         if (j.has("macAddressMode")) {
             builder.setMacAddressMode(j.getInt("macAddressMode"));
         }
+        if (j.has("maxCapSize") && j.has("minCapSize")) {
+            builder.setCapSize(new byte[] {
+                (byte) j.getInt("maxCapSize"), (byte) j.getInt("minCapSize")
+            });
+        }
         if (j.has("maxNumberOfMeasurements")) {
             builder.setMaxNumberOfMeasurements(j.getInt("maxNumberOfMeasurements"));
         }
@@ -856,11 +861,28 @@ public class UwbManagerSnippet implements Snippet {
         if (j.has("rangingIntervalMs")) {
             builder.setRangingIntervalMs(j.getInt("rangingIntervalMs"));
         }
+        if (j.has("rangingRoundControl")) {
+            int rangingRoundControl = j.getInt("rangingRoundControl");
+            builder.setHasRangingResultReportMessage((rangingRoundControl & 0x01) != 0);
+            builder.setHasControlMessage((rangingRoundControl & 0x02) != 0);
+            builder.setHasRangingControlPhase((rangingRoundControl & 0x04) != 0);
+            builder.setMeasurementReportPhase(
+                    ((rangingRoundControl & 0x40) != 0)
+                            ? FiraParams.MEASUREMENT_REPORT_PHASE_SET
+                            : FiraParams.MEASUREMENT_REPORT_PHASE_NOTSET);
+            builder.setMeasurementReportType(
+                    ((rangingRoundControl & 0x80) != 0)
+                            ? FiraParams.MEASUREMENT_REPORT_TYPE_RESPONDER_TO_INITIATOR
+                            : FiraParams.MEASUREMENT_REPORT_TYPE_INITIATOR_TO_RESPONDER);
+        }
         if (j.has("rangingRoundUsage")) {
             builder.setRangingRoundUsage(j.getInt("rangingRoundUsage"));
         }
         if (j.has("rframeConfig")) {
             builder.setRframeConfig(j.getInt("rframeConfig"));
+        }
+        if (j.has("scheduleMode")) {
+            builder.setScheduledMode(j.getInt("scheduleMode"));
         }
         if (j.has("sessionId")) {
             builder.setSessionId(j.getInt("sessionId"));
@@ -870,6 +892,9 @@ public class UwbManagerSnippet implements Snippet {
         }
         if (j.has("sessionType")) {
             builder.setSessionType(j.getInt("sessionType"));
+        }
+        if (j.has("sfdId")) {
+            builder.setSfdId(j.getInt("sfdId"));
         }
         if (j.has("slotDurationRstu")) {
             builder.setSlotDurationRstu(j.getInt("slotDurationRstu"));
