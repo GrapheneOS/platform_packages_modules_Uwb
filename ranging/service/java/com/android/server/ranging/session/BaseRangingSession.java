@@ -52,8 +52,11 @@ import com.google.common.util.concurrent.ListeningExecutorService;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
+import java.util.ArrayDeque;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -106,6 +109,9 @@ public class BaseRangingSession {
     @GuardedBy("this")
     private final ConcurrentMap<RangingDevice, Peer> mPeers;
 
+    @GuardedBy("this")
+    private final ConcurrentMap<TechnologyConfig, AdapterListener> mAdapterListeners;
+
     public BaseRangingSession(
             @NonNull AttributionSource attributionSource,
             @NonNull SessionHandle sessionHandle,
@@ -124,6 +130,7 @@ public class BaseRangingSession {
         mAdapterExecutor = adapterExecutor;
         mStateMachine = new StateMachine<>(State.STOPPED, this);
         mPeers = new ConcurrentHashMap<>();
+        mAdapterListeners = new ConcurrentHashMap<>();
         mAdapters = new ConcurrentHashMap<>();
         mStopReasonOverride = new ConcurrentHashMap<>();
         mAlarmManager = mInjector.getContext().getSystemService(AlarmManager.class);
@@ -168,8 +175,10 @@ public class BaseRangingSession {
             RangingAdapter adapter = mInjector.createAdapter(
                     mAttributionSource, config, mAdapterExecutor, this);
             mAdapters.put(config, adapter);
+            AdapterListener listener = new AdapterListener(config);
+            mAdapterListeners.put(config, listener);
             Log.v(TAG, "Starting ranging with technology : " + config.getTechnology());
-            adapter.start(config, nonPrivilegedAttributionSource, new AdapterListener(config));
+            adapter.start(config, nonPrivilegedAttributionSource, listener);
             Binder.restoreCallingIdentity(token);
         }
     }
@@ -225,6 +234,26 @@ public class BaseRangingSession {
     public synchronized void appInBackgroundTimeout() {
         for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
             entry.getValue().appInBackgroundTimeout();
+        }
+    }
+
+    public synchronized void injectDataForTesting(
+            RangingDevice device, List<RangingData> dataList) {
+        Peer peer = mPeers.get(device);
+        if (peer != null) {
+            for (RangingData data : dataList) {
+                RangingTechnology tech = RangingTechnology.fromValue(data.getRangingTechnology());
+                if (tech != null) {
+                    for (Map.Entry<TechnologyConfig, AdapterListener> entry :
+                            mAdapterListeners.entrySet()) {
+                        if (entry.getKey().getTechnology() == tech) {
+                            entry.getValue().injectDataForTesting(device, data);
+                        }
+                    }
+                }
+            }
+        } else {
+            Log.w(TAG, "injectDataForTesting: Peer not found");
         }
     }
 
@@ -367,8 +396,22 @@ public class BaseRangingSession {
     private class AdapterListener implements RangingAdapter.Callback {
         private final TechnologyConfig mConfig;
 
+        @GuardedBy("BaseRangingSession.this")
+        private final ConcurrentMap<RangingDevice, Queue<RangingData>> mInjectedDataForTesting;
+        @GuardedBy("BaseRangingSession.this")
+        private boolean mIsTestingMode = false;
+
+
         AdapterListener(@NonNull TechnologyConfig config) {
             mConfig = config;
+            mInjectedDataForTesting = new ConcurrentHashMap<>();
+        }
+
+        public void injectDataForTesting(RangingDevice device, RangingData data) {
+            synchronized (BaseRangingSession.this) {
+                mIsTestingMode = true;
+                mInjectedDataForTesting.computeIfAbsent(device, k -> new ArrayDeque<>()).add(data);
+            }
         }
 
         @Override
@@ -412,7 +455,14 @@ public class BaseRangingSession {
                 if (mStateMachine.getState() != State.STOPPING
                         && mStateMachine.getState() != State.STOPPED
                 ) {
-                    mPeers.get(peerDevice).feedToFusionEngine(data);
+                    if (mIsTestingMode) {
+                        Queue<RangingData> queue = mInjectedDataForTesting.get(peerDevice);
+                        if (queue != null && !queue.isEmpty()) {
+                            mPeers.get(peerDevice).feedToFusionEngine(queue.poll());
+                        }
+                    } else {
+                        mPeers.get(peerDevice).feedToFusionEngine(data);
+                    }
                 }
             }
         }
@@ -433,6 +483,7 @@ public class BaseRangingSession {
         public void onClosed(@InternalReason int reason) {
             synchronized (BaseRangingSession.this) {
                 mAdapters.remove(mConfig);
+                mAdapterListeners.remove(mConfig);
                 boolean shouldClose = !mKeepAliveUntilClosedExplicitly
                         || mStateMachine.getState() == State.STOPPING;
                 if (mAdapters.isEmpty() && shouldClose) {

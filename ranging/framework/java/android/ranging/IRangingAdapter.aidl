@@ -21,6 +21,7 @@ import android.ranging.IRangingCapabilitiesCallback;
 import android.ranging.IRangingCallbacks;
 import android.ranging.SessionHandle;
 import android.ranging.RangingPreference;
+import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
 import android.ranging.oob.OobHandle;
@@ -58,4 +59,7 @@ interface IRangingAdapter {
     void registerOobSendDataListener(in IOobSendDataListener oobSendDataListener);
 
     void updateForegroundStateForTesting(in SessionHandle sessionHandle, boolean appInForeground);
+
+    void injectDataForTesting(in SessionHandle sessionHandle, in RangingDevice rangingDevice,
+            in List<RangingData> rangingData);
 }

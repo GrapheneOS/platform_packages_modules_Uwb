@@ -310,7 +310,6 @@ public final class RangingSession implements AutoCloseable {
      *
      * @param appInForeground {@code true} to simulate the application moving to the foreground,
      *                        {@code false} to simulate it moving to the background.
-     * @hide
      */
     @TestApi
     @RequiresPermission(Manifest.permission.RANGING)
@@ -319,6 +318,28 @@ public final class RangingSession implements AutoCloseable {
                 + appInForeground);
         try {
             mRangingAdapter.updateForegroundStateForTesting(mSessionHandle, appInForeground);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
+     * Injects simulated ranging data for testing.
+     *
+     * <p>Once any data has been injected for a device, the session goes into test mode
+     * permanently for that device, and real ranging data will no longer be reported.
+     *
+     * @param device The device for which to inject data.
+     * @param data The list of simulated ranging data.
+     */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_ENABLED)
+    @TestApi
+    @RequiresPermission(Manifest.permission.RANGING)
+    public void injectDataForTesting(
+            @NonNull RangingDevice device, @NonNull List<RangingData> data) {
+        Log.v(TAG, "Inject ranging data - " + mSessionHandle);
+        try {
+            mRangingAdapter.injectDataForTesting(mSessionHandle, device, data);
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
         }

@@ -20,6 +20,7 @@ import android.annotation.FlaggedApi;
 import android.annotation.FloatRange;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
+import android.annotation.TestApi;
 import android.os.Parcel;
 import android.os.Parcelable;
 
@@ -174,9 +175,8 @@ public final class RangingMeasurement implements Parcelable {
 
     /**
      * A builder class for creating instances of {@link RangingMeasurement}.
-     *
-     * @hide
      */
+    @TestApi
     public static final class Builder {
         private double mMeasurement = Double.NaN;
         @Confidence private int mConfidence = CONFIDENCE_MEDIUM;

@@ -20,6 +20,7 @@ import android.annotation.ElapsedRealtimeLong;
 import android.annotation.FlaggedApi;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.TestApi;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.ranging.RangingManager.RangingTechnology;
@@ -341,9 +342,8 @@ public final class RangingData implements Parcelable {
 
     /**
      * Builder class for creating instances of {@link RangingData}.
-     *
-     * @hide
      */
+    @TestApi
     public static final class Builder {
         private int mRangingTechnology = Integer.MIN_VALUE;
         private RangingMeasurement mDistance = null;

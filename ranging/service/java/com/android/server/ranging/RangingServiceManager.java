@@ -82,7 +82,8 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
         TASK_ADD_DEVICE(3),
         TASK_REMOVE_DEVICE(4),
         TASK_RECONFIGURE_INTERVAL(5),
-        TASK_UPDATE_RANGING_ROUNDS(6);
+        TASK_UPDATE_RANGING_ROUNDS(6),
+        TASK_INJECT_DATA(7);
 
         private final int mVal;
 
@@ -218,6 +219,24 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
             return;
         }
         mRangingTaskManager.enqueueTask(RangingTask.TASK_STOP_RANGING, session);
+    }
+
+    /**
+     * Injects simulated ranging data into a specific ranging session for a peer device.
+     *
+     * @param handle unique identifier for the ranging session.
+     * @param device the peer device associated with the injected data.
+     * @param data   list of simulated ranging data to inject.
+     */
+    public void injectDataForTesting(SessionHandle handle, RangingDevice device,
+            List<RangingData> data) {
+        RangingSession session = mSessions.get(handle);
+        if (session == null) {
+            Log.e(TAG, "injectDataForTesting for nonexistent session");
+            return;
+        }
+        mRangingTaskManager.enqueueTask(RangingTask.TASK_INJECT_DATA,
+                new RangingTaskManager.InjectDataArgs(session, device, data));
     }
 
     /**
@@ -500,7 +519,18 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
                     dtRangingRoundIndexesUpdate.mSession.updateRangingRoundsDtTag(
                             dtRangingRoundIndexesUpdate.mRangingRoundIndexes);
                 }
+                case TASK_INJECT_DATA -> {
+                    InjectDataArgs args = (InjectDataArgs) msg.obj;
+                    args.session.injectDataForTesting(args.device, args.data);
+                }
             }
+        }
+
+        public record InjectDataArgs(
+                RangingSession session,
+                RangingDevice device,
+                List<RangingData> data
+        ) {
         }
 
         public record StartRangingArgs(

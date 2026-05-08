@@ -27,6 +27,7 @@ import android.os.RemoteException;
 import android.ranging.IRangingAdapter;
 import android.ranging.IRangingCallbacks;
 import android.ranging.IRangingCapabilitiesCallback;
+import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.RangingPreference;
 import android.ranging.SessionHandle;
@@ -37,6 +38,7 @@ import android.ranging.raw.RawResponderRangingConfig;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
+import java.util.List;
 
 public class RangingServiceImpl extends IRangingAdapter.Stub {
 
@@ -156,6 +158,14 @@ public class RangingServiceImpl extends IRangingAdapter.Stub {
         mRangingInjector
                 .getRangingServiceManager()
                 .updateForegroundStateForTesting(sessionHandle, appInForeground);
+    }
+
+    @Override
+    public void injectDataForTesting(SessionHandle sessionHandle, RangingDevice rangingDevice,
+            List<RangingData> rangingData) {
+        enforceRangingPermission();
+        mRangingInjector.getRangingServiceManager().injectDataForTesting(
+                sessionHandle, rangingDevice, rangingData);
     }
 
     private void enforceRangingPermission() {
