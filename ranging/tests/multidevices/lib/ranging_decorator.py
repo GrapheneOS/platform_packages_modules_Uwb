@@ -104,6 +104,11 @@ class RangingDecorator:
       "foreground",
     ])
 
+  def inject_ranging_data(self, session_handle: str, peer_id: str, data: dict | list):
+    """Injects simulated ranging data."""
+    if isinstance(data, dict):
+      data = [data]
+    self.ad.ranging.injectDataForTesting(session_handle, peer_id, data)
 
   def start_ranging_and_assert_opened(
       self, session_handle: str, preference: RangingPreference

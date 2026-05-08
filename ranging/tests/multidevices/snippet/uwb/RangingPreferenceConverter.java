@@ -26,7 +26,9 @@ import android.bluetooth.BluetoothAdapter;
 import android.net.MacAddress;
 import android.ranging.DataNotificationConfig;
 import android.ranging.RangingConfig;
+import android.ranging.RangingData;
 import android.ranging.RangingDevice;
+import android.ranging.RangingMeasurement;
 import android.ranging.RangingPreference;
 import android.ranging.SensorFusionParams;
 import android.ranging.SessionConfig;
@@ -333,6 +335,35 @@ public class RangingPreferenceConverter implements SnippetObjectConverter {
                                 : DataNotificationConfig.NOTIFICATION_CONFIG_DISABLE
                 )
                 .build();
+    }
+
+    public android.ranging.RangingData getRangingData(JSONObject j) throws JSONException {
+        android.ranging.RangingData.Builder builder = new android.ranging.RangingData.Builder();
+
+        builder.setRangingTechnology(j.getInt("ranging_technology"));
+
+        if (j.has("distance")) {
+            builder.setDistance(getRangingMeasurement(j.getJSONObject("distance")));
+        }
+        if (j.has("timestamp_millis")) {
+            builder.setTimestampMillis(j.getLong("timestamp_millis"));
+        }
+        if (j.has("rssi")) {
+            builder.setRssi(j.getInt("rssi"));
+        }
+
+        return builder.build();
+    }
+
+    private android.ranging.RangingMeasurement getRangingMeasurement(JSONObject j)
+            throws JSONException {
+        android.ranging.RangingMeasurement.Builder builder =
+                new android.ranging.RangingMeasurement.Builder();
+        builder.setMeasurement(j.getDouble("measurement"));
+        if (j.has("confidence")) {
+            builder.setConfidence(j.getInt("confidence"));
+        }
+        return builder.build();
     }
 
     private byte[] toBytes(JSONArray jArray) throws JSONException {

@@ -403,6 +403,34 @@ public class RangingSnippet implements Snippet {
     }
 
     /**
+     * Injects simulated ranging data into a specific ranging session for a peer device.
+     *
+     * @param sessionHandle The handle for the ranging session.
+     * @param peerUuid      The UUID of the peer device associated with the injected data.
+     * @param dataList      A JSON array containing the simulated ranging data objects.
+     * @throws JSONException If parsing the ranging data JSON array fails.
+     */
+    @Rpc(description = "Inject simulated ranging data")
+    public void injectDataForTesting(String sessionHandle, String peerUuid, JSONArray dataList)
+            throws JSONException {
+        RangingSessionInfo sessionInfo = mSessions.get(sessionHandle);
+        if (sessionInfo == null) {
+            throw new IllegalArgumentException("Session not found");
+        }
+        RangingDevice peer = new RangingDevice.Builder()
+                .setUuid(UUID.fromString(peerUuid))
+                .build();
+
+        RangingPreferenceConverter converter = new RangingPreferenceConverter(null);
+        java.util.List<RangingData> rangingDataList = new java.util.ArrayList<>();
+        for (int i = 0; i < dataList.length(); i++) {
+            rangingDataList.add(converter.getRangingData(dataList.getJSONObject(i)));
+        }
+
+        sessionInfo.getSession().injectDataForTesting(peer, rangingDataList);
+    }
+
+    /**
      * Handles motion state received from a peer via OOB.
      *
      * @param sessionHandle The handle for the ranging session.
