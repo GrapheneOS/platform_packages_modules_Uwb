@@ -23,6 +23,7 @@ import static android.net.wifi.ScanResult.CHANNEL_WIDTH_40MHZ;
 import static android.net.wifi.ScanResult.CHANNEL_WIDTH_80MHZ;
 import static android.net.wifi.ScanResult.CHANNEL_WIDTH_80MHZ_PLUS_MHZ;
 import static android.net.wifi.ScanResult.PREAMBLE_EHT;
+import static android.net.wifi.ScanResult.PREAMBLE_HE;
 import static android.net.wifi.ScanResult.PREAMBLE_HT;
 import static android.net.wifi.ScanResult.PREAMBLE_LEGACY;
 import static android.net.wifi.ScanResult.PREAMBLE_VHT;
@@ -91,6 +92,7 @@ public class ConfigurationFragment extends Fragment implements
     private EditText mWifiPdPeerMacAddress;
     private EditText mWifiPdDeviceIk;
     private EditText mWifiPdPassword;
+    private EditText mWifiPdDiscoveryChannelFrequency;
     private ArrayAdapter<Integer> mWifiPdPreambleTypeAdapter;
     private Spinner mWifiPdPreambleTypeSpinner;
     private ArrayAdapter<Boolean> mWifiPdNtbSupportedAdapter;
@@ -154,6 +156,7 @@ public class ConfigurationFragment extends Fragment implements
         mWifiPdPeerMacAddress = (EditText) root.findViewById(R.id.wifi_pd_peer_mac_address_value);
         mWifiPdDeviceIk = (EditText) root.findViewById(R.id.wifi_pd_device_ik_value);
         mWifiPdPassword = (EditText) root.findViewById(R.id.wifi_pd_password_value);
+        mWifiPdDiscoveryChannelFrequency = (EditText) root.findViewById(R.id.wifi_pd_discovery_frequency_value);
         mWifiPdPreambleTypeSpinner =
                 (Spinner) root.findViewById(R.id.wifi_pd_preamble_type_spinner);
         mWifiPdNtbSupportedSpinner =
@@ -215,6 +218,8 @@ public class ConfigurationFragment extends Fragment implements
                 mWifiPdDeviceIk.setText(HexFormat.of().formatHex(
                         mConfigurationParameters.get().wifiPd.deviceIk));
                 mWifiPdPassword.setText(mConfigurationParameters.get().wifiPd.password);
+                mWifiPdDiscoveryChannelFrequency.setText(String.valueOf(
+                        mConfigurationParameters.get().wifiPd.discoveryChannelFrequencyMhz));
                 mWifiPdPreambleTypeSpinner.setSelection(
                         mWifiPdPreambleTypeAdapter.getPosition(
                                 mConfigurationParameters.get().wifiPd.preambleType));
@@ -319,6 +324,7 @@ public class ConfigurationFragment extends Fragment implements
                         PREAMBLE_LEGACY,
                         PREAMBLE_HT,
                         PREAMBLE_VHT,
+                        PREAMBLE_HE,
                         PREAMBLE_EHT
                 ));
         mWifiPdPreambleTypeAdapter.setDropDownViewResource(
@@ -393,6 +399,8 @@ public class ConfigurationFragment extends Fragment implements
                     params.wifiPd.deviceIk = HexFormat.of().parseHex(
                             mWifiPdDeviceIk.getText().toString());
                     params.wifiPd.password = mWifiPdPassword.getText().toString();
+                    params.wifiPd.discoveryChannelFrequencyMhz = Integer.parseInt(
+                            mWifiPdDiscoveryChannelFrequency.getText().toString());
                     params.wifiPd.preambleType = (int) mWifiPdPreambleTypeSpinner.getSelectedItem();
                     params.wifiPd.isResponder80211azNtbSupported =
                             (boolean) mWifiPdNtbSupportedSpinner.getSelectedItem();
