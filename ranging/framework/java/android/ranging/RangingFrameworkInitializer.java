@@ -26,8 +26,6 @@ import com.android.ranging.flags.Flags;
 
 /**
  * Class for performing registration for Ranging service.
- *
- * @hide
  */
 @FlaggedApi(Flags.FLAG_RANGING_STACK_ENABLED)
 @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)

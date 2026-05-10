@@ -26,8 +26,6 @@ import java.util.Arrays;
 
 /**
  * A class representing a UWB address
- *
- * @hide
  */
 @SystemApi
 public final class UwbAddress implements Parcelable {

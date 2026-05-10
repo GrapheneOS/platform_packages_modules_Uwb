@@ -37,8 +37,6 @@ import java.util.Objects;
 
 /**
  * Representation of a ranging measurement between the local device and a remote device
- *
- * @hide
  */
 @SystemApi
 public final class RangingMeasurement implements Parcelable {

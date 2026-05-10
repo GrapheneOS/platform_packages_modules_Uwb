@@ -37,8 +37,6 @@ import java.util.Objects;
  * establish a data connection with a remote device.
  *
  * Implements {@link Parcelable} for IPC transactions.
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_UWB_FIRA_3_0_25Q4)

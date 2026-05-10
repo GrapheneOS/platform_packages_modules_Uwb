@@ -31,7 +31,6 @@ import java.util.Objects;
  * Record of energy and activity information from controller and
  * underlying Uwb stack state. Timestamp the record with elapsed
  * real-time.
- * @hide
  */
 @SystemApi
 public final class UwbActivityEnergyInfo implements Parcelable {

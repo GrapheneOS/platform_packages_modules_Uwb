@@ -30,8 +30,6 @@ import java.util.Objects;
  *
  * <p>The actual distance is interpreted as:
  *   {@link #getMeters()} +/- {@link #getErrorMeters()} at {@link #getConfidenceLevel()}
- *
- * @hide
  */
 @SystemApi
 public final class DistanceMeasurement implements Parcelable {

@@ -30,8 +30,6 @@ import java.util.Objects;
 
 /**
  * This class contains the UWB ranging data
- *
- * @hide
  */
 @SystemApi
 public final class RangingReport implements Parcelable {

@@ -36,8 +36,6 @@ import java.util.Objects;
 * <p>This class provides access to Logical Link layer parameters returned from the UWB stack.
 *
 * <p>Implements {@link Parcelable} for IPC transactions.
-*
-* @hide
 */
 @SystemApi
 @FlaggedApi(Flags.FLAG_UWB_FIRA_3_0_25Q4)

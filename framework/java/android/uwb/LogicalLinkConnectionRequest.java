@@ -41,8 +41,6 @@ import java.util.Objects;
  * the initiating remote controller.
  *
  * Implements {@link Parcelable} for IPC transactions.
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_UWB_FIRA_3_0_25Q4)

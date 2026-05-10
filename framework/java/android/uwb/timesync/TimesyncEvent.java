@@ -32,9 +32,6 @@ import android.uwb.UwbManager.AddressType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
-/**
- * @hide
- */
 @SystemApi
 @FlaggedApi(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
 public final class TimesyncEvent implements Parcelable {

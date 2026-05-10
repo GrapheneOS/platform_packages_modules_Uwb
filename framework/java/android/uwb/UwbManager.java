@@ -65,8 +65,6 @@ import java.util.function.Consumer;
  * <p> Note: This API surface uses opaque {@link PersistableBundle} params. These params are to be
  * created using the provided UWB support library. The support library is present in this
  * location on AOSP: <code>packages/modules/Uwb/service/support_lib/</code>
- *
- * @hide
  */
 @SystemApi
 @SystemService(Context.UWB_SERVICE)

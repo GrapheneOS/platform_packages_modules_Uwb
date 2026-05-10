@@ -26,8 +26,6 @@ import java.util.Objects;
 
 /**
  * Represents an angle of arrival measurement between two devices using Ultra Wideband
- *
- * @hide
  */
 @SystemApi
 public final class AngleOfArrivalMeasurement implements Parcelable {

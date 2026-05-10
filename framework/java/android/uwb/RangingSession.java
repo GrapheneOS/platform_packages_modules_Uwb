@@ -51,8 +51,6 @@ import java.util.concurrent.Executor;
  * {@link RangingSession.Callback#onOpened(RangingSession)}. If opening a session fails, the failure
  * is reported through {@link RangingSession.Callback#onOpenFailed(int, PersistableBundle)} with the
  * failure reason.
- *
- * @hide
  */
 @SystemApi
 public final class RangingSession implements AutoCloseable {

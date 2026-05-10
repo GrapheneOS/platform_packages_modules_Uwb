@@ -29,8 +29,6 @@ import java.util.Objects;
  *
  * <p>The actual angle is interpreted as:
  *   {@link #getRadians()} +/- {@link #getErrorRadians()} ()} at {@link #getConfidenceLevel()}
- *
- * @hide
  */
 @SystemApi
 public final class AngleMeasurement implements Parcelable {
