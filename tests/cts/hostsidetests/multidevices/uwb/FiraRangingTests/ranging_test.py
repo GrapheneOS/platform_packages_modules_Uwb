@@ -2507,7 +2507,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
         device_address=self.responder_addr,
         slot_duration_rstu=2400,
         ranging_interval_ms=200,
-        ranging_round_control=0x06,
+        ranging_round_control=uwb_ranging_params.FiraParamEnums.DEFAULT_CONTENTION_BASED_RANGING_ROUND_CONTROL,
         device_role=uwb_ranging_params.FiraParamEnums.DEVICE_ROLE_RESPONDER,
         preamble=uwb_ranging_params.FiraParamEnums.UWB_PREAMBLE_CODE_INDEX_12,
         sfd_id=uwb_ranging_params.FiraParamEnums.SFD_ID_VALUE_2,
