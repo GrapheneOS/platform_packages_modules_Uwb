@@ -517,8 +517,14 @@ public class FiraDecoder extends TlvDecoder {
             if (isBitSet(rangingMethodUci[0], DS_TWR_DEFERRED)) {
                 rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_DS_TWR_SUPPORT);
             }
+            if (isBitSet(rangingMethodUci[0], DS_TWR_NON_DEFERRED)) {
+                rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_DS_TWR_NON_DEFERRED_SUPPORT);
+            }
             if (isBitSet(rangingMethodUci[0], SS_TWR_DEFERRED)) {
                 rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_SS_TWR_SUPPORT);
+            }
+            if (isBitSet(rangingMethodUci[0], SS_TWR_NON_DEFERRED)) {
+                rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_SS_TWR_NON_DEFERRED_SUPPORT);
             }
             if (isBitSet(rangingMethodUci[0], OWR_UL_TDOA)) {
                 rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_OWR_UL_TDOA_SUPPORT);

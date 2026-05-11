@@ -54,6 +54,7 @@ _TEST_CASES = (
     "test_bypass_mode_dedicated_data_transfer_session",
     "test_logical_link_mode_dedicated_data_transfer_session",
     "test_timesync_event",
+    "test_contention_based_ranging_ss_twr_session",
 )
 
 class RangingTest(uwb_base_test.UwbBaseTest):
@@ -349,6 +350,79 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     if "aliro" in spec_info:
         return spec_info["aliro"].get("aosp_timesync_supported", True)
     return True
+
+  def _is_ranging_round_usage_supported(
+      self, device: uwb_ranging_decorator.UwbRangingDecorator,
+      ranging_round_usage_mask: int):
+    """Checks if device supports ranging round usage.
+
+    Args:
+      device: uwb device object.
+      ranging_round_usage_mask: ranging round usage mask to check.
+    """
+    spec_info = device.ad.uwb.getSpecificationInfo()
+    fira_caps = spec_info.get("fira", {})
+    ranging_round_caps = fira_caps.get("ranging_round_capabilities", 0)
+    return (
+        (ranging_round_caps & ranging_round_usage_mask)
+            == ranging_round_usage_mask
+    )
+
+  def _is_scheduling_mode_supported(
+      self, device: uwb_ranging_decorator.UwbRangingDecorator,
+      scheduling_mode_mask: int):
+    """Checks if device supports scheduling mode.
+
+    Args:
+      device: uwb device object.
+      scheduling_mode_mask: scheduling mode mask to check.
+    """
+    spec_info = device.ad.uwb.getSpecificationInfo()
+    fira_caps = spec_info.get("fira", {})
+    scheduling_mode_caps = fira_caps.get("scheduling_mode_capabilities", 0)
+    return (
+        (scheduling_mode_caps & scheduling_mode_mask)
+            == scheduling_mode_mask
+    )
+
+  def _is_contention_based_ranging_supported(
+      self, device: uwb_ranging_decorator.UwbRangingDecorator):
+    """Checks if device supports contention based ranging.
+
+    Args:
+      device: uwb device object.
+    """
+    return self._is_scheduling_mode_supported(
+        device,
+        uwb_ranging_params.FiraParamEnums
+            .HAS_CONTENTION_BASED_RANGING_SUPPORT_MASK
+    )
+
+  def _is_time_scheduled_ranging_supported(
+      self, device: uwb_ranging_decorator.UwbRangingDecorator):
+    """Checks if device supports time scheduled ranging.
+
+    Args:
+      device: uwb device object.
+    """
+    return self._is_scheduling_mode_supported(
+        device,
+        uwb_ranging_params.FiraParamEnums
+            .HAS_TIME_SCHEDULED_RANGING_SUPPORT_MASK,
+    )
+
+  def _is_hybrid_scheduled_ranging_supported(
+      self, device: uwb_ranging_decorator.UwbRangingDecorator):
+    """Checks if device supports hybrid scheduled ranging.
+
+    Args:
+      device: uwb device object.
+    """
+    return self._is_scheduling_mode_supported(
+        device,
+        uwb_ranging_params.FiraParamEnums
+            .HAS_HYBRID_SCHEDULED_RANGING_SUPPORT_MASK,
+    )
 
   def _verify_one_to_one_ranging_airplane_mode_toggle(
       self, initiator: uwb_ranging_decorator.UwbRangingDecorator,
@@ -2368,6 +2442,82 @@ class RangingTest(uwb_base_test.UwbBaseTest):
 
     self.initiator.ad.bluetooth.disconnectGatt(uuid)
     self.initiator.unregister_timesync_callback()
+
+  def test_contention_based_ranging_ss_twr_session(self):
+    """Verifies contention-based ranging with ss-twr session."""
+
+    asserts.skip_if(
+        self._is_emulator_device(self.initiator.ad)
+        or self._is_emulator_device(self.responder.ad),
+        f"Skipping contention-based ranging test on emulators")
+    asserts.skip_if(
+        not self._is_contention_based_ranging_supported(self.initiator)
+        or not self._is_contention_based_ranging_supported(self.responder),
+        f"Skipping contention-based ranging test on devices if contention-based ranging is not supported",
+    )
+
+    asserts.assert_true(
+        self._is_ranging_round_usage_supported(
+            self.initiator,
+            uwb_ranging_params.FiraParamEnums.HAS_SS_TWR_NON_DEFERRED_SUPPORT_MASK),
+        f"SS-TWR with Non-deferred Mode is mandatory for contention-based ranging",
+    )
+    asserts.assert_true(
+        self._is_ranging_round_usage_supported(
+            self.responder,
+            uwb_ranging_params.FiraParamEnums.HAS_SS_TWR_NON_DEFERRED_SUPPORT_MASK),
+        f"SS-TWR with Non-deferred Mode is mandatory for contention-based ranging",
+    )
+
+    initiator_params = uwb_ranging_params.UwbRangingParams(
+        # session type
+        session_type=uwb_ranging_params.FiraParamEnums.SESSION_TYPE_RANGING,
+        # static parameters
+        schedule_mode=uwb_ranging_params.FiraParamEnums.CONTENTION_BASED_RANGING,
+        sts_config=uwb_ranging_params.FiraParamEnums.STS_CONFIG_STATIC,
+        multi_node_mode=uwb_ranging_params.FiraParamEnums.MULTI_NODE_MODE_ONE_TO_MANY,
+        rframe_config=uwb_ranging_params.FiraParamEnums.RFRAME_CONFIG_SP1,
+        # dynamic parameters
+        device_type=uwb_ranging_params.FiraParamEnums.DEVICE_TYPE_CONTROLLER,
+        ranging_round_usage=uwb_ranging_params.FiraParamEnums.RANGING_ROUND_USAGE_SS_TWR_NON_DEFERRED_MODE,
+        channel=uwb_ranging_params.FiraParamEnums.UWB_CHANNEL_9,
+        device_address=self.initiator_addr,
+        slot_duration_rstu=2400,
+        ranging_interval_ms=200,
+        ranging_round_control=uwb_ranging_params.FiraParamEnums.DEFAULT_CONTENTION_BASED_RANGING_ROUND_CONTROL,
+        device_role=uwb_ranging_params.FiraParamEnums.DEVICE_ROLE_INITIATOR,
+        preamble=uwb_ranging_params.FiraParamEnums.UWB_PREAMBLE_CODE_INDEX_12,
+        sfd_id=uwb_ranging_params.FiraParamEnums.SFD_ID_VALUE_2,
+        slots_per_ranging_round=25,
+        min_cap_size=5,
+        max_cap_size=24,
+    )
+    responder_params = uwb_ranging_params.UwbRangingParams(
+        # session type
+        session_type=uwb_ranging_params.FiraParamEnums.SESSION_TYPE_RANGING,
+        # static parameters
+        schedule_mode=uwb_ranging_params.FiraParamEnums.CONTENTION_BASED_RANGING,
+        sts_config=uwb_ranging_params.FiraParamEnums.STS_CONFIG_STATIC,
+        multi_node_mode=uwb_ranging_params.FiraParamEnums.MULTI_NODE_MODE_ONE_TO_MANY,
+        rframe_config=uwb_ranging_params.FiraParamEnums.RFRAME_CONFIG_SP1,
+        # dynamic parameters
+        device_type=uwb_ranging_params.FiraParamEnums.DEVICE_TYPE_CONTROLEE,
+        ranging_round_usage=uwb_ranging_params.FiraParamEnums.RANGING_ROUND_USAGE_SS_TWR_NON_DEFERRED_MODE,
+        channel=uwb_ranging_params.FiraParamEnums.UWB_CHANNEL_9,
+        device_address=self.responder_addr,
+        slot_duration_rstu=2400,
+        ranging_interval_ms=200,
+        ranging_round_control=0x06,
+        device_role=uwb_ranging_params.FiraParamEnums.DEVICE_ROLE_RESPONDER,
+        preamble=uwb_ranging_params.FiraParamEnums.UWB_PREAMBLE_CODE_INDEX_12,
+        sfd_id=uwb_ranging_params.FiraParamEnums.SFD_ID_VALUE_2,
+        slots_per_ranging_round=25,
+    )
+    self._verify_one_to_one_ranging(self.initiator, self.responder,
+                                    initiator_params, responder_params,
+                                    self.responder_addr)
+    self.responder.stop_ranging()
+    self.initiator.stop_ranging()
 
 
 if __name__ == "__main__":

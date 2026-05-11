@@ -48,7 +48,10 @@ class FiraParamEnums:
   RANGING_ROUND_USAGE_DS_TWR_DEFERRED_MODE = 2
   RANGING_ROUND_USAGE_SS_TWR_NON_DEFERRED_MODE = 3
   RANGING_ROUND_USAGE_DS_TWR_NON_DEFERRED_MODE = 4
+  RANGING_ROUND_USAGE_ESS_TWR_NON_DEFERRED_MODE = 7
+  RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE = 8
   RANGING_ROUND_USAGE_DATA_TRANSFER_MODE = 9
+  RANGING_ROUND_USAGE_HYBRID_RANGING_MODE = 0x0A
 
   # mac address mode
   MAC_ADDRESS_MODE_2_BYTES = 0
@@ -127,8 +130,79 @@ class FiraParamEnums:
   SDU_SIZE_16384_BYTES = 12
   SDU_SIZE_32768_BYTES = 13
 
-  # Data transfer capabilities
-  HAS_DATA_TRANSFER_SUPPORT_MASK = 128
+  # RangingRoundCapabilityFlag of FiraParams
+  HAS_DS_TWR_SUPPORT_MASK = 1
+  HAS_SS_TWR_SUPPORT_MASK = 1 << 1
+  HAS_OWR_UL_TDOA_SUPPORT_MASK = 1 << 2
+  HAS_OWR_DL_TDOA_SUPPORT_MASK = 1 << 3
+  HAS_OWR_AOA_SUPPORT_MASK = 1 << 4
+  HAS_ESS_TWR_SUPPORT_MASK = 1 << 5
+  HAS_ADS_TWR_SUPPORT_MASK = 1 << 6
+  HAS_DATA_TRANSFER_SUPPORT_MASK = 1 << 7
+  HAS_ALIRO_DS_TWR_DEFERRED_SUPPORT_MASK = 1 << 8
+  HAS_SS_TWR_NON_DEFERRED_SUPPORT_MASK = 1 << 9
+  HAS_DS_TWR_NON_DEFERRED_SUPPORT_MASK = 1 << 10
+
+  # SchedulingModeCapabilitiesFlag of FiraParams
+  HAS_CONTENTION_BASED_RANGING_SUPPORT_MASK = 1
+  HAS_TIME_SCHEDULED_RANGING_SUPPORT_MASK = 1 << 1
+  HAS_HYBRID_SCHEDULED_RANGING_SUPPORT_MASK = 1 << 2
+
+  # Schedule mode
+  CONTENTION_BASED_RANGING = 0
+  TIME_SCHEDULED_RANGING = 1
+  HYBRID_SCHEDULED_RANGING = 2
+
+  # Identifier for Start of Frame Delimiter (SFD) sequence
+  SFD_ID_VALUE_0 = 0
+  SFD_ID_VALUE_1 = 1
+  SFD_ID_VALUE_2 = 2
+  SFD_ID_VALUE_3 = 3
+  SFD_ID_VALUE_4 = 4
+
+  # Default ranging round control for time-scheduled ranging
+  # - b0: Ranging Result Report Message (RRRM)
+  #   - 1: a Controller shall schedule a Responder to send the
+  #        Ranging Result Report Message (RRRM) in the Ranging Device
+  #        Management List (RDML) (default)
+  #   - 0: a Controller shall not schedule a Responder to send the Ranging
+  #        Result Report Message (RRRM) in the Ranging Device Management
+  #        List (RDML)
+  #   - This bit shall be ignored by a Controlee
+  # - b1: Control Message (CM)
+  #   - 1: a Controller shall send a Control Message (CM) in-band and a
+  #        Controlee shall expect a CM in-band (always set to 1)
+  # - b2: Ranging Control Phase (RCP)
+  #   - 0: Ranging Control Phase (RCP) is included in Ranging Phase (RP)
+  #        (default)
+  #   - 1: Ranging Control Phase (RCP) is excluded from Ranging Phase (RP)
+  # - b6: Measurement Report Phase (MRP)
+  #   - UWBS shall ignore this bit
+  # - b7: Measurement Report Message (MRM)
+  #   - 0: a Controller shall schedule Measurement Report Message (MRM) to be
+  #        sent from the Initiator to the Responder(s) in the Ranging Device
+  #        Management List (RDML) (default)
+  #   - 1: a Controller shall schedule Measurement Report Message (MRM) to be
+  #        sent from the Responder(s) to the Initiator in the Ranging Device
+  #        Management List (RDML)
+  DEFAULT_TIME_SCHEDULED_RANGING_ROUND_CONTROL = 0x03
+
+  # Default ranging round control for contention-based ranging
+  # - b0: Ranging Result Report Message (RRRM)
+  #   - UWBS shall ignore this bit
+  # - b1: Control Message (CM)
+  #   - 1: a Controller shall send a Control Message (CM) in-band and a
+  #        Controlee shall expect a CM in-band (always set to 1)
+  # - b2: Ranging Control Phase (RCP)
+  #   - 1: Ranging Control Phase (RCP) is excluded from Ranging Phase (RP)
+  #        (always set to 1)
+  # - b6: Measurement Report Phase (MRP)
+  #   - 1: Measurement Report Phase (MRP) is not present (default)
+  #   - 0: Measurement Report Phase (MRP) is present
+  # - b7: Measurement Report Message (MRM)
+  #   - UWBS shall ignore this bit
+  DEFAULT_CONTENTION_BASED_RANGING_ROUND_CONTROL = 0x06
+
 
 @dataclasses.dataclass
 class UwbRangingReconfigureParams():
@@ -233,6 +307,11 @@ class UwbRangingParams():
     rframe_config: Ranging frame config.
     link_layer_mode: Data transmission mode
     session_type: Ranging session type
+    schedule_mode: Schedule mode
+    ranging_round_control: Ranging round control
+    sfd_id: Identifier for Start of Frame Delimiter (SFD) sequence
+    min_cap_size: Minimum CAP size
+    max_cap_size: Maximum CAP size
 
   Example:
       An example of UWB ranging parameters passed to sl4a is below.
@@ -263,7 +342,7 @@ class UwbRangingParams():
   device_type: int
   device_role: int
   device_address: List[int]
-  destination_addresses: List[List[int]]
+  destination_addresses: Optional[List[List[int]]] = None
   session_id: int = 10
   channel: int = FiraParamEnums.UWB_CHANNEL_9
   preamble: int = FiraParamEnums.UWB_PREAMBLE_CODE_INDEX_10
@@ -299,6 +378,11 @@ class UwbRangingParams():
   link_layer_mode: int = FiraParamEnums.LINK_LAYER_MODE_BYPASS
   range_data_ntf_config: int = FiraParamEnums.RANGE_DATA_NTF_CONFIG_ENABLE
   rangingErrorStreakTimeoutMs: int = 10000
+  schedule_mode: Optional[int] = None
+  ranging_round_control: Optional[int] = None
+  sfd_id: Optional[int] = None
+  min_cap_size: Optional[int] = None
+  max_cap_size: Optional[int] = None
 
   def to_dict(self) -> Dict[str, Any]:
     """Returns UWB ranging parameters in dictionary for sl4a.
@@ -310,7 +394,6 @@ class UwbRangingParams():
         "deviceType": self.device_type,
         "deviceRole": self.device_role,
         "deviceAddress": self.device_address,
-        "destinationAddresses": self.destination_addresses,
         "channel": self.channel,
         "preamble": self.preamble,
         "rangingRoundUsage": self.ranging_round_usage,
@@ -336,10 +419,22 @@ class UwbRangingParams():
         "sessionType": self.session_type,
         "rangingErrorStreakTimeoutMs": self.rangingErrorStreakTimeoutMs
     }
+    if self.destination_addresses is not None:
+      dict["destinationAddresses"] = self.destination_addresses
     if self.sub_session_id is not None:
       dict["subSessionId"] = self.sub_session_id
     if self.sub_session_key is not None:
       dict["subSessionKey"] = self.sub_session_key
+    if self.schedule_mode is not None:
+      dict["scheduleMode"] = self.schedule_mode
+    if self.ranging_round_control is not None:
+      dict["rangingRoundControl"] = self.ranging_round_control
+    if self.sfd_id is not None:
+      dict["sfdId"] = self.sfd_id
+    if self.min_cap_size is not None:
+      dict["minCapSize"] = self.min_cap_size
+    if self.max_cap_size is not None:
+      dict["maxCapSize"] = self.max_cap_size
     return dict
 
   def update(self, **kwargs: Any):
