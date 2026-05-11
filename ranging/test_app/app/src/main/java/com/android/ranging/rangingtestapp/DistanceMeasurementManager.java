@@ -30,6 +30,7 @@ import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.RangingManager;
 import android.ranging.RangingPreference;
+import android.ranging.oob.TransportHandle;
 import android.ranging.RangingSession;
 
 import androidx.annotation.Nullable;
@@ -66,8 +67,12 @@ class DistanceMeasurementManager {
     @Nullable private AtomicReference<RangingCapabilities> mRangingCapabilities =
             new AtomicReference<>();
     @Nullable private BluetoothDevice mTargetDevice = null;
+    private Constants.TransportType mTransportType = Constants.TransportType.BLE;
+    private String mWifiMdnsPeerIp = "127.0.0.1";
+    private int mWifiMdnsPort = 8888;
     private AlertDialog mAlertDialog = null;
     private boolean mIsStarted = false;
+    @Nullable private TransportHandle mWifiMdnsTransportHandle = null;
 
     DistanceMeasurementManager(
             Activity activity,
@@ -93,9 +98,22 @@ class DistanceMeasurementManager {
                 }));
     }
 
-    void setTargetDevice(BluetoothDevice targetDevice) {
+    void setTransportType(Constants.TransportType transportType) {
+        mTransportType = transportType;
+    }
+
+    void setWifiMdnsPeer(String ip, int port) {
+        mWifiMdnsPeerIp = ip;
+        mWifiMdnsPort = port;
+    }
+
+    void setWifiMdnsTransportHandle(@Nullable TransportHandle handle) {
+        mWifiMdnsTransportHandle = handle;
+    }
+
+    void setTargetDevice(@Nullable BluetoothDevice targetDevice) {
         mTargetDevice = targetDevice;
-        if (mTargetDevice == null) {
+        if (mTargetDevice == null && mTransportType != Constants.TransportType.WIFI_MDNS) {
             stop();
         }
     }
@@ -115,6 +133,10 @@ class DistanceMeasurementManager {
 
     @SuppressLint("MissingPermission") // permissions are checked upfront
     List<String> getSupportedTechnologies() {
+        if (mTransportType == Constants.TransportType.WIFI_MDNS) {
+            printLog("getRangingTechnologies: isolated to OOB for Wi-Fi MDNS link");
+            return List.of(Technology.OOB.toString());
+        }
         List<String> techs = new ArrayList<>();
         try {
             mCapabilitiesCountDownLatch.await(2, TimeUnit.SECONDS);
@@ -187,23 +209,27 @@ class DistanceMeasurementManager {
     @SuppressLint("MissingPermission") // permissions are checked upfront
     boolean start(
             String rangingTechnologyName, String freqName, int duration) {
-        if (mTargetDevice == null) {
-            printLog("Please connect the device over Gatt first");
-            return false;
-        }
-        if (Technology.fromName(rangingTechnologyName).equals(Technology.BLE_CS)
-             || Technology.fromName(rangingTechnologyName).equals(Technology.OOB)) {
-            if (mTargetDevice.getBondState() != BluetoothDevice.BOND_BONDED) {
-                printLog("Please bond the devices for channel sounding");
-                printLog("Bonded Devices: " + mActivity.getApplication()
-                        .getSystemService(BluetoothManager.class)
-                        .getAdapter()
-                        .getBondedDevices());
-                showBondAlertDialog();
+        if (mTransportType != Constants.TransportType.WIFI_MDNS) {
+            if (mTargetDevice == null) {
+                printLog("Please connect the device over Gatt first");
                 return false;
             }
+            if (Technology.fromName(rangingTechnologyName).equals(Technology.BLE_CS)
+                 || Technology.fromName(rangingTechnologyName).equals(Technology.OOB)) {
+                if (mTargetDevice.getBondState() != BluetoothDevice.BOND_BONDED) {
+                    printLog("Please bond the devices for channel sounding");
+                    printLog("Bonded Devices: " + mActivity.getApplication()
+                            .getSystemService(BluetoothManager.class)
+                            .getAdapter()
+                            .getBondedDevices());
+                    showBondAlertDialog();
+                    return false;
+                }
+            }
+            printLog("Start ranging with device: " + mTargetDevice.getName());
+        } else {
+            printLog("Start ranging over Wi-Fi MDNS Link with peer IP: " + mWifiMdnsPeerIp);
         }
-        printLog("Start ranging with device: " + mTargetDevice.getName());
         mSession = mRangingManager.createRangingSession(
                 Executors.newSingleThreadExecutor(), mRangingSessionCallback);
         // Don't block here to avoid making the UX unresponsive (especially for OOB handshaking)
@@ -212,19 +238,21 @@ class DistanceMeasurementManager {
             if (mIsResponder) {
                 rangingPreference =
                         RangingParameters.createResponderRangingPreference(
-                                mActivity.getApplication(), mBleConnection, mLoggingListener,
-                                rangingTechnologyName, freqName,
+                                mActivity.getApplication(), mBleConnection,
+                                mLoggingListener, rangingTechnologyName, freqName,
                                 ConfigurationParameters.restoreInstance(
                                         mActivity.getApplication(), mIsResponder),
-                                duration, mTargetDevice);
+                                duration, mTargetDevice, mTransportType,
+                                mWifiMdnsPort, mWifiMdnsTransportHandle);
             } else {
                 rangingPreference =
                         RangingParameters.createInitiatorRangingPreference(
-                                mActivity.getApplication(), mBleConnection, mLoggingListener,
-                                rangingTechnologyName, freqName,
+                                mActivity.getApplication(), mBleConnection,
+                                mLoggingListener, rangingTechnologyName, freqName,
                                 ConfigurationParameters.restoreInstance(
                                         mActivity.getApplication(), mIsResponder),
-                                duration, mTargetDevice);
+                                duration, mTargetDevice, mTransportType,
+                                mWifiMdnsPeerIp, mWifiMdnsPort, mWifiMdnsTransportHandle);
             }
             if (rangingPreference == null) {
                 printLog("Failed to start ranging session");

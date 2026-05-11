@@ -20,6 +20,9 @@ import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.os.Build;
+
+import androidx.annotation.Nullable;
+import android.ranging.oob.TransportHandle;
 import android.ranging.RangingConfig;
 import android.ranging.RangingDevice;
 import android.ranging.RangingManager;
@@ -191,20 +194,45 @@ public class RangingParameters {
             Context context, BleConnection bleConnection,
             LoggingListener loggingListener, String freqName,
             ConfigurationParameters configParams,
-            BluetoothDevice targetBtDevice) {
-        OobBleClient oobBleClient =
-                new OobBleClient(context, bleConnection, targetBtDevice,
-                        loggingListener);
-        if (!oobBleClient.waitForSocketCreation()) {
-            oobBleClient.close();
-            return null;
+            @Nullable BluetoothDevice targetBtDevice,
+            Constants.TransportType transportType,
+            String peerIp, int port,
+            @Nullable TransportHandle preconnectedHandle) {
+        TransportHandle transportHandle;
+        UUID peerUuid;
+        if (preconnectedHandle != null) {
+            transportHandle = preconnectedHandle;
+            peerUuid = (targetBtDevice != null)
+                    ? UUID.nameUUIDFromBytes(targetBtDevice.getAddress().getBytes())
+                    : UUID.nameUUIDFromBytes((peerIp + ":" + port).getBytes());
+        } else if (transportType == Constants.TransportType.WIFI_MDNS) {
+            OobWifiMdnsClient wifiClient = new OobWifiMdnsClient(peerIp, port, loggingListener);
+            if (!wifiClient.waitForSocketCreation()) {
+                wifiClient.close();
+                return null;
+            }
+            transportHandle = wifiClient;
+            peerUuid = (targetBtDevice != null)
+                    ? UUID.nameUUIDFromBytes(targetBtDevice.getAddress().getBytes())
+                    : UUID.nameUUIDFromBytes((peerIp + ":" + port).getBytes());
+        } else {
+            if (targetBtDevice == null) return null;
+            OobBleClient oobBleClient =
+                    new OobBleClient(context, bleConnection, targetBtDevice,
+                            loggingListener);
+            if (!oobBleClient.waitForSocketCreation()) {
+                oobBleClient.close();
+                return null;
+            }
+            transportHandle = oobBleClient;
+            peerUuid = UUID.nameUUIDFromBytes(targetBtDevice.getAddress().getBytes());
         }
 
         DeviceHandle.Builder deviceHandleBuilder = new DeviceHandle.Builder(
                 new RangingDevice.Builder()
-                        .setUuid(UUID.nameUUIDFromBytes(
-                                targetBtDevice.getAddress().getBytes())).build(), oobBleClient);
-        if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN) {
+                        .setUuid(peerUuid).build(), transportHandle);
+        if (targetBtDevice != null
+                && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN) {
             deviceHandleBuilder.setBluetoothDevice(targetBtDevice);
         }
 
@@ -227,14 +255,30 @@ public class RangingParameters {
 
     public static RangingPreference createInitiatorRangingPreference(
             Context context, BleConnection bleConnection,
-            LoggingListener loggingListener, String rangingTechnologyName, String freqName,
-            ConfigurationParameters configParams, int duration, BluetoothDevice targetBtDevice) {
+            LoggingListener loggingListener, String rangingTechnologyName,
+            String freqName, ConfigurationParameters configParams, int duration,
+            @Nullable BluetoothDevice targetBtDevice,
+            Constants.TransportType transportType, String peerIp, int port) {
+        return createInitiatorRangingPreference(context, bleConnection,
+                loggingListener, rangingTechnologyName, freqName, configParams,
+                duration, targetBtDevice, transportType, peerIp, port, null);
+    }
+
+    public static RangingPreference createInitiatorRangingPreference(
+            Context context, BleConnection bleConnection,
+            LoggingListener loggingListener, String rangingTechnologyName,
+            String freqName, ConfigurationParameters configParams, int duration,
+            @Nullable BluetoothDevice targetBtDevice,
+            Constants.TransportType transportType, String peerIp, int port,
+            @Nullable TransportHandle preconnectedHandle) {
         RangingConfig initiatorRangingConfig = null;
         if (Technology.fromName(rangingTechnologyName).equals(Technology.OOB)) {
             initiatorRangingConfig =
                     createOobInitiatorConfig(context, bleConnection,
-                            loggingListener, freqName, configParams, targetBtDevice);
+                            loggingListener, freqName, configParams, targetBtDevice,
+                            transportType, peerIp, port, preconnectedHandle);
         } else {
+            if (targetBtDevice == null) return null;
             initiatorRangingConfig =
                 createRawInitiatorConfig(
                         rangingTechnologyName, freqName, configParams, targetBtDevice);
@@ -320,36 +364,77 @@ public class RangingParameters {
             Context context, BleConnection bleConnection,
             LoggingListener loggingListener, String freqName,
             ConfigurationParameters configParams,
-            BluetoothDevice targetBtDevice) {
-        OobBleServer oobBleServer =
-                new OobBleServer(context, bleConnection, targetBtDevice,
-                        loggingListener);
-        if (!oobBleServer.waitForSocketCreation()) {
-            oobBleServer.close();
-            return null;
+            @Nullable BluetoothDevice targetBtDevice,
+            Constants.TransportType transportType,
+            int port,
+            @Nullable TransportHandle preconnectedHandle) {
+        TransportHandle transportHandle;
+        UUID peerUuid;
+        if (preconnectedHandle != null) {
+            transportHandle = preconnectedHandle;
+            peerUuid = (targetBtDevice != null)
+                    ? UUID.nameUUIDFromBytes(targetBtDevice.getAddress().getBytes())
+                    : UUID.nameUUIDFromBytes(("server:" + port).getBytes());
+        } else if (transportType == Constants.TransportType.WIFI_MDNS) {
+            OobWifiMdnsServer wifiServer = new OobWifiMdnsServer(port, loggingListener);
+            if (!wifiServer.waitForSocketCreation()) {
+                wifiServer.close();
+                return null;
+            }
+            transportHandle = wifiServer;
+            peerUuid = (targetBtDevice != null)
+                    ? UUID.nameUUIDFromBytes(targetBtDevice.getAddress().getBytes())
+                    : UUID.nameUUIDFromBytes(("server:" + port).getBytes());
+        } else {
+            if (targetBtDevice == null) return null;
+            OobBleServer oobBleServer =
+                    new OobBleServer(context, bleConnection, targetBtDevice,
+                            loggingListener);
+            if (!oobBleServer.waitForSocketCreation()) {
+                oobBleServer.close();
+                return null;
+            }
+            transportHandle = oobBleServer;
+            peerUuid = UUID.nameUUIDFromBytes(targetBtDevice.getAddress().getBytes());
         }
         return new OobResponderRangingConfig.Builder(
                 new DeviceHandle.Builder(
                         new RangingDevice.Builder()
-                                .setUuid(UUID.nameUUIDFromBytes(
-                                        targetBtDevice.getAddress().getBytes()))
+                                .setUuid(peerUuid)
                                 .build(),
-                        oobBleServer).build())
+                        transportHandle).build())
             .build();
     }
 
     public static RangingPreference createResponderRangingPreference(
             Context context, BleConnection bleConnection,
-            LoggingListener loggingListener, String rangingTechnologyName, String freqName,
-            ConfigurationParameters configParams, int duration, BluetoothDevice targetBtDevice) {
+            LoggingListener loggingListener, String rangingTechnologyName,
+            String freqName, ConfigurationParameters configParams, int duration,
+            @Nullable BluetoothDevice targetBtDevice,
+            Constants.TransportType transportType, int port) {
+        return createResponderRangingPreference(context, bleConnection,
+                loggingListener, rangingTechnologyName, freqName, configParams,
+                duration, targetBtDevice, transportType, port, null);
+    }
+
+    public static RangingPreference createResponderRangingPreference(
+            Context context, BleConnection bleConnection,
+            LoggingListener loggingListener, String rangingTechnologyName,
+            String freqName, ConfigurationParameters configParams, int duration,
+            @Nullable BluetoothDevice targetBtDevice,
+            Constants.TransportType transportType, int port,
+            @Nullable TransportHandle preconnectedHandle) {
         RangingConfig responderRangingConfig = null;
         if (Technology.fromName(rangingTechnologyName).equals(Technology.OOB)) {
             responderRangingConfig =
                     createOobResponderConfig(context, bleConnection,
-                            loggingListener, freqName, configParams, targetBtDevice);
+                            loggingListener, freqName, configParams, targetBtDevice,
+                            transportType, port, preconnectedHandle);
         } else {
+            if (targetBtDevice == null) return null;
             responderRangingConfig =
-                createRawResponderConfig(rangingTechnologyName, freqName, configParams, targetBtDevice);
+                createRawResponderConfig(
+                        rangingTechnologyName, freqName, configParams, targetBtDevice);
         }
         if (responderRangingConfig == null) return null;
         SessionConfig sessionConfig = new SessionConfig.Builder()
