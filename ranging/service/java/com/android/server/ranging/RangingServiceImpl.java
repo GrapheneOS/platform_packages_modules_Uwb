@@ -149,6 +149,15 @@ public class RangingServiceImpl extends IRangingAdapter.Stub {
                 oobSendDataListener);
     }
 
+    @Override
+    public void updateForegroundStateForTesting(SessionHandle sessionHandle,
+            boolean appInForeground) {
+        enforceRangingPermission();
+        mRangingInjector
+                .getRangingServiceManager()
+                .updateForegroundStateForTesting(sessionHandle, appInForeground);
+    }
+
     private void enforceRangingPermission() {
         mContext.enforceCallingOrSelfPermission(android.Manifest.permission.RANGING,
                 "RangingService");

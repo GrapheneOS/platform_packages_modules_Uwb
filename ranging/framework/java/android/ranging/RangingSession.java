@@ -23,6 +23,7 @@ import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresPermission;
+import android.annotation.TestApi;
 import android.content.AttributionSource;
 import android.os.CancellationSignal;
 import android.os.RemoteException;
@@ -294,6 +295,30 @@ public final class RangingSession implements AutoCloseable {
         Log.v(TAG, "Stop ranging - " + mSessionHandle);
         try {
             mRangingAdapter.stopRanging(mSessionHandle);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
+     * Updates the simulated foreground state of the application for this ranging session.
+     *
+     * <p>This method allows testing environments to simulate the application transitioning between
+     * foreground and background states, enabling verification of the ranging stack's behavior
+     * during app lifecycle changes. If the operation fails, it will propagate a
+     * {@link RemoteException} from the system server.
+     *
+     * @param appInForeground {@code true} to simulate the application moving to the foreground,
+     *                        {@code false} to simulate it moving to the background.
+     * @hide
+     */
+    @TestApi
+    @RequiresPermission(Manifest.permission.RANGING)
+    public void updateForegroundStateForTesting(boolean appInForeground) {
+        Log.v(TAG, "Update foreground state - " + mSessionHandle + " appInForeground: "
+                + appInForeground);
+        try {
+            mRangingAdapter.updateForegroundStateForTesting(mSessionHandle, appInForeground);
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
         }

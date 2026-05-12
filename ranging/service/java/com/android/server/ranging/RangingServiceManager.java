@@ -221,6 +221,24 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
     }
 
     /**
+     * Updates the application foreground state for a specific ranging session.
+     * <p>
+     * This method is intended exclusively for testing purposes to simulate application lifecycle
+     * transitions between foreground and background states.
+     *
+     * @param handle          unique identifier for the ranging session.
+     * @param appInForeground true if the application is in the foreground, false otherwise.
+     */
+    public void updateForegroundStateForTesting(SessionHandle handle, boolean appInForeground) {
+        if (!mSessions.containsKey(handle)) {
+            Log.e(TAG, "Failed to update app foreground state. Ranging session not found");
+            return;
+        }
+        mRangingTaskManager.post(
+                () -> mSessions.get(handle).appForegroundStateUpdated(appInForeground));
+    }
+
+    /**
      * Received data from the peer device.
      *
      * @param oobHandle unique session/device pair identifier.

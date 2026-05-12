@@ -56,4 +56,6 @@ interface IRangingAdapter {
     void deviceOobReconnected(in OobHandle oobHandle);
     void deviceOobClosed(in OobHandle oobHandle);
     void registerOobSendDataListener(in IOobSendDataListener oobSendDataListener);
+
+    void updateForegroundStateForTesting(in SessionHandle sessionHandle, boolean appInForeground);
 }
