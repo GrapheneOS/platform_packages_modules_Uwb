@@ -466,28 +466,6 @@ public class RangingFrameworkTest {
     }
 
     @Test
-    public void testBleCsRangingCapabilitiesParcel() {
-        String realAddress = "11:22:33:44:55:66";
-        BleCsRangingCapabilities csCapabilities =
-                new BleCsRangingCapabilities.Builder()
-                        .setSupportedSecurityLevels(new java.util.ArrayList<>())
-                        .setBluetoothAddress(realAddress)
-                        .build();
-        // Service side: should have the real address
-        assertEquals(realAddress, csCapabilities.getBluetoothAddress());
-
-        Parcel parcel = Parcel.obtain();
-        csCapabilities.writeToParcel(parcel, 0);
-        parcel.setDataPosition(0);
-
-        BleCsRangingCapabilities fromParcel =
-                BleCsRangingCapabilities.CREATOR.createFromParcel(parcel);
-        // App side: should have the fake address
-        assertEquals(FAKE_MAC_ADDRESS, fromParcel.getBluetoothAddress());
-        parcel.recycle();
-    }
-
-    @Test
     public void testBleRssiRangingCapabilitiesParcel() {
         String realAddress = "11:22:33:44:55:66";
         BleRssiRangingCapabilities rssiCapabilities = new BleRssiRangingCapabilities(realAddress);

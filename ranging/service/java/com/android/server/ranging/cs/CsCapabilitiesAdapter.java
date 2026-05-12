@@ -76,7 +76,6 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
                         .getSystemService(BluetoothManager.class).getAdapter();
 
                 return new BleCsRangingCapabilities.Builder()
-                        .setBluetoothAddress(btAdapter.getAddress())
                         .setSupportedSecurityLevels(List.copyOf(btAdapter
                                 .getDistanceMeasurementManager()
                                 .getChannelSoundingSupportedSecurityLevels()))

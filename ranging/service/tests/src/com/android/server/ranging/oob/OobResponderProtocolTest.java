@@ -21,6 +21,9 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.when;
 
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
+import android.content.Context;
 import android.net.MacAddress;
 import android.ranging.RangingCapabilities;
 import android.ranging.RangingManager;
@@ -63,6 +66,12 @@ public class OobResponderProtocolTest {
     private RangingInjector mInjector;
     @Mock
     private CapabilitiesProvider mCapabilitiesProvider;
+    @Mock
+    private Context mContext;
+    @Mock
+    private BluetoothManager mBluetoothManager;
+    @Mock
+    private BluetoothAdapter mBluetoothAdapter;
     private OobResponderProtocol mProtocol;
     private RangingCapabilities mAllCapabilities;
 
@@ -74,6 +83,11 @@ public class OobResponderProtocolTest {
     @Before
     public void setUp() {
         MockitoAnnotations.initMocks(this);
+        when(mInjector.getContext()).thenReturn(mContext);
+        when(mContext.getSystemService(BluetoothManager.class)).thenReturn(mBluetoothManager);
+        when(mBluetoothManager.getAdapter()).thenReturn(mBluetoothAdapter);
+        when(mBluetoothAdapter.getAddress()).thenReturn(FAKE_BLE_ADDRESS);
+
         when(mInjector.getCapabilitiesProvider()).thenReturn(mCapabilitiesProvider);
 
         // Setup a full capabilities object for general tests
@@ -93,7 +107,6 @@ public class OobResponderProtocolTest {
 
 
         final BleCsRangingCapabilities csCap = new BleCsRangingCapabilities.Builder()
-                .setBluetoothAddress(FAKE_BLE_ADDRESS)
                 .setSupportedSecurityLevels(List.of(1, 2)).build();
 
         final RttRangingCapabilities wifiNanCap = new RttRangingCapabilities.Builder()
