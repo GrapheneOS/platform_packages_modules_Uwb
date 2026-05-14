@@ -25,6 +25,7 @@ import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.RadioGroup;
 import android.widget.Spinner;
 import android.widget.TextView;
 
@@ -54,6 +55,7 @@ public class InitiatorFragment extends Fragment {
     private LinearLayout mDistanceViewLayout;
 
     private BleConnectionCentralViewModel mBleConnectionViewModel;
+    private WifiMdnsCentralViewModel mWifiMdnsCentralViewModel;
     private DistanceMeasurementViewModel mDistanceMeasurementViewModel;
     private LoggingListener mLoggingListener;
 
@@ -108,19 +110,70 @@ public class InitiatorFragment extends Fragment {
                         new BleConnectionCentralViewModel.Factory(
                                 requireActivity().getApplication(), mLoggingListener))
                         .get(BleConnectionCentralViewModel.class);
+        mWifiMdnsCentralViewModel =
+                new ViewModelProvider(this,
+                        new WifiMdnsCentralViewModel.Factory(
+                                requireActivity().getApplication(), mLoggingListener))
+                        .get(WifiMdnsCentralViewModel.class);
         mDistanceMeasurementViewModel = new ViewModelProvider(
                 this,
                 new DistanceMeasurementViewModel.Factory(
                         requireActivity(), mBleConnectionViewModel,
                         mLoggingListener, false))
                 .get(DistanceMeasurementViewModel.class);
+
+        Button btnInfoOob = view.findViewById(R.id.btn_info_oob);
+        if (btnInfoOob != null) {
+            btnInfoOob.setOnClickListener(
+                    v -> Constants.showOobHelpDialog(requireContext()));
+        }
+
+        RadioGroup radioGroupTransport = view.findViewById(R.id.radio_group_transport);
+        radioGroupTransport.setOnCheckedChangeListener((group, checkedId) -> {
+            FragmentTransaction tx = getChildFragmentManager().beginTransaction();
+            if (checkedId == R.id.radio_wifi) {
+                tx.replace(R.id.init_ble_connection_container,
+                        new WifiMdnsCentralFragment()).commit();
+                mDistanceMeasurementViewModel.setTransportType(
+                        Constants.TransportType.WIFI_MDNS);
+                mButton.setEnabled(mWifiMdnsCentralViewModel.getSocketState().getValue()
+                        == Constants.SocketState.CONNECTED);
+            } else {
+                tx.replace(R.id.init_ble_connection_container,
+                        new BleConnectionCentralFragment()).commit();
+                mDistanceMeasurementViewModel.setTransportType(
+                        Constants.TransportType.BLE);
+                mButton.setEnabled(
+                        mBleConnectionViewModel.getTargetDevice().getValue() != null);
+            }
+        });
+
+        mWifiMdnsCentralViewModel.getSocketState().observe(
+                getViewLifecycleOwner(), state -> {
+                    if (radioGroupTransport.getCheckedRadioButtonId() == R.id.radio_wifi) {
+                        if (state == Constants.SocketState.CONNECTED) {
+                            mDistanceMeasurementViewModel.setWifiMdnsPeer(
+                                    mWifiMdnsCentralViewModel.getPeerIp(),
+                                    mWifiMdnsCentralViewModel.getPort());
+                            mDistanceMeasurementViewModel.setWifiMdnsTransportHandle(
+                                    mWifiMdnsCentralViewModel.getTransportHandle());
+                            mButton.setEnabled(true);
+                        } else {
+                            mDistanceMeasurementViewModel.setWifiMdnsTransportHandle(null);
+                            mButton.setEnabled(false);
+                        }
+                    }
+                });
+
         mBleConnectionViewModel
                 .getTargetDevice()
                 .observe(
                         getViewLifecycleOwner(),
                         targetDevice -> {
                             mDistanceMeasurementViewModel.setTargetDevice(targetDevice);
-                            mButton.setEnabled(true);
+                            if (radioGroupTransport.getCheckedRadioButtonId() != R.id.radio_wifi) {
+                                mButton.setEnabled(true);
+                            }
                         });
 
         mDistanceMeasurementViewModel

@@ -25,6 +25,7 @@ import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.RadioGroup;
 import android.widget.Spinner;
 import android.widget.TextView;
 
@@ -54,13 +55,14 @@ public class ResponderFragment extends Fragment {
     private LinearLayout mDistanceViewLayout;
 
     private BleConnectionPeripheralViewModel mBleConnectionViewModel;
+    private WifiMdnsPeripheralViewModel mWifiMdnsPeripheralViewModel;
     private DistanceMeasurementViewModel mDistanceMeasurementViewModel;
     private LoggingListener mLoggingListener;
 
     @Override
     public View onCreateView(
             @NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-        View root = inflater.inflate(R.layout.fragment_initiator, container, false);
+        View root = inflater.inflate(R.layout.fragment_responder, container, false);
         Fragment bleConnectionFragment = new BleConnectionPeripheralFragment();
         FragmentTransaction transaction = getChildFragmentManager().beginTransaction();
         transaction.replace(R.id.init_ble_connection_container, bleConnectionFragment).commit();
@@ -108,19 +110,70 @@ public class ResponderFragment extends Fragment {
                         new BleConnectionPeripheralViewModel.Factory(
                                 requireActivity().getApplication(), mLoggingListener))
                         .get(BleConnectionPeripheralViewModel.class);
+        mWifiMdnsPeripheralViewModel =
+                new ViewModelProvider(this,
+                        new WifiMdnsPeripheralViewModel.Factory(
+                                requireActivity().getApplication(), mLoggingListener))
+                        .get(WifiMdnsPeripheralViewModel.class);
         mDistanceMeasurementViewModel = new ViewModelProvider(
                 this,
                 new DistanceMeasurementViewModel.Factory(
                         requireActivity(), mBleConnectionViewModel,
                         mLoggingListener, true))
                 .get(DistanceMeasurementViewModel.class);
+
+        Button btnInfoOob = view.findViewById(R.id.btn_info_oob);
+        if (btnInfoOob != null) {
+            btnInfoOob.setOnClickListener(
+                    v -> Constants.showOobHelpDialog(requireContext()));
+        }
+
+        RadioGroup radioGroupTransport = view.findViewById(R.id.radio_group_transport);
+        radioGroupTransport.setOnCheckedChangeListener((group, checkedId) -> {
+            FragmentTransaction tx = getChildFragmentManager().beginTransaction();
+            if (checkedId == R.id.radio_wifi) {
+                tx.replace(R.id.init_ble_connection_container,
+                        new WifiMdnsPeripheralFragment()).commit();
+                mDistanceMeasurementViewModel.setTransportType(
+                        Constants.TransportType.WIFI_MDNS);
+                mButton.setEnabled(mWifiMdnsPeripheralViewModel.getSocketState().getValue()
+                        == Constants.SocketState.CONNECTED);
+            } else {
+                tx.replace(R.id.init_ble_connection_container,
+                        new BleConnectionPeripheralFragment()).commit();
+                mDistanceMeasurementViewModel.setTransportType(
+                        Constants.TransportType.BLE);
+                mButton.setEnabled(
+                        mBleConnectionViewModel.getTargetDevice().getValue() != null);
+            }
+        });
+
+        mWifiMdnsPeripheralViewModel.getSocketState().observe(
+                getViewLifecycleOwner(), state -> {
+                    if (radioGroupTransport.getCheckedRadioButtonId() == R.id.radio_wifi) {
+                        if (state == Constants.SocketState.CONNECTED) {
+                            mDistanceMeasurementViewModel.setWifiMdnsPeer(
+                                    "127.0.0.1", mWifiMdnsPeripheralViewModel.getPort());
+                            mDistanceMeasurementViewModel.setWifiMdnsTransportHandle(
+                                    mWifiMdnsPeripheralViewModel.getTransportHandle());
+                            mButton.setEnabled(true);
+                        } else {
+                            mDistanceMeasurementViewModel.setWifiMdnsTransportHandle(null);
+                            mButton.setEnabled(false);
+                        }
+                    }
+                });
+
         mBleConnectionViewModel
                 .getTargetDevice()
                 .observe(
                         getViewLifecycleOwner(),
                         targetDevice -> {
                             mDistanceMeasurementViewModel.setTargetDevice(targetDevice);
-                            mButton.setEnabled(true);
+                            if (radioGroupTransport.getCheckedRadioButtonId()
+                                    != R.id.radio_wifi) {
+                                mButton.setEnabled(true);
+                            }
                         });
         mDistanceMeasurementViewModel
                 .getSessionState()

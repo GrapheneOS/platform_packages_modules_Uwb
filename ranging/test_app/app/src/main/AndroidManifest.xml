@@ -14,6 +14,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
     <uses-permission android:name="android.permission.RANGING" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
   <application
       android:allowBackup="true"

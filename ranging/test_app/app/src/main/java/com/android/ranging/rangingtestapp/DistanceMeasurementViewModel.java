@@ -18,8 +18,10 @@ package com.android.ranging.rangingtestapp;
 
 import android.app.Activity;
 import android.bluetooth.BluetoothDevice;
+import android.ranging.oob.TransportHandle;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
@@ -91,8 +93,22 @@ public class DistanceMeasurementViewModel extends AndroidViewModel {
                         isResponder);
     }
 
-    void setTargetDevice(BluetoothDevice targetDevice) {
+    void setTargetDevice(@Nullable BluetoothDevice targetDevice) {
         mDistanceMeasurementManager.setTargetDevice(targetDevice);
+    }
+
+    void setTransportType(Constants.TransportType transportType) {
+        mDistanceMeasurementManager.setTransportType(transportType);
+        mSupportedTechnologies.postValue(
+                mDistanceMeasurementManager.getSupportedTechnologies());
+    }
+
+    void setWifiMdnsPeer(String ip, int port) {
+        mDistanceMeasurementManager.setWifiMdnsPeer(ip, port);
+    }
+
+    void setWifiMdnsTransportHandle(@Nullable TransportHandle handle) {
+        mDistanceMeasurementManager.setWifiMdnsTransportHandle(handle);
     }
 
     LiveData<Constants.RangeSessionState> getSessionState() {
