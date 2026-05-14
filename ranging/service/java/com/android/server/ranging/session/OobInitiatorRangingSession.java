@@ -19,8 +19,8 @@ package com.android.server.ranging.session;
 import static android.ranging.oob.OobInitiatorRangingConfig.RANGING_MODE_AUTO;
 import static android.ranging.oob.OobInitiatorRangingConfig.RANGING_MODE_HIGH_ACCURACY;
 
-import static com.android.server.ranging.common.RangingUtils.macAddressToString;
 import static com.android.server.ranging.common.RangingUtils.macAddressToBytes;
+import static com.android.server.ranging.common.RangingUtils.macAddressToString;
 import static com.android.server.ranging.oob.OobUtils.fromOobMotion;
 
 import android.bluetooth.BluetoothAdapter;
@@ -33,6 +33,7 @@ import android.ranging.RangingCapabilities;
 import android.ranging.RangingConfig;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
+import android.ranging.RangingManager;
 import android.ranging.SessionConfig;
 import android.ranging.SessionHandle;
 import android.ranging.oob.DeviceHandle;
@@ -526,7 +527,7 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
             case RangingTechnology.RTT -> RttConfigSelector.isCapableOfConfig(
                     mConfig, capabilities.getRttRangingCapabilities());
             case RangingTechnology.RSSI -> BleRssiConfigSelector.isCapableOfConfig(
-                    mConfig, capabilities.getBleRssiCapabilities());
+                    mConfig, capabilities.isTechnologyEnabled(RangingManager.BLE_RSSI));
             case RangingTechnology.RTT_STATION -> RttStationConfigSelector.isCapableOfConfig(
                     mConfig, capabilities.getRttStationRangingCapabilities());
             case RangingTechnology.WIFI_PD -> WifiPdConfigSelector.isCapableOfConfig(
