@@ -67,6 +67,7 @@ public class RangingCapabilities {
     private final String mCountryCode;
     private final boolean mSupportsDlTdoa;
     private final List<Integer> mSupportedAntennaModes;
+    private final boolean mSupportsDlTdoaRangingIndexesUpdate;
 
     public RangingCapabilities(
             boolean supportsDistance,
@@ -88,7 +89,8 @@ public class RangingCapabilities {
                 false,
                 countryCode,
                 false,
-                DEFAULT_SUPPORTED_ANTENNA_MODES);
+                DEFAULT_SUPPORTED_ANTENNA_MODES,
+                false);
     }
 
     public RangingCapabilities(
@@ -121,7 +123,8 @@ public class RangingCapabilities {
                 hasBackgroundRangingSupport,
                 countryCode,
                 supportsDlTdoa,
-                DEFAULT_SUPPORTED_ANTENNA_MODES);
+                DEFAULT_SUPPORTED_ANTENNA_MODES,
+                false);
     }
 
     public RangingCapabilities(
@@ -139,7 +142,8 @@ public class RangingCapabilities {
             boolean hasBackgroundRangingSupport,
             String countryCode,
             boolean supportsDlTdoa,
-            List<Integer> supportedAntennaModes) {
+            List<Integer> supportedAntennaModes,
+            boolean supportsDlTdoaRangingIndexesUpdate) {
         this.mSupportsDistance = supportsDistance;
         this.mSupportsAzimuthalAngle = supportsAzimuthalAngle;
         this.mSupportsElevationAngle = supportsElevationAngle;
@@ -155,6 +159,7 @@ public class RangingCapabilities {
         this.mCountryCode = countryCode;
         this.mSupportsDlTdoa = supportsDlTdoa;
         this.mSupportedAntennaModes = supportedAntennaModes;
+        this.mSupportsDlTdoaRangingIndexesUpdate = supportsDlTdoaRangingIndexesUpdate;
     }
 
     /** Whether distance ranging is supported. */
@@ -233,5 +238,10 @@ public class RangingCapabilities {
     /** Whether the antenna mode is supported. */
     public Collection<Integer> getSupportedAntennaModes() {
         return mSupportedAntennaModes;
+    }
+
+    /** Whether DL-TDOA dynamic ranging round indexes update is supported. */
+    public boolean supportsDlTdoaRangingIndexesUpdate() {
+        return mSupportsDlTdoaRangingIndexesUpdate;
     }
 }

@@ -2129,6 +2129,19 @@ public class RangingManagerTest {
     }
 
     public void checkUwbDlTDoaSupport() throws Exception {
+        UwbRangingCapabilities uwbCapabilities = getUwbRangingCapabilities();
+        assertThat(uwbCapabilities).isNotNull();
+        assumeTrue(uwbCapabilities.isDlTdoaSupported());
+    }
+
+    public void checkTDoaDynamicUpdateIndexesSupport() throws Exception {
+        UwbRangingCapabilities uwbCapabilities = getUwbRangingCapabilities();
+        assertThat(uwbCapabilities).isNotNull();
+        assumeTrue(uwbCapabilities.isDlTdoaSupported());
+        assumeTrue(uwbCapabilities.isDlTdoaRangingIndexesUpdateSupported());
+    }
+
+    public UwbRangingCapabilities getUwbRangingCapabilities() throws Exception {
         assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB));
         enableUwb();
 
@@ -2137,11 +2150,8 @@ public class RangingManagerTest {
                 capabilitiesCallback);
 
         assertThat(capabilitiesCallback.mCountDownLatch.await(2, TimeUnit.SECONDS)).isTrue();
-        RangingCapabilities rangingCapabilities = capabilitiesCallback.mRangingCapabilities;
-        assertThat(rangingCapabilities).isNotNull();
-        UwbRangingCapabilities uwbCapabilities = rangingCapabilities.getUwbCapabilities();
-        assertThat(uwbCapabilities).isNotNull();
-        assumeTrue(uwbCapabilities.isDlTdoaSupported());
+        assertThat(capabilitiesCallback.mRangingCapabilities.getUwbCapabilities()).isNotNull();
+        return capabilitiesCallback.mRangingCapabilities.getUwbCapabilities();
     }
 
     @Test
@@ -2161,7 +2171,7 @@ public class RangingManagerTest {
     @CddTest(requirements = {"7.3.13/C-1-1,C-1-2"})
     @RequiresFlagsEnabled(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
     public void testDlTdoaUpdateRangingRounds() throws Exception {
-        checkUwbDlTDoaSupport();
+        checkTDoaDynamicUpdateIndexesSupport();
         assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB));
         enableUwb();
 

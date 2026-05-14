@@ -611,6 +611,7 @@ package android.ranging.uwb {
     method public boolean isAzimuthalAngleSupported();
     method public boolean isBackgroundRangingSupported();
     method public boolean isDistanceMeasurementSupported();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public boolean isDlTdoaRangingIndexesUpdateSupported();
     method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public boolean isDlTdoaSupported();
     method public boolean isElevationAngleSupported();
     method public boolean isRangingIntervalReconfigurationSupported();
