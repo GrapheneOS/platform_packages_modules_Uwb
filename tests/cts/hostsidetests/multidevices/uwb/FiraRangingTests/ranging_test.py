@@ -349,7 +349,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
         return spec_info["ccc"].get("aosp_timesync_supported", True)
     if "aliro" in spec_info:
         return spec_info["aliro"].get("aosp_timesync_supported", True)
-    return True
+    return False
 
   def _is_ranging_round_usage_supported(
       self, device: uwb_ranging_decorator.UwbRangingDecorator,
