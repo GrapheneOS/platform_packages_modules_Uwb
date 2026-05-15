@@ -1684,16 +1684,14 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
                     }
                     SessionNotification::CreateLogicalLink {
                         connect_id,
-                        status,
+                        status: CreateLogicalLinkNtfStatusCode::UciLogicalLinkStatusAccepted,
                         max_sdu_size_len: _,
                         max_sdu_size_value: _,
                     } => {
-                        if status == CreateLogicalLinkNtfStatusCode::UciLogicalLinkStatusAccepted {
-                            self.data_credit_map
-                                .insert(connect_id, CreditAvailability::CreditAvailable);
-                            self.data_packet_fragments_map.insert(connect_id, VecDeque::new());
-                            self.insert_session_token(connect_id, connect_id).await;
-                        }
+                        self.data_credit_map
+                            .insert(connect_id, CreditAvailability::CreditAvailable);
+                        self.data_packet_fragments_map.insert(connect_id, VecDeque::new());
+                        self.insert_session_token(connect_id, connect_id).await;
                     }
                     SessionNotification::LogicalLinkUwbsClose { connect_id, status: _ } => {
                         self.data_credit_map.remove(&connect_id);
