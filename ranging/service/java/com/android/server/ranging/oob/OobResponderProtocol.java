@@ -36,10 +36,10 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
 import android.net.MacAddress;
 import android.ranging.RangingCapabilities;
-import android.ranging.RangingManager;
 import android.ranging.RangingPreference;
 import android.ranging.SessionConfig;
 import android.ranging.ble.cs.BleCsRangingCapabilities;
+import android.ranging.ble.rssi.BleRssiRangingCapabilities;
 import android.ranging.oob.OobHandle;
 import android.ranging.uwb.UwbAddress;
 import android.ranging.uwb.UwbComplexChannel;
@@ -171,11 +171,12 @@ public class OobResponderProtocol {
                     .build());
         }
 
-        if (request.getRequestedTechnologies().getBleRssi()
-                && myCapabilities.isTechnologyEnabled(RangingManager.BLE_RSSI)) {
+        BleRssiRangingCapabilities rssi = myCapabilities.getBleRssiCapabilities();
+        if (request.getRequestedTechnologies().getBleRssi() && rssi != null) {
             supported.setBleRssi(true);
             capabilities.add(new BleRssiCapabilities.Builder()
-                    .setAddress(macAddressToBytes(FAKE_BLE_ADDRESS))
+                    .setAddress(macAddressToBytes(privateAddressIfUserBuild(
+                            rssi.getBluetoothAddress())))
                     .build());
         }
 

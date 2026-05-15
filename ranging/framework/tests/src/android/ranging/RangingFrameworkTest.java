@@ -45,10 +45,12 @@ import static org.mockito.Mockito.when;
 
 import android.content.AttributionSource;
 import android.content.Context;
+import android.os.Parcel;
 import android.os.Process;
 import android.os.RemoteException;
 import android.ranging.ble.cs.BleCsRangingCapabilities;
 import android.ranging.ble.cs.BleCsRangingParams;
+import android.ranging.ble.rssi.BleRssiRangingCapabilities;
 import android.ranging.ble.rssi.BleRssiRangingParams;
 import android.ranging.oob.DeviceHandle;
 import android.ranging.oob.OobInitiatorRangingConfig;
@@ -460,7 +462,25 @@ public class RangingFrameworkTest {
                 rangingCapabilities.getTechnologyAvailability().getOrDefault(
                         RangingManager.BLE_RSSI,
                         RangingCapabilities.NOT_SUPPORTED).intValue(), RangingCapabilities.ENABLED);
-        assertTrue(rangingCapabilities.isTechnologyEnabled(RangingManager.BLE_RSSI));
+
+    }
+
+    @Test
+    public void testBleRssiRangingCapabilitiesParcel() {
+        String realAddress = "11:22:33:44:55:66";
+        BleRssiRangingCapabilities rssiCapabilities = new BleRssiRangingCapabilities(realAddress);
+        // Service side: should have the real address
+        assertEquals(realAddress, rssiCapabilities.getBluetoothAddress());
+
+        Parcel parcel = Parcel.obtain();
+        rssiCapabilities.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+
+        BleRssiRangingCapabilities fromParcel =
+                BleRssiRangingCapabilities.CREATOR.createFromParcel(parcel);
+        // App side: should have the fake address
+        assertEquals(FAKE_MAC_ADDRESS, fromParcel.getBluetoothAddress());
+        parcel.recycle();
     }
 
     private static Executor getExecutor() {
