@@ -141,7 +141,7 @@ class UwbRangingDecorator():
     """
     return self.ad.uwb.queryMaxDataSizeBytes(self._callback_keys[session])
 
-  def fira_send_logical_link_data(self, session: int, data: bytes) -> bool:
+  def fira_send_logical_link_data(self, session: int, address: list, data: bytes) -> bool:
     """Sends data over a UWB logical link in a FIRA ranging session.
 
     Args:
@@ -152,7 +152,7 @@ class UwbRangingDecorator():
         True if data was sent successfully, False otherwise.
     """
     try:
-        self.ad.uwb.sendLogicalLinkData(self._callback_keys[session], data)
+        self.ad.uwb.sendLogicalLinkData(self._callback_keys[session], address, data)
         return True
     except Exception as e:
         self.log.error("Failed to send logical link data for session %s: %s", session, str(e))

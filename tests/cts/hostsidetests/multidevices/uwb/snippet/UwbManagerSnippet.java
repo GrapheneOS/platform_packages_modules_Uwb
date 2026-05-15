@@ -1324,14 +1324,14 @@ public class UwbManagerSnippet implements Snippet {
     }
 
     @Rpc(description = "Send data over a UWB logical link")
-    public void sendLogicalLinkData(String key, byte[] data) throws Throwable {
+    public void sendLogicalLinkData(String key, byte[] address, byte[] data) throws Throwable {
         RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
         PersistableBundle bundle = new FiraLogicalLinkInfo.Builder(
                 rangingSessionCallback.mConnectId).build().toBundle();
-        UwbAddress address = UwbAddress.fromBytes(new byte[] {(byte) 0xff, (byte) 0xff});
+        UwbAddress uwbAddress = UwbAddress.fromBytes(address);
 
         runWithShellPermission(() ->
-                rangingSessionCallback.rangingSession.sendData(address, bundle, data));
+                rangingSessionCallback.rangingSession.sendData(uwbAddress, bundle, data));
     }
 
     @Rpc(description = "Send bypass mode data to a remote device")
