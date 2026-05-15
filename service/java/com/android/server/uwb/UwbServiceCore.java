@@ -710,6 +710,9 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
                                     .isBackgroundRangingEnabled())
                             .setUciVersionSupported(uciVersion > 100 ? 1 : uciVersion)
                             .setCountryCode(mUwbCountryCode.getCountryCode())
+                            .setDlTdoaRangingIndexesUpdateSupport(mUwbInjector
+                                    .getDeviceConfigFacade()
+                                    .isDlTdoaRangingIndexesUpdateSupported())
                             .build();
             specificationParams.second.setFiraSpecificationParams(firaSpecificationParams);
         }

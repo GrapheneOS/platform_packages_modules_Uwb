@@ -200,7 +200,8 @@ public class UwbServiceImpl {
                     /* hasBackgroundRangingSupport */ false,
                     "00",
                     false,
-                    DEFAULT_SUPPORTED_ANTENNA_MODES);
+                    DEFAULT_SUPPORTED_ANTENNA_MODES,
+                    false);
         }
 
         if (bundle.keySet().contains(FIRA_SPECIFICATION_BUNDLE_KEY)) {
@@ -293,6 +294,7 @@ public class UwbServiceImpl {
                 specificationParams.hasBackgroundRangingSupport(),
                 specificationParams.getCountryCode(),
                 dlTdoaSupported,
-                supportedAntennaModes);
+                supportedAntennaModes,
+                specificationParams.isDlTdoaRangingIndexesUpdateSupported());
     }
 }

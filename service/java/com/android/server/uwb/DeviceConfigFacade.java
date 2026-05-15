@@ -115,6 +115,7 @@ public class DeviceConfigFacade {
     private int mTimesyncBleTimeUncertainty;
     private boolean mTimesyncAccuracyVerified;
     private boolean mTimesyncBleTimeUncertaintyIncluded;
+    private boolean mIsDlTdoaRangingIndexesUpdateSupported;
 
     public DeviceConfigFacade(Handler handler, Context context) {
         mContext = context;
@@ -338,6 +339,13 @@ public class DeviceConfigFacade {
                     mContext.getResources().getBoolean(R.bool.fused_country_code_provider_enabled)
             );
 
+            mIsDlTdoaRangingIndexesUpdateSupported = DeviceConfig.getBoolean(
+                    DeviceConfig.NAMESPACE_UWB,
+                    "config_isDlTdoaRangingIndexesUpdateSupported",
+                    mContext.getResources().getBoolean(
+                            R.bool.config_isDlTdoaRangingIndexesUpdateSupported)
+            );
+
             // device config override with array is not supported, so just read the resource.
             mMccMncOemOverrideList = mContext.getResources()
                     .getStringArray(R.array.mcc_mcc_oem_override_list);
@@ -453,6 +461,7 @@ public class DeviceConfigFacade {
             mPersistentCacheUseForCountryCodeEnabled = false;
             mHwIdleTurnOffEnabled = false;
             mFusedCountryCodeProviderEnabled = false;
+            mIsDlTdoaRangingIndexesUpdateSupported = true;
 
             // device config override with array is not supported, so just read the resource.
             mMccMncOemOverrideList = new String[]{};
@@ -857,5 +866,12 @@ public class DeviceConfigFacade {
 
     public boolean getBletimeUncertaintyIncluded() {
         return mTimesyncBleTimeUncertaintyIncluded;
+    }
+
+    /**
+     * Returns whether dynamic ranging round indexes update for DL-TDoA is supported.
+     */
+    public boolean isDlTdoaRangingIndexesUpdateSupported() {
+        return mIsDlTdoaRangingIndexesUpdateSupported;
     }
 }

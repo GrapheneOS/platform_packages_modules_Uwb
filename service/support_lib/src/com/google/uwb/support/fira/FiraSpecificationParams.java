@@ -133,6 +133,8 @@ public class FiraSpecificationParams extends FiraParams {
 
     private final FiraProtocolVersion mFiraLogicalLinkVersionSupported;
 
+    private final boolean mIsDlTdoaRangingIndexesUpdateSupported;
+
     private static final String KEY_MIN_PHY_VERSION = "min_phy_version";
     private static final String KEY_MAX_PHY_VERSION = "max_phy_version";
     private static final String KEY_MIN_MAC_VERSION = "min_mac_version";
@@ -211,6 +213,9 @@ public class FiraSpecificationParams extends FiraParams {
 
     public static final String KEY_FIRA_LOGICAL_LINK_VERSION = "fira_logical_link_version";
 
+    public static final String KEY_DL_TDOA_RANGING_INDEXES_UPDATE_SUPPORT =
+            "dl_tdoa_ranging_indexes_update_support";
+
     public static final int DEFAULT_MAX_RANGING_SESSIONS_NUMBER = 5;
 
     public static final FiraProtocolVersion DEFAULT_LOGICAL_LINK_VERSION =
@@ -258,7 +263,9 @@ public class FiraSpecificationParams extends FiraParams {
             boolean hasLogicalLinkBypassModeSupport,
             String countryCode,
             int uciVersion,
-            FiraProtocolVersion firaLogicalLinkVersionSupported) {
+            FiraProtocolVersion firaLogicalLinkVersionSupported,
+            boolean isDlTdoaRangingIndexesUpdateSupported) {
+        mIsDlTdoaRangingIndexesUpdateSupported = isDlTdoaRangingIndexesUpdateSupported;
         mMinPhyVersionSupported = minPhyVersionSupported;
         mMaxPhyVersionSupported = maxPhyVersionSupported;
         mMinMacVersionSupported = minMacVersionSupported;
@@ -508,6 +515,10 @@ public class FiraSpecificationParams extends FiraParams {
         return mFiraLogicalLinkVersionSupported;
     }
 
+    public boolean isDlTdoaRangingIndexesUpdateSupported() {
+        return mIsDlTdoaRangingIndexesUpdateSupported;
+    }
+
     private static int[] toIntArray(List<Integer> data) {
         int[] res = new int[data.size()];
         for (int i = 0; i < data.size(); i++) {
@@ -577,6 +588,8 @@ public class FiraSpecificationParams extends FiraParams {
         bundle.putInt(KEY_UCI_VERSION, mUciVersion);
         bundle.putString(KEY_FIRA_LOGICAL_LINK_VERSION,
                 mFiraLogicalLinkVersionSupported.toString());
+        bundle.putBoolean(KEY_DL_TDOA_RANGING_INDEXES_UPDATE_SUPPORT,
+                mIsDlTdoaRangingIndexesUpdateSupported);
         return bundle;
     }
 
@@ -628,6 +641,8 @@ public class FiraSpecificationParams extends FiraParams {
         builder.setCountryCode(bundle.getString(KEY_COUNTRY_CODE));
         builder.setFiraLogicalLinkVersionSupported(
                 FiraProtocolVersion.fromString(bundle.getString(KEY_FIRA_LOGICAL_LINK_VERSION)));
+        builder.setDlTdoaRangingIndexesUpdateSupport(
+                bundle.getBoolean(KEY_DL_TDOA_RANGING_INDEXES_UPDATE_SUPPORT, false));
         return builder;
     }
 
@@ -857,6 +872,8 @@ public class FiraSpecificationParams extends FiraParams {
 
         // LOGICAL_LINK_BYPASS_MODE_SUPPORT
         private boolean mHasLogicalLinkBypassModeSupport = false;
+
+        private boolean mIsDlTdoaRangingIndexesUpdateSupported = false;
 
         public FiraSpecificationParams.Builder setMinPhyVersionSupported(
                 FiraProtocolVersion version) {
@@ -1138,6 +1155,11 @@ public class FiraSpecificationParams extends FiraParams {
             return this;
         }
 
+        public FiraSpecificationParams.Builder setDlTdoaRangingIndexesUpdateSupport(boolean value) {
+            mIsDlTdoaRangingIndexesUpdateSupported = value;
+            return this;
+        }
+
         public Builder() {}
 
         public Builder(@NonNull FiraSpecificationParams params) {
@@ -1189,6 +1211,7 @@ public class FiraSpecificationParams extends FiraParams {
             mHasLogicalLinkBypassModeSupport = params.mHasLogicalLinkBypassModeSupport;
             mCountryCode = params.mCountryCode;
             mFiraLogicalLinkVersionSupported = params.mFiraLogicalLinkVersionSupported;
+            mIsDlTdoaRangingIndexesUpdateSupported = params.mIsDlTdoaRangingIndexesUpdateSupported;
         }
 
         public FiraSpecificationParams build() {
@@ -1240,7 +1263,8 @@ public class FiraSpecificationParams extends FiraParams {
                     mHasLogicalLinkBypassModeSupport,
                     mCountryCode,
                     mUciVersion,
-                    mFiraLogicalLinkVersionSupported);
+                    mFiraLogicalLinkVersionSupported,
+                    mIsDlTdoaRangingIndexesUpdateSupported);
         }
     }
 }

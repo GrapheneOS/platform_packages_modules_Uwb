@@ -111,6 +111,8 @@ public class UwbCapabilitiesAdapter extends CapabilitiesAdapter {
                 .setCountryCode(capabilities.getCountryCode())
                 .setDlTdoaSupported(capabilities.supportsDlTdoa())
                 .setSupportedAntennaModes(new ArrayList<>(capabilities.getSupportedAntennaModes()))
+                .setDlTdoaRangingIndexesUpdateSupported(
+                        capabilities.supportsDlTdoaRangingIndexesUpdate())
                 .build();
     }
 
