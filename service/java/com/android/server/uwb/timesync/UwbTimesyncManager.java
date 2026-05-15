@@ -16,6 +16,8 @@
 
 package com.android.server.uwb.timesync;
 
+import static android.uwb.AdapterState.STATE_DISABLED;
+import static android.uwb.AdapterState.STATE_ENABLED_HW_IDLE;
 import static android.uwb.UwbManager.MESSAGE_TYPE_COMMAND;
 
 import static com.android.server.uwb.util.DataTypeConversionUtil.bluetoothAddressToBytes;
@@ -93,6 +95,7 @@ public class UwbTimesyncManager {
     // force it lower to tests aren't so slow.
     private static long sTimeout = 5;
     private static TimeUnit sTimeoutUnit = TimeUnit.SECONDS;
+    private static final int MAX_TIMESYNC_UNCERTAINTY = 255;
 
     // Encode the uncertainty as per Table 19-43 of the Digital Key Technical
     // Specification Release 3.
@@ -193,6 +196,16 @@ public class UwbTimesyncManager {
         }
 
         private BleTimestamp timestampFromHal(Timestamp timestamp) {
+            if (mUwbInjector.getUwbServiceCore().getAdapterState() == STATE_DISABLED
+                    || mUwbInjector.getUwbServiceCore().getAdapterState()
+                    == STATE_ENABLED_HW_IDLE) {
+                Log.e(TAG, "UWB state disabled, timesync values will be invalid");
+                return new BleTimestamp(
+                        0,
+                        MAX_TIMESYNC_UNCERTAINTY,
+                        mUwbInjector.getDeviceConfigFacade().getTimesyncClockSkewPpm()
+                );
+            }
             if (timestamp.systemTimeUs == timestamp.bluetoothTimeUs) {
                 Log.i(TAG, "Using combo chip systemtime==uwbstime");
                 // If the device has combo chip, use system time as uwb time is in the same domain.

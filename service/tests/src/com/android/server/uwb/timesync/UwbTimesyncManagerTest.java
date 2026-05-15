@@ -16,6 +16,9 @@
 
 package com.android.server.uwb.timesync;
 
+import static android.uwb.AdapterState.STATE_ENABLED_ACTIVE;
+import static android.uwb.AdapterState.STATE_ENABLED_INACTIVE;
+
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -75,6 +78,8 @@ public class UwbTimesyncManagerTest {
     private ITimesyncCallbackListener mCallbackListener;
     @Mock
     private DeviceConfigFacade mDeviceConfigFacade;
+    @Mock
+    private UwbServiceCore mUwbServiceCore;
 
     private UwbTimesyncManager mUwbTimesyncManager;
     private MockitoSession mSession;
@@ -87,6 +92,8 @@ public class UwbTimesyncManagerTest {
                 .startMocking();
         when(ServiceManager.waitForDeclaredService(any())).thenReturn(null);
 
+        when(mUwbServiceCore.getAdapterState()).thenReturn(STATE_ENABLED_ACTIVE);
+        when(mUwbInjector.getUwbServiceCore()).thenReturn(mUwbServiceCore);
         when(mUwbInjector.getDeviceConfigFacade()).thenReturn(mDeviceConfigFacade);
 
         clearAddressCallbackMap();
@@ -244,6 +251,7 @@ public class UwbTimesyncManagerTest {
         // Mocking Fira specification params to be less than 2
         UwbServiceCore uwbServiceCore = mock(UwbServiceCore.class);
         when(mUwbInjector.getUwbServiceCore()).thenReturn(uwbServiceCore);
+        when(uwbServiceCore.getAdapterState()).thenReturn(STATE_ENABLED_INACTIVE);
         UwbMultichipData multichipData = mock(UwbMultichipData.class);
         when(mUwbInjector.getMultichipData()).thenReturn(multichipData);
         when(multichipData.getDefaultChipId()).thenReturn("defaultChipId");
