@@ -264,6 +264,7 @@ public class UwbShellCommand extends BasicShellCommandHandler {
             "enable-diagnostics-notification",
             "disable-diagnostics-notification",
             "take-bugreport",
+            "get-device-config",
     };
 
     @VisibleForTesting
@@ -2757,6 +2758,11 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                     });
                     return 0;
                 }
+                case "get-device-config": {
+                    pw.println("UWB Device Config:");
+                    pw.println(mDeviceConfig.toString());
+                    return 0;
+                }
                 default:
                     return handleDefaultCommands(cmd);
             }
@@ -3076,6 +3082,8 @@ public class UwbShellCommand extends BasicShellCommandHandler {
         pw.println("    Disable vendor diagnostics notification");
         pw.println("  take-bugreport");
         pw.println("    take bugreport through betterBug or alternatively bugreport manager");
+        pw.println("  get-device-config");
+        pw.println("    Displays all device config variables");
         pw.println("  simulate-app-state-change <package-name> foreground|background");
         pw.println("    Simulate app moving to foreground/background to test stack handling");
     }
