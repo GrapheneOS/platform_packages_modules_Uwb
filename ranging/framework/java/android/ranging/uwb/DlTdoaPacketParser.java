@@ -16,6 +16,14 @@
 
 package android.ranging.uwb;
 
+import static android.ranging.uwb.UwbConstants.DEFAULT_DLTDOA_CHANNEL_9;
+import static android.ranging.uwb.UwbConstants.DEFAULT_DLTDOA_RANGING_INTERVAL_250_MS;
+import static android.ranging.uwb.UwbConstants.DLTDOA_CHANNEL_5;
+import static android.ranging.uwb.UwbConstants.DLTDOA_RANGING_INTERVAL_100_MS;
+import static android.ranging.uwb.UwbConstants.DLTDOA_RANGING_INTERVAL_200_MS;
+import static android.ranging.uwb.UwbConstants.SLOT_DURATION_1MS_RSTU;
+import static android.ranging.uwb.UwbConstants.SLOT_DURATION_2MS_RSTU;
+
 import android.annotation.NonNull;
 
 import java.io.ByteArrayOutputStream;
@@ -74,6 +82,7 @@ public final class DlTdoaPacketParser {
     private static final int TAG_SESSION_ID = 0x9F;
 
     public static class FiraConfigData {
+        public Integer configId;
         public Integer sessionId;
         public Short channelNumber;
         public byte[] deviceMacAddress;
@@ -234,6 +243,36 @@ public final class DlTdoaPacketParser {
                         != FIRA_UWB_UNTRACKED_NAVIGATION_PROFILE_ID) {
                     throw new IllegalArgumentException(
                             "Invalid UWB Configuration Sub-Element header.");
+                }
+
+                int configId = payload[subElementDataOffset + 1] & 0xFF;
+                data.configId = configId;
+                switch (configId) {
+                    case 0 -> {
+                        data.channelNumber = (short) DEFAULT_DLTDOA_CHANNEL_9;
+                        data.slotDuration = SLOT_DURATION_2MS_RSTU;
+                        data.rangingDuration = (long) DEFAULT_DLTDOA_RANGING_INTERVAL_250_MS;
+                    }
+                    case 1 -> {
+                        data.channelNumber = (short) DEFAULT_DLTDOA_CHANNEL_9;
+                        data.slotDuration = SLOT_DURATION_1MS_RSTU;
+                        data.rangingDuration = (long) DLTDOA_RANGING_INTERVAL_200_MS;
+                    }
+                    case 2 -> {
+                        data.channelNumber = (short) DLTDOA_CHANNEL_5;
+                        data.slotDuration = SLOT_DURATION_1MS_RSTU;
+                        data.rangingDuration = (long) DLTDOA_RANGING_INTERVAL_200_MS;
+                    }
+                    case 3, 5, 7 -> {
+                        data.channelNumber = (short) DEFAULT_DLTDOA_CHANNEL_9;
+                        data.slotDuration = SLOT_DURATION_1MS_RSTU;
+                        data.rangingDuration = (long) DLTDOA_RANGING_INTERVAL_100_MS;
+                    }
+                    case 4, 6, 8 -> {
+                        data.channelNumber = (short) DLTDOA_CHANNEL_5;
+                        data.slotDuration = SLOT_DURATION_1MS_RSTU;
+                        data.rangingDuration = (long) DLTDOA_RANGING_INTERVAL_100_MS;
+                    }
                 }
 
                 int tagOffset = subElementDataOffset + FIRA_OOB_UWB_CONFIGURATION_HEADER_LENGTH;
