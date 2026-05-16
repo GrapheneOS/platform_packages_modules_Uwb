@@ -601,7 +601,8 @@ public class UwbCountryCode {
             stopFusedLocationManager();
             stopRetryRequest();
         }
-        if (!forceUpdate && Objects.equals(country, mCountryCode)) {
+        if (!forceUpdate && Objects.equals(country, mCountryCode)
+                && getCountryCodeStatus().orElse(-1) == STATUS_CODE_OK) {
             Log.i(TAG, "Ignoring already set country code: " + country);
             return new Pair<>(STATUS_CODE_OK, mCountryCode);
         }
