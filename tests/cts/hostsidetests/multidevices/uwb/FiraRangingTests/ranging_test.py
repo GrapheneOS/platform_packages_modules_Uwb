@@ -2380,8 +2380,8 @@ class RangingTest(uwb_base_test.UwbBaseTest):
                                        expect_to_succeed=False)
 
     for i in range(max_fira_ranging_sessions):
-      self.responder.stop_ranging(session=i)
-      self.initiator.stop_ranging(session=i)
+      self.responder.stop_ranging(session=i, timeout=30)
+      self.initiator.stop_ranging(session=i, timeout=30)
 
   def test_timesync_event(self):
     """Verifies timesync event callback.

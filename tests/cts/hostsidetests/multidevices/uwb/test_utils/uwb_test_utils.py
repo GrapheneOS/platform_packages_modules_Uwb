@@ -101,7 +101,7 @@ def verify_peer_found(ranging_dut: uwb_ranging_decorator.UwbRangingDecorator,
   """
   ranging_dut.ad.log.info("Look for peer: %s" % peer_addr)
   start_time = time.time()
-  while not ranging_dut.is_uwb_peer_found(peer_addr, session):
+  while not ranging_dut.is_uwb_peer_found(peer_addr, session, timeout=timeout):
     if time.time() - start_time > timeout:
       asserts.fail("UWB peer with address %s not found" % peer_addr)
   logging.info("Peer %s found in %s seconds", peer_addr,

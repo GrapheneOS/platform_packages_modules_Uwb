@@ -239,7 +239,7 @@ class UwbRangingDecorator():
     )
     self.verify_callback_received("ControleeRemoved", session)
 
-  def is_uwb_peer_found(self, addr: List[int], session: int = 0) -> bool:
+  def is_uwb_peer_found(self, addr: List[int], session: int = 0, timeout: int = CALLBACK_WAIT_TIME_SEC) -> bool:
     """Verifies if the UWB peer is found.
 
     Args:
@@ -249,7 +249,7 @@ class UwbRangingDecorator():
     Returns:
       True if peer is found, False if not.
     """
-    self.verify_callback_received("ReportReceived", session)
+    self.verify_callback_received("ReportReceived", session, timeout=timeout)
     return self.ad.uwb.isUwbPeerFound(self._callback_keys[session], addr)
 
   def get_distance_measurement(self,
