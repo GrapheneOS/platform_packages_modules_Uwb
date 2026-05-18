@@ -26,7 +26,6 @@ import static com.android.server.ranging.common.RangingUtils.macAddressToString;
 import android.bluetooth.BluetoothDevice;
 import android.ranging.RangingDevice;
 import android.ranging.SessionConfig;
-import android.ranging.ble.rssi.BleRssiRangingCapabilities;
 import android.ranging.ble.rssi.BleRssiRangingParams;
 import android.ranging.oob.DeviceHandle;
 import android.ranging.oob.OobInitiatorRangingConfig;
@@ -55,6 +54,7 @@ import java.util.Set;
 
 public class BleRssiConfigSelector extends ConfigurationManager.ConfigSelector {
     private static final String TAG = BleRssiConfigSelector.class.getSimpleName();
+    private static final String FAKE_BLE_ADDRESS = "00:00:00:00:00:00";
 
     private final SessionConfig mSessionConfig;
     private final OobInitiatorRangingConfig mOobConfig;
@@ -64,9 +64,8 @@ public class BleRssiConfigSelector extends ConfigurationManager.ConfigSelector {
     private @Nullable SelectedBleRssiConfig mSelectedConfig = null;
 
     public static boolean isCapableOfConfig(
-            @NonNull OobInitiatorRangingConfig oobConfig, BleRssiRangingCapabilities capabilities
-    ) {
-        if (capabilities == null) {
+            @NonNull OobInitiatorRangingConfig oobConfig, boolean isAvailable) {
+        if (!isAvailable) {
             Log.v(TAG, "Not capable of BLE RSSI");
             return false;
         }
@@ -82,13 +81,10 @@ public class BleRssiConfigSelector extends ConfigurationManager.ConfigSelector {
     }
 
     public BleRssiConfigSelector(
-            @NonNull SessionConfig sessionConfig,
-            @NonNull OobInitiatorRangingConfig oobConfig,
-            @Nullable BleRssiRangingCapabilities capabilities
-    ) {
+            @NonNull SessionConfig sessionConfig, @NonNull OobInitiatorRangingConfig oobConfig) {
         mSessionConfig = sessionConfig;
         mOobConfig = oobConfig;
-        mLocalAddress = capabilities.getBluetoothAddress();
+        mLocalAddress = FAKE_BLE_ADDRESS;
         mPeerAddresses = HashBiMap.create();
     }
 

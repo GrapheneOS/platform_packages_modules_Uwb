@@ -235,7 +235,7 @@ public class RangingInjector {
             case RangingTechnology.RTT -> new RttConfigSelector(
                     sessionConfig, oobConfig, capabilities.getRttRangingCapabilities());
             case RangingTechnology.RSSI -> new BleRssiConfigSelector(
-                    sessionConfig, oobConfig, capabilities.getBleRssiCapabilities());
+                    sessionConfig, oobConfig);
             case RangingTechnology.RTT_STATION -> new RttStationConfigSelector(
                     sessionConfig, oobConfig, capabilities.getRttStationRangingCapabilities());
             case RangingTechnology.WIFI_PD -> new WifiPdConfigSelector(

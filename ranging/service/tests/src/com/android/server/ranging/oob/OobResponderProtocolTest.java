@@ -28,7 +28,6 @@ import android.net.MacAddress;
 import android.ranging.RangingCapabilities;
 import android.ranging.RangingManager;
 import android.ranging.ble.cs.BleCsRangingCapabilities;
-import android.ranging.ble.rssi.BleRssiRangingCapabilities;
 import android.ranging.uwb.UwbRangingCapabilities;
 import android.ranging.wifi.pd.WifiPdRangingCapabilities;
 import android.ranging.wifi.rtt.RttRangingCapabilities;
@@ -114,8 +113,6 @@ public class OobResponderProtocolTest {
                 .setMaxSupportedBandwidth(3) // Corresponds to WifiBandwidth.BW_80
                 .setMaxSupportedRxChain(4).build();
 
-        final BleRssiRangingCapabilities rssiCap = new BleRssiRangingCapabilities(FAKE_BLE_ADDRESS);
-
         final RttStationRangingCapabilities wifiStaCap = new RttStationRangingCapabilities.Builder()
                 .setSupportedSecurity(2).build();
 
@@ -130,7 +127,6 @@ public class OobResponderProtocolTest {
                 .addCapabilities(uwbCap)
                 .addCapabilities(csCap)
                 .addCapabilities(wifiNanCap)
-                .addCapabilities(rssiCap)
                 .addCapabilities(wifiStaCap)
                 .addCapabilities(wifiPdCap)
                 .addAvailability(RangingManager.UWB, RangingCapabilities.ENABLED)
