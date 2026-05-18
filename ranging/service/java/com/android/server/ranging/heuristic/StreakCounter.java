@@ -108,7 +108,8 @@ public class StreakCounter {
 
     public StreakCounter(TechnologyConfig config, Executor executor, RangingInjector injector) {
         mStreaks = new CopyOnWriteArrayList<>();
-        mIntervalTimeoutDuration = config.getRangingInterval();
+        Duration rangingInterval = config.getRangingInterval();
+        mIntervalTimeoutDuration = rangingInterval.plus(rangingInterval.dividedBy(20));
         mIntervalTimeout = new TimeoutListener(() ->
                 mStreaks.forEach(streak ->
                         streak.onHeuristicUpdated(streak.nextStreak(Streak::failure))),
