@@ -1954,7 +1954,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
                      session)
 
     data = [0x11, 0x22]
-    if not self.initiator.fira_send_logical_link_data(session, data):
+    if not self.initiator.fira_send_logical_link_data(session, self.responder_addr, data):
         asserts.fail("Initiator: Failed to send logical link data for session %s: %s",
                      session, data)
 
@@ -1968,7 +1968,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     if not self.responder.fira_get_logical_link_params(session):
         asserts.fail("Responder: Failed to get logical link parameters for session %s", session)
     data = [0x44, 0x88]
-    if not self.responder.fira_send_logical_link_data(session, data):
+    if not self.responder.fira_send_logical_link_data(session, self.initiator_addr, data):
         asserts.fail("Responder: Failed to send logical link data for session %s: %s",
                      session, data)
 
@@ -2181,7 +2181,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
 
     #data = [0x11, 0x22]
     data = [random.randint(0, 255) for _ in range(max_data_size - 10)]
-    if not self.initiator.fira_send_logical_link_data(session, data):
+    if not self.initiator.fira_send_logical_link_data(session, self.responder_addr, data):
         asserts.fail("Initiator: Failed to send logical link data for session %s: %s",
                      session, data)
 
@@ -2200,7 +2200,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
         asserts.fail("Responder: Failed to query logical link max data size for session %s",
                        session)
     data = [random.randint(0, 255) for _ in range(max_data_size - 10)]
-    if not self.responder.fira_send_logical_link_data(session, data):
+    if not self.responder.fira_send_logical_link_data(session, self.initiator_addr, data):
         asserts.fail("Responder: Failed to send logical link data for session %s: %s",
                      session, data)
 
