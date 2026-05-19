@@ -158,6 +158,41 @@ class UwbRangingDecorator():
         self.log.error("Failed to send logical link data for session %s: %s", session, str(e))
         return False
 
+  def fira_prepare_receive_logical_link_data_batch(self, session: int, count: int):
+    """Prepares to receive a batch of logical link data.
+
+    Args:
+        session: The ranging session ID.
+        count: The expected number of packets.
+    """
+    self.ad.uwb.prepareReceiveLogicalLinkDataBatch(self._callback_keys[session], count)
+
+  def fira_wait_for_receive_logical_link_data_batch(self, session: int, timeout_ms: int) -> int:
+    """Waits for a batch of logical link data to be received.
+
+    Args:
+        session: The ranging session ID.
+        timeout_ms: Timeout in milliseconds.
+
+    Returns:
+        The timestamp when the last packet was received.
+    """
+    return self.ad.uwb.waitForReceiveLogicalLinkDataBatch(self._callback_keys[session], timeout_ms)
+
+  def fira_send_logical_link_data_batch(self, session: int, peer_address: list, count: int, size: int) -> int:
+    """Sends a batch of data over UWB logical link.
+
+    Args:
+        session: The ranging session ID.
+        peer_address: The address of the peer device.
+        count: The number of packets to send.
+        size: The size of each packet.
+
+    Returns:
+        The start timestamp of the batch send.
+    """
+    return self.ad.uwb.sendLogicalLinkDataBatch(self._callback_keys[session], peer_address, count, size)
+
   def fira_send_bypass_data(self, session: int, address: list, data: bytes) -> bool:
     """Sends bypass data to a specific device in a FIRA ranging session.
 
@@ -387,6 +422,7 @@ class UwbRangingDecorator():
       session: ranging session.
       timeout: timeout for stop to complete.
     """
+    self.clear_ranging_session_callback_events(session)
     self.ad.uwb.stopRangingSession(self._callback_keys[session])
     self.verify_callback_received("Stopped", session, timeout)
 
@@ -398,6 +434,7 @@ class UwbRangingDecorator():
     """
     if session not in self._callback_keys:
       return
+    self.clear_ranging_session_callback_events(session)
     self.ad.uwb.closeRangingSession(self._callback_keys[session])
     self.verify_callback_received("Closed", session)
     self._callback_keys.pop(session, None)

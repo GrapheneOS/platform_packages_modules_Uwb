@@ -211,6 +211,71 @@ public class UwbManagerSnippet implements Snippet {
         public UwbAddress uwbAddress;
         public byte[] dataReceived;
         public int mConnectId;
+        public int mDeviceRole = -1;
+        public int mSessionType = -1;
+
+        private final Object mDataReceivedLock = new Object();
+        private int mExpectedPackets = 0;
+        private int mReceivedPacketsCount = 0;
+        private long mLastPacketTime = 0;
+
+        private final Object mDataSentLock = new Object();
+        private boolean mDataSentPending = false;
+        private int mDataSentStatus = 0;
+        public boolean mBatchSendActive = false;
+
+        public void prepareReceiveBatch(int count) {
+            synchronized(mDataReceivedLock) {
+                mExpectedPackets = count;
+                mReceivedPacketsCount = 0;
+                mLastPacketTime = 0;
+            }
+        }
+
+        public long waitForReceiveBatch(long timeoutMs)
+                throws UwbManagerSnippetException, InterruptedException {
+            synchronized(mDataReceivedLock) {
+                long startTime = System.currentTimeMillis();
+                long remaining = timeoutMs;
+                while (mReceivedPacketsCount < mExpectedPackets && remaining > 0) {
+                    mDataReceivedLock.wait(remaining);
+                    remaining = timeoutMs - (System.currentTimeMillis() - startTime);
+                }
+                if (mReceivedPacketsCount < mExpectedPackets) {
+                     throw new UwbManagerSnippetException(
+                             "Timed out waiting for batch receive. Expected: "
+                             + mExpectedPackets + ", Received: " + mReceivedPacketsCount);
+                }
+                return mLastPacketTime;
+            }
+        }
+
+        public void setPendingDataSent() {
+            synchronized(mDataSentLock) {
+                mDataSentPending = true;
+                mDataSentStatus = 0;
+            }
+        }
+
+        public void waitForDataSent(long timeoutMs)
+                throws UwbManagerSnippetException, InterruptedException {
+            synchronized(mDataSentLock) {
+                long startTime = System.currentTimeMillis();
+                long remaining = timeoutMs;
+                while (mDataSentPending && remaining > 0) {
+                    mDataSentLock.wait(remaining);
+                    remaining = timeoutMs - (System.currentTimeMillis() - startTime);
+                }
+                if (mDataSentPending) {
+                    throw new UwbManagerSnippetException(
+                            "Timed out waiting for onDataSent callback");
+                }
+                if (mDataSentStatus != 0) {
+                    throw new UwbManagerSnippetException(
+                            "Data send failed with reason: " + mDataSentStatus);
+                }
+            }
+        }
 
         RangingSessionCallback(String id, int events) {
             mId = id;
@@ -377,7 +442,14 @@ public class UwbManagerSnippet implements Snippet {
             Log.d(TAG + "RangingSessionCallback#onDataSent() called");
             uwbAddress = getComputedMacAddress(remoteDeviceAddress);
             persistableBundle = params;
-            handleEvent(Event.DataSent);
+            synchronized(mDataSentLock) {
+                mDataSentPending = false;
+                mDataSentStatus = 0;
+                mDataSentLock.notifyAll();
+            }
+            if (!mBatchSendActive) {
+                handleEvent(Event.DataSent);
+            }
         }
 
         @Override
@@ -387,7 +459,14 @@ public class UwbManagerSnippet implements Snippet {
             Log.d(TAG + "DataSendFailed reason " + String.valueOf(reason));
             uwbAddress = getComputedMacAddress(remoteDeviceAddress);
             persistableBundle = params;
-            handleEvent(Event.DataSendFailed, reason);
+            synchronized(mDataSentLock) {
+                mDataSentPending = false;
+                mDataSentStatus = reason;
+                mDataSentLock.notifyAll();
+            }
+            if (!mBatchSendActive) {
+                handleEvent(Event.DataSendFailed, reason);
+            }
         }
 
         @Override
@@ -401,7 +480,18 @@ public class UwbManagerSnippet implements Snippet {
               mConnectId = FiraLogicalLinkInfo.fromBundle(persistableBundle)
                     .getLogicalLinkConnectId();
             }
-            handleEvent(Event.DataReceived);
+            synchronized(mDataReceivedLock) {
+                if (mExpectedPackets > 0 && mReceivedPacketsCount < mExpectedPackets) {
+                    mReceivedPacketsCount++;
+                    if (mReceivedPacketsCount == mExpectedPackets) {
+                        mLastPacketTime = System.currentTimeMillis();
+                        mDataReceivedLock.notifyAll();
+                    }
+                }
+            }
+            if (mExpectedPackets == 0) {
+                handleEvent(Event.DataReceived);
+            }
         }
 
         @Override
@@ -884,6 +974,10 @@ public class UwbManagerSnippet implements Snippet {
         if (j.has("scheduleMode")) {
             builder.setScheduledMode(j.getInt("scheduleMode"));
         }
+        if (j.has("sessionDataTransferStatusNtfConfig")) {
+            builder.setSessionDataTransferStatusNtfConfig(
+                    j.getBoolean("sessionDataTransferStatusNtfConfig"));
+        }
         if (j.has("sessionId")) {
             builder.setSessionId(j.getInt("sessionId"));
         }
@@ -1089,6 +1183,12 @@ public class UwbManagerSnippet implements Snippet {
             throws Throwable {
         RangingSessionCallback rangingSessionCallback = new RangingSessionCallback(
                 callbackId, Event.EventAll.getType());
+        if (config.has("deviceRole")) {
+            rangingSessionCallback.mDeviceRole = config.getInt("deviceRole");
+        }
+        if (config.has("sessionType")) {
+            rangingSessionCallback.mSessionType = config.getInt("sessionType");
+        }
         FiraOpenSessionParams params = generateFiraOpenSessionParams(config);
         runWithShellPermission(() ->
                 mUwbManager.openRangingSession(
@@ -1353,6 +1453,47 @@ public class UwbManagerSnippet implements Snippet {
         }
 
         return Arrays.equals(expectedData, rangingSessionCallback.dataReceived);
+    }
+
+    @Rpc(description = "Prepare to receive a batch of logical link data")
+    public void prepareReceiveLogicalLinkDataBatch(String key, int count) {
+        RangingSessionCallback callback = sRangingSessionCallbackMap.get(key);
+        callback.prepareReceiveBatch(count);
+    }
+
+    @Rpc(description = "Wait for a batch of logical link data to be received")
+    public long waitForReceiveLogicalLinkDataBatch(String key, long timeoutMs) throws Throwable {
+        RangingSessionCallback callback = sRangingSessionCallbackMap.get(key);
+        return callback.waitForReceiveBatch(timeoutMs);
+    }
+
+    @Rpc(description = "Send a batch of data over UWB logical link")
+    public long sendLogicalLinkDataBatch(
+            String key, byte[] address, int count, int size) throws Throwable {
+        RangingSessionCallback callback = sRangingSessionCallbackMap.get(key);
+        PersistableBundle bundle = new FiraLogicalLinkInfo.Builder(
+                callback.mConnectId).build().toBundle();
+        UwbAddress uwbAddress = UwbAddress.fromBytes(address);
+
+        byte[] payload = new byte[size];
+        for (int i = 0; i < size; i++) {
+            payload[i] = (byte) (i & 0xff);
+        }
+
+        callback.mBatchSendActive = true;
+        long startTime = System.currentTimeMillis();
+        try {
+            for (int i = 0; i < count; i++) {
+                callback.setPendingDataSent();
+                runWithShellPermission(() ->
+                        callback.rangingSession.sendData(uwbAddress, bundle, payload));
+                // TODO: check whether we want to wait for data sent.
+                //callback.waitForDataSent(5000); // 5s timeout per packet
+            }
+        } finally {
+            callback.mBatchSendActive = false;
+        }
+        return startTime;
     }
 
     private JSONObject convertPersistableBundleToJson(PersistableBundle bundle)

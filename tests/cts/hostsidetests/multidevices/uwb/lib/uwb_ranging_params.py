@@ -377,6 +377,7 @@ class UwbRangingParams():
   session_type: int = FiraParamEnums.SESSION_TYPE_RANGING
   link_layer_mode: int = FiraParamEnums.LINK_LAYER_MODE_BYPASS
   range_data_ntf_config: int = FiraParamEnums.RANGE_DATA_NTF_CONFIG_ENABLE
+  session_data_transfer_status_ntf_config: bool = True
   rangingErrorStreakTimeoutMs: int = 10000
   schedule_mode: Optional[int] = None
   ranging_round_control: Optional[int] = None
@@ -417,6 +418,7 @@ class UwbRangingParams():
         "rangeDataNtfConfig": self.range_data_ntf_config,
         "linkLayerMode": self.link_layer_mode,
         "sessionType": self.session_type,
+        "sessionDataTransferStatusNtfConfig": self.session_data_transfer_status_ntf_config,
         "rangingErrorStreakTimeoutMs": self.rangingErrorStreakTimeoutMs
     }
     if self.destination_addresses is not None:
