@@ -421,6 +421,14 @@ public final class RangingSession implements AutoCloseable {
     @Override
     public void close() {
         stop();
+        mTransportHandles.values().forEach(transportHandle -> {
+            try {
+                transportHandle.close();
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to close transport handle", e);
+            }
+        });
+        mTransportHandles.clear();
     }
 
     /**

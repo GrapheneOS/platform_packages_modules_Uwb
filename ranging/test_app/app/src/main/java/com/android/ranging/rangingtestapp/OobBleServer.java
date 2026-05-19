@@ -109,6 +109,7 @@ public class OobBleServer implements TransportHandle {
                         mOobBleServerConnectionThread = new OobBleServerConnectionThread(socket);
                         mOobBleServerConnectionThread.start();
                         mSocketCountDownLatch.countDown();
+                        break;
                     }
                 } catch (IOException e) {
                     printLog("Failed to accept connection " + e);
@@ -141,6 +142,7 @@ public class OobBleServer implements TransportHandle {
                     }
                 } catch (IOException e) {
                     printLog("Failed to read data " + e);
+                    break;
                 }
             }
             printLog("Server connection thread interrupted");
