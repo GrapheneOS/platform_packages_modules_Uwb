@@ -115,6 +115,7 @@ public class OobBleClient implements TransportHandle {
                     }
                 } catch (IOException e) {
                     printLog("Failed to read data " + e);
+                    break;
                 }
             }
             printLog("Server connection thread interrupted");

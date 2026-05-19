@@ -68,6 +68,7 @@ public class BleConnectionCentralViewModel extends AndroidViewModel implements B
     private final MutableLiveData<List<String>> mConnectedDeviceAddresses = new MutableLiveData<>();
     private final MutableLiveData<GattState> mGattState = new MutableLiveData<>(GattState.DISCONNECTED);
     private String mTargetBtAddress = "";
+    private final Object mPsmLock = new Object();
     private CountDownLatch mPsmCountDownLatch = new CountDownLatch(1);
     private int mPsm = -1;
 
@@ -132,14 +133,23 @@ public class BleConnectionCentralViewModel extends AndroidViewModel implements B
 
     @Override
     public int waitForPsm() {
+        CountDownLatch latch;
+        synchronized (mPsmLock) {
+            latch = mPsmCountDownLatch;
+        }
         boolean success = false;
         try {
-            success = mPsmCountDownLatch.await(1, TimeUnit.MINUTES);
+            success = latch.await(1, TimeUnit.MINUTES);
         } catch (InterruptedException e) {
             printLog("Failed to wait for PSM" + e);
         }
         if (!success) printLog("Timed out waiting for PSM");
-        return mPsm;
+        synchronized (mPsmLock) {
+            int psm = mPsm;
+            mPsmCountDownLatch = new CountDownLatch(1);
+            mPsm = -1;
+            return psm;
+        }
     }
 
     void toggleScanConnect() {
@@ -219,9 +229,11 @@ public class BleConnectionCentralViewModel extends AndroidViewModel implements B
                     printLog("GATT characteristics changed: " + characteristic + ", data: "
                                  + Arrays.toString(data));
                     if (characteristic.getUuid().equals(Constants.OOB_PSM_CHARACTERISTICS)) {
-                        mPsm = ByteBuffer.wrap(data).getInt();
-                        printLog("Received PSM value " + mPsm);
-                        mPsmCountDownLatch.countDown();
+                        synchronized (mPsmLock) {
+                            mPsm = ByteBuffer.wrap(data).getInt();
+                            printLog("Received PSM value " + mPsm);
+                            mPsmCountDownLatch.countDown();
+                        }
                     }
                 }
             };
