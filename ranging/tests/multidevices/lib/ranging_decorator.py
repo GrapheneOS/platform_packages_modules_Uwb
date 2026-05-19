@@ -184,6 +184,40 @@ class RangingDecorator:
       )
     return event
 
+  def assert_ranging_technology_started(
+      self,
+      session_handle: str,
+      technology: RangingTechnology,
+      timeout_s: float = CALLBACK_WAIT_TIME_SEC,
+  ) -> CallbackEvent:
+    """Asserts that the technology started event is received before a timeout."""
+    event = self.assert_ranging_event_received(
+        session_handle, Event.STARTED, timeout_s
+    )
+    if event.data["technology"] != technology:
+      raise ValueError(
+          f"Expected technology {technology} to be started, but got"
+          f" {event.data['technology']}"
+    )
+    return event
+
+  def assert_ranging_technology_stopped(
+      self,
+      session_handle: str,
+      technology: RangingTechnology,
+      timeout_s: float = CALLBACK_WAIT_TIME_SEC,
+  ) -> CallbackEvent:
+    """Asserts that the technology stopped event is received before a timeout."""
+    event = self.assert_ranging_event_received(
+        session_handle, Event.STOPPED, timeout_s
+    )
+    if event.data["technology"] != technology:
+      raise ValueError(
+          f"Expected technology {technology} to be stopped, but got"
+          f" {event.data['technology']}"
+    )
+    return event
+
   def verify_received_data_from_peer_using_technologies(
       self,
       session_handle: str,

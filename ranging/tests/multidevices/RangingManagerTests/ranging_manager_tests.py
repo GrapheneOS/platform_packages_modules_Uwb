@@ -63,6 +63,8 @@ _TEST_CASES = [
     "test_one_to_one_wifi_pd_ranging_with_oob",
     "test_one_to_one_wifi_pd_ranging_with_auth",
     "test_dltdoa_start_stop",
+    "test_make_before_break_uwb_to_ble_rssi",
+    "test_make_before_break_ble_rssi_to_uwb",
 ]
 
 SERVICE_UUID = "0000fffb-0000-1000-8000-00805f9b34fc"
@@ -1691,6 +1693,250 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
 
     for tag in tags:
       tag.stop_ranging_and_assert_closed(SESSION_HANDLE)
+
+  #TODO: b/512715201 Add technology transitioning tests for uwb <> ble_cs
+  def test_make_before_break_uwb_to_ble_rssi(self):
+    """Verifies transition from SWAPPING to UWB_ONLY, back to SWAPPING, then ALT_ONLY."""
+    asserts.skip_if(
+        not self.responder.is_ranging_technology_supported(RangingTechnology.UWB),
+        f"UWB not supported by responder",
+    )
+    asserts.skip_if(
+        not self.initiator.is_ranging_technology_supported(RangingTechnology.UWB),
+        f"UWB not supported by initiator",
+    )
+    asserts.skip_if(
+        not self.responder.is_ranging_technology_supported(RangingTechnology.BLE_RSSI),
+        f"BLE RSSI not supported by responder",
+    )
+    asserts.skip_if(
+        not self.initiator.is_ranging_technology_supported(RangingTechnology.BLE_RSSI),
+        f"BLE RSSI not supported by initiator",
+    )
+
+    self._enable_bt()
+
+    try:
+        self._ble_connect()
+    except Exception as e:
+        asserts.skip("Failed to create ble connection", str(e))
+
+    oob_initiator_param_args = {
+      "peer_ids": [self.responder.id],
+      "ranging_mode": RangingMode.AUTO,
+      "ranging_technology_filter": [RangingTechnology.UWB, RangingTechnology.BLE_RSSI],
+    }
+    oob_responder_param_args = { "peer_id": self.initiator.id }
+    oob_initiator_param_args["peer_bluetooth_addresses"] = [self.responder.bt_addr]
+
+    initiator_preference = RangingPreference(
+        device_role=DeviceRole.INITIATOR,
+        ranging_params=OobInitiatorRangingParams(**oob_initiator_param_args),
+    )
+    responder_preference = RangingPreference(
+        device_role=DeviceRole.RESPONDER,
+        ranging_params=OobResponderRangingParams(**oob_responder_param_args),
+    )
+
+    session = RangingSession()
+    session.set_initiator(self.initiator, initiator_preference)
+    session.add_responder(self.responder, responder_preference)
+
+    try:
+      logging.info("Starting OOB session with UWB and BLE active to initialize transition engine...")
+      session.start_and_assert_opened()
+
+      # Step 1: Wait for STARTED events for both UWB and BLE RSSI (SWAPPING STATE)
+      started_techs = set()
+      for _ in range(2):
+        event = self.initiator.assert_ranging_event_received(session.handle, Event.STARTED)
+        started_techs.add(event.data["technology"])
+
+      asserts.assert_equal(
+          started_techs,
+          {RangingTechnology.UWB, RangingTechnology.BLE_RSSI},
+          "Expected both UWB and BLE_RSSI technologies to be started",
+      )
+
+      # Step 2: Flood decreasing UWB measurements to satisfy mOkToStopAlt threshold
+      # mOkToStopAlt threshold: Uwb count >= 4, Range <= 6.0m >= 2, derivative < 0 >= 2
+      logging.info("Flooding stable BLE RSSI to keep it active during UWB transition...")
+      ble_data_list = [{
+          "ranging_technology": RangingTechnology.BLE_RSSI,
+          "distance": {"measurement": 6.5, "confidence": 2},
+          "timestamp_millis": int(time.time() * 1000) + i * 500,
+      } for i in range(3)]
+      self.initiator.inject_ranging_data(session.handle, self.responder.id, ble_data_list)
+
+      logging.info("Flooding decreasing UWB measurements to trigger UWB_ONLY state...")
+      uwb_data_list = [{
+          "ranging_technology": RangingTechnology.UWB,
+          "distance": {"measurement": round(6.0 - i * 0.1, 1), "confidence": 2},
+          "timestamp_millis": int(time.time() * 1000) + i * 200,
+      } for i in range(25)]
+      self.initiator.inject_ranging_data(session.handle, self.responder.id, uwb_data_list)
+
+      # Expect BLE RSSI to be stopped (State -> UWB_ONLY)
+      asserts.assert_true(
+          self.initiator.verify_received_data_from_peer_using_technologies(
+              session.handle, self.responder.id, {RangingTechnology.UWB}
+          ),
+          "Initiator did not maintain UWB link in UWB_ONLY state",
+      )
+      self.initiator.assert_ranging_technology_stopped(session.handle, RangingTechnology.BLE_RSSI)
+
+      # Step 3: Flood increasing UWB measurements to satisfy mStartAlt threshold
+      # mStartAlt threshold: Uwb Range >= 6.0m >= 2, derivative > 0 >= 2
+      logging.info("Flooding increasing UWB distance trend (moving away) to restart BLE RSSI (SWAPPING)...")
+      uwb_data_list = [{
+          "ranging_technology": RangingTechnology.UWB,
+          "distance": {"measurement": round(6.0 + i * 0.1, 1), "confidence": 2},
+          "timestamp_millis": int(time.time() * 1000) + i * 200,
+      } for i in range(10)]
+      self.initiator.inject_ranging_data(session.handle, self.responder.id, uwb_data_list)
+
+      logging.info("Waiting for BLE RSSI to restart as device moves away...")
+      self.initiator.assert_ranging_technology_started(session.handle, RangingTechnology.BLE_RSSI)
+
+      # Step 4: Flood increasing BLE RSSI measurements and stop UWB injection to trigger ALT_ONLY
+      logging.info("Flooding BLE RSSI and letting UWB link time out to trigger ALT_ONLY state...")
+      ble_data_list = [{
+          "ranging_technology": RangingTechnology.BLE_RSSI,
+          "distance": {"measurement": round(7.5 + i * 0.5, 1), "confidence": 2},
+          "timestamp_millis": int(time.time() * 1000) + i * 500,
+      } for i in range(6)]
+      self.initiator.inject_ranging_data(session.handle, self.responder.id, ble_data_list)
+
+      # Expect UWB to be stopped (State -> ALT_ONLY)
+      asserts.assert_true(
+          self.initiator.verify_received_data_from_peer_using_technologies(
+              session.handle, self.responder.id, {RangingTechnology.BLE_RSSI}
+          ),
+          "Handover failed: Initiator did not transition to BLE RSSI tracking in ALT_ONLY",
+      )
+      self.initiator.assert_ranging_technology_stopped(session.handle, RangingTechnology.UWB)
+      logging.info("SWAPPING -> UWB_ONLY -> SWAPPING -> ALT_ONLY handover verified successfully.")
+
+    finally:
+      session.stop_and_assert_closed()
+      self._ble_disconnect()
+
+  def test_make_before_break_ble_rssi_to_uwb(self):
+    """Verifies BLE to UWB transition on approaching proximity."""
+    asserts.skip_if(
+        not self.responder.is_ranging_technology_supported(RangingTechnology.UWB),
+        f"UWB not supported by responder",
+    )
+    asserts.skip_if(
+        not self.initiator.is_ranging_technology_supported(RangingTechnology.UWB),
+        f"UWB not supported by initiator",
+    )
+    asserts.skip_if(
+        not self.responder.is_ranging_technology_supported(RangingTechnology.BLE_RSSI),
+        f"BLE RSSI not supported by responder",
+    )
+    asserts.skip_if(
+        not self.initiator.is_ranging_technology_supported(RangingTechnology.BLE_RSSI),
+        f"BLE RSSI not supported by initiator",
+    )
+
+    self._enable_bt()
+
+    try:
+        self._ble_connect()
+    except Exception as e:
+        asserts.skip("Failed to create ble connection", str(e))
+
+    oob_initiator_param_args = {
+      "peer_ids": [self.responder.id],
+      "ranging_mode": RangingMode.AUTO,
+      "ranging_technology_filter": [RangingTechnology.UWB, RangingTechnology.BLE_RSSI],
+    }
+    oob_responder_param_args = { "peer_id": self.initiator.id }
+    oob_initiator_param_args["peer_bluetooth_addresses"] = [self.responder.bt_addr]
+    oob_responder_param_args["peer_bluetooth_address"] = self.initiator.bt_addr
+
+    initiator_preference = RangingPreference(
+        device_role=DeviceRole.INITIATOR,
+        ranging_params=OobInitiatorRangingParams(**oob_initiator_param_args),
+    )
+    responder_preference = RangingPreference(
+        device_role=DeviceRole.RESPONDER,
+        ranging_params=OobResponderRangingParams(**oob_responder_param_args),
+    )
+
+    session = RangingSession()
+    session.set_initiator(self.initiator, initiator_preference)
+    session.add_responder(self.responder, responder_preference)
+
+    try:
+      logging.info("Starting OOB session with UWB and BLE active to initialize transition engine...")
+      session.start_and_assert_opened()
+
+      # Step 1: Wait for STARTED events for both UWB and BLE RSSI (SWAPPING STATE)
+      started_techs = set()
+      for _ in range(2):
+        event = self.initiator.assert_ranging_event_received(session.handle, Event.STARTED)
+        started_techs.add(event.data["technology"])
+
+      asserts.assert_equal(
+          started_techs,
+          {RangingTechnology.UWB, RangingTechnology.BLE_RSSI},
+          "Expected both UWB and BLE_RSSI technologies to be started",
+      )
+
+      # Step 2: Flood increasing BLE RSSI measurements to satisfy mOkToStopUWB threshold
+      logging.info("Flooding BLE RSSI measurements to trigger ALT_ONLY state...")
+      ble_data_list = [{
+          "ranging_technology": RangingTechnology.BLE_RSSI,
+          "distance": {"measurement": round(6.0 + i * 0.3, 1), "confidence": 2},
+          "timestamp_millis": int(time.time() * 1000) + i * 500,
+      } for i in range(10)]
+      self.initiator.inject_ranging_data(session.handle, self.responder.id, ble_data_list)
+
+      # Expect UWB to be stopped (State -> ALT_ONLY)
+      asserts.assert_true(
+          self.initiator.verify_received_data_from_peer_using_technologies(
+              session.handle, self.responder.id, {RangingTechnology.BLE_RSSI}
+          ),
+          "Initiator did not maintain BLE RSSI in ALT_ONLY state",
+      )
+      self.initiator.assert_ranging_technology_stopped(session.handle, RangingTechnology.UWB)
+
+      # Step 3: Simulate approaching proximity trend to trigger switch to UWB (SWAPPING state)
+      logging.info("Flooding decreasing BLE inputs to restart UWB...")
+      ble_data_list = [{
+          "ranging_technology": RangingTechnology.BLE_RSSI,
+          "distance": {"measurement": round(6.0 - i * 0.1, 1), "confidence": 2},
+          "timestamp_millis": int(time.time() * 1000) + i * 500,
+      } for i in range(8)]
+      self.initiator.inject_ranging_data(session.handle, self.responder.id, ble_data_list)
+
+      logging.info("Waiting for UWB to restart after BLE proximity trigger...")
+      self.initiator.assert_ranging_technology_started(session.handle, RangingTechnology.UWB)
+
+      # Step 4: Flood decreasing UWB measurements to satisfy mOkToStopAlt threshold
+      logging.info("Flooding decreasing UWB distance trend to trigger UWB_ONLY state...")
+      uwb_data_list = [{
+          "ranging_technology": RangingTechnology.UWB,
+          "distance": {"measurement": round(6.0 - i * 0.1, 1), "confidence": 2},
+          "timestamp_millis": int(time.time() * 1000) + i * 200,
+      } for i in range(51)]
+      self.initiator.inject_ranging_data(session.handle, self.responder.id, uwb_data_list)
+
+      # Expect BLE RSSI to be stopped (State -> UWB_ONLY)
+      asserts.assert_true(
+          self.initiator.verify_received_data_from_peer_using_technologies(
+              session.handle, self.responder.id, {RangingTechnology.UWB}
+          ),
+          "Handover failed: Initiator did not transition back to UWB on proximity recovery",
+      )
+      self.initiator.assert_ranging_technology_stopped(session.handle, RangingTechnology.BLE_RSSI)
+      logging.info("SWAPPING -> ALT_ONLY -> SWAPPING -> UWB_ONLY handover verified successfully.")
+
+    finally:
+      session.stop_and_assert_closed()
+      self._ble_disconnect()
 
 
 if __name__ == "__main__":
