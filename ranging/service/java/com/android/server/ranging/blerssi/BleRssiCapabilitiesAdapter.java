@@ -27,8 +27,6 @@ import android.bluetooth.BluetoothManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.ranging.RangingCapabilities;
-import android.ranging.ble.rssi.BleRssiRangingCapabilities;
-import android.util.Log;
 
 import com.android.server.ranging.CapabilitiesProvider;
 import com.android.server.ranging.CapabilitiesProvider.TechnologyAvailabilityListener;
@@ -77,17 +75,7 @@ public class BleRssiCapabilitiesAdapter extends CapabilitiesProvider.Capabilitie
 
     @Nullable
     @Override
-    public BleRssiRangingCapabilities getCapabilities() {
-        if (getAvailability() != ENABLED) return null;
-
-        try {
-            return new BleRssiRangingCapabilities(
-                    ((BluetoothManager) mContext.getSystemService(BluetoothManager.class))
-                            .getAdapter()
-                            .getAddress());
-        } catch (UnsupportedOperationException e) {
-            Log.e(TAG, "Failed to get ble rssi capabilities: " + e);
-            return null;
-        }
+    public RangingCapabilities.TechnologyCapabilities getCapabilities() {
+        return null;
     }
 }
