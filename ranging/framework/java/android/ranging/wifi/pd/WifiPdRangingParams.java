@@ -325,13 +325,18 @@ public final class WifiPdRangingParams implements Parcelable {
          * Builds the {@link WifiPdRangingParams} object.
          *
          * @return The built {@link WifiPdRangingParams} object.
-         * @throws IllegalStateException if required parameters are not set.
+         * @throws NullPointerException if required parameters are not set.
+         * @throws IllegalArgumentException if Device IK length is not 16 or password is empty.
          */
         @NonNull
         public WifiPdRangingParams build() {
             if (mPasnMode == AUTHENTICATED_PASN_MODE) {
                 Objects.requireNonNull(mPassword, "Password must be set for authenticated PASN.");
                 Objects.requireNonNull(mDeviceIk, "Device IK must be set for authenticated PASN.");
+                if (mDeviceIk.length != 16 || mPassword.isEmpty()) {
+                    throw new IllegalArgumentException("Device IK or password is invalid for "
+                            + "Authenticated PASN mode ");
+                }
             }
             return new WifiPdRangingParams(
                     mPeerMacAddress,
