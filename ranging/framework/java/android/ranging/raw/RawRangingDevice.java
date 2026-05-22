@@ -85,6 +85,7 @@ public final class RawRangingDevice implements Parcelable {
      *     <li> WiFi Rtt - 256 milliseconds if
      *     {@link RttRangingCapabilities#hasPeriodicRangingHardwareFeature()} is true, 512
      *     milliseconds otherwise. </li>
+     *     <li> WiFi PD - 256 milliseconds. </li>
      * </ul>
      */
     public static final int UPDATE_RATE_NORMAL = 1;
@@ -96,6 +97,7 @@ public final class RawRangingDevice implements Parcelable {
      *     <li> BLE RSSI - 3 seconds. </li>
      *     <li> BLE CS - 5 seconds. </li>
      *     <li> WiFi Rtt - 8192 milliseconds otherwise. </li>
+     *     <li> WiFi PD - 512 milliseconds. </li>
      * </ul>
      */
     public static final int UPDATE_RATE_INFREQUENT = 2;
@@ -112,6 +114,7 @@ public final class RawRangingDevice implements Parcelable {
      *     <li> WiFi Rtt - 128 milliseconds if
      *     {@link RttRangingCapabilities#hasPeriodicRangingHardwareFeature()} is true, 256
      *     milliseconds otherwise. </li>
+     *     <li> WiFi PD - 128 milliseconds. </li>
      * </ul>
      */
     public static final int UPDATE_RATE_FREQUENT = 3;

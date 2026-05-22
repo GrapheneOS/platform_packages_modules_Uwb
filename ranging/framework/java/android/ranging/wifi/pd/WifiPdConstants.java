@@ -27,9 +27,9 @@ import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_NORMAL;
  */
 public final class WifiPdConstants {
 
-    private static final int FREQUENT_INTERVAL_MS = 120;
-    private static final int NORMAL_INTERVAL_MS = 240;
-    private static final int INFREQUENT_INTERVAL_MS = 600;
+    private static final int FREQUENT_INTERVAL_MS = 128;
+    private static final int NORMAL_INTERVAL_MS = 256;
+    private static final int INFREQUENT_INTERVAL_MS = 512;
 
     public static final int IEEE_802_11MC = 0x1;
     public static final int IEEE_802_11AZ = 0x2;
