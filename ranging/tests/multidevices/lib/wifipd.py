@@ -33,7 +33,7 @@ class WifiPdRangingParams:
   """Class for Wifi PD ranging parameters."""
 
   peer_address: str
-  ranging_update_rate: RangingUpdateRate = RangingUpdateRate.AUTOMATIC
+  ranging_update_rate: RangingUpdateRate = RangingUpdateRate.INFREQUENT
   discovery_channel_frequency_mhz: int = 2437
   pasn_mode: PasnMode = PasnMode.UNAUTHENTICATED
   device_ik: bytes | None = None
