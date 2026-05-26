@@ -77,23 +77,41 @@ public class WifiMdnsPeripheralViewModel extends AndroidViewModel {
 
     public void startListening() {
         if (mServer != null) {
-            mServer.close();
+            mServer.shutdown();
             mServer = null;
         }
         printLog("Starting Wi-Fi MDNS server listening on port: " + mPort);
         mConnectedPeer.postValue("Waiting for connection...");
         mSocketState.postValue(SocketState.LISTENING);
-        mServer = new OobWifiMdnsServer(mPort, mLoggingListener, peerAddress -> {
-            printLog("Wi-Fi MDNS client connected from: " + peerAddress);
-            mConnectedPeer.postValue(peerAddress);
-            mSocketState.postValue(SocketState.CONNECTED);
-        });
+        mServer =
+                new OobWifiMdnsServer(
+                        mPort,
+                        mLoggingListener,
+                        new OobWifiMdnsServer.ConnectionListener() {
+                            @Override
+                            public void onConnected(String peerAddress) {
+                                printLog("Wi-Fi MDNS client connected from: " + peerAddress);
+                                mConnectedPeer.postValue(peerAddress);
+                                mSocketState.postValue(SocketState.CONNECTED);
+                            }
+
+                            @Override
+                            public void onClosed() {
+                                printLog("Wi-Fi MDNS connection lost/closed");
+                                mConnectedPeer.postValue("None");
+                                mSocketState.postValue(SocketState.DISCONNECTED);
+                                if (mServer != null) {
+                                    mServer.shutdown();
+                                    mServer = null;
+                                }
+                            }
+                        });
     }
 
     public void stopListening() {
         printLog("Stopping Wi-Fi MDNS socket listening");
         if (mServer != null) {
-            mServer.close();
+            mServer.shutdown();
             mServer = null;
         }
         mConnectedPeer.postValue("None");
@@ -104,7 +122,7 @@ public class WifiMdnsPeripheralViewModel extends AndroidViewModel {
     protected void onCleared() {
         super.onCleared();
         if (mServer != null) {
-            mServer.close();
+            mServer.shutdown();
             mServer = null;
         }
     }

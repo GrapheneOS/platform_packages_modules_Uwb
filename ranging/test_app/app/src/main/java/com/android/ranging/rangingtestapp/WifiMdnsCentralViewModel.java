@@ -81,30 +81,45 @@ public class WifiMdnsCentralViewModel extends AndroidViewModel {
 
     public void connect() {
         if (mClient != null) {
-            mClient.close();
+            mClient.shutdown();
             mClient = null;
         }
         printLog("Connecting Wi-Fi MDNS Client to: " + mPeerIp + ":" + mPort);
         mSocketState.postValue(SocketState.SCANNING);
-        mClient = new OobWifiMdnsClient(mPeerIp, mPort, mLoggingListener, success -> {
-            if (success) {
-                printLog("Wi-Fi MDNS connected successfully");
-                mSocketState.postValue(SocketState.CONNECTED);
-            } else {
-                printLog("Wi-Fi MDNS connection failed");
-                mSocketState.postValue(SocketState.DISCONNECTED);
-                if (mClient != null) {
-                    mClient.close();
-                    mClient = null;
-                }
-            }
-        });
+        mClient =
+                new OobWifiMdnsClient(
+                        mPeerIp,
+                        mPort,
+                        mLoggingListener,
+                        new OobWifiMdnsClient.ConnectionListener() {
+                            @Override
+                            public void onConnectionResult(boolean success) {
+                                if (success) {
+                                    printLog("Wi-Fi MDNS connected successfully");
+                                    mSocketState.postValue(SocketState.CONNECTED);
+                                } else {
+                                    printLog("Wi-Fi MDNS connection failed");
+                                    mSocketState.postValue(SocketState.DISCONNECTED);
+                                    if (mClient != null) {
+                                        mClient.shutdown();
+                                        mClient = null;
+                                    }
+                                }
+                            }
+
+                            @Override
+                            public void onClosed() {
+                                printLog("Wi-Fi MDNS connection lost/closed");
+                                mSocketState.postValue(SocketState.DISCONNECTED);
+                                mClient = null;
+                            }
+                        });
     }
 
     public void disconnect() {
         printLog("Disconnecting Wi-Fi MDNS Link");
         if (mClient != null) {
-            mClient.close();
+            mClient.shutdown();
             mClient = null;
         }
         mSocketState.postValue(SocketState.DISCONNECTED);
@@ -114,7 +129,7 @@ public class WifiMdnsCentralViewModel extends AndroidViewModel {
     protected void onCleared() {
         super.onCleared();
         if (mClient != null) {
-            mClient.close();
+            mClient.shutdown();
             mClient = null;
         }
     }

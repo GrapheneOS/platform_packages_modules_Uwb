@@ -46,6 +46,8 @@ public class OobWifiMdnsClient implements TransportHandle {
 
     public interface ConnectionListener {
         void onConnectionResult(boolean success);
+
+        default void onClosed() {}
     }
 
     public OobWifiMdnsClient(
@@ -171,11 +173,18 @@ public class OobWifiMdnsClient implements TransportHandle {
                     if (mReceiveCallback != null) mReceiveCallback.onClose();
                 });
             }
+            if (mListener != null) {
+                mListener.onClosed();
+            }
         }
     }
 
     @Override
     public void close() {
+        // No-op to prevent system RangingSession from tearing down our persistent OOB link.
+    }
+
+    public void shutdown() {
         mThread.interrupt();
         try {
             if (mSocket != null) mSocket.close();

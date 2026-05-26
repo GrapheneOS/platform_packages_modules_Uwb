@@ -47,6 +47,8 @@ public class OobWifiMdnsServer implements TransportHandle {
 
     public interface ConnectionListener {
         void onConnected(String peerAddress);
+
+        default void onClosed() {}
     }
 
     public OobWifiMdnsServer(
@@ -204,11 +206,18 @@ public class OobWifiMdnsServer implements TransportHandle {
                     if (mReceiveCallback != null) mReceiveCallback.onClose();
                 });
             }
+            if (mListener != null) {
+                mListener.onClosed();
+            }
         }
     }
 
     @Override
     public void close() {
+        // No-op to prevent system RangingSession from tearing down our persistent OOB link.
+    }
+
+    public void shutdown() {
         mServerThread.interrupt();
         try {
             if (mServerSocket != null) mServerSocket.close();
