@@ -37,4 +37,5 @@ java_library {
     apex_available: [
         "com.android.uwb",
     ],
+    jarjar_rules: ":uwb-jarjar-rules",
 }
