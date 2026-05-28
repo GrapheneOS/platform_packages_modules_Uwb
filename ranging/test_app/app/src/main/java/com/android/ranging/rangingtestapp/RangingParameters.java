@@ -106,6 +106,7 @@ public class RangingParameters {
         WIFI_NAN_RTT(RangingManager.WIFI_NAN_RTT),
         WIFI_STA_RTT(RangingManager.WIFI_STA_RTT),
         WIFI_PD(RangingManager.WIFI_PD),
+        LOCATION(6),
         OOB(1000);
         public final int technology;
         Technology(int technology) {

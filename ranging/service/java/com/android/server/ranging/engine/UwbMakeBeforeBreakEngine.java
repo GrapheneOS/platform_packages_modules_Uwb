@@ -49,9 +49,6 @@ import java.util.concurrent.Executor;
  */
 public class UwbMakeBeforeBreakEngine implements RangingEngine {
     private static final String TAG = UwbMakeBeforeBreakEngine.class.getSimpleName();
-    /** Distance in meters where the transitioning should occur. */
-    private static final Range<Double> SWAP_THRESHOLD = Range.closed(6.0, 8.0);
-
     /**
      * How long to wait after starting a technology before it is deemed to have failed.
      */
@@ -69,6 +66,7 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
     private static final Duration NO_DATA_TIMEOUT = Duration.ofSeconds(10);
 
     private final RangingTechnology mAlt;
+    private final Range<Double> mSwapThreshold;
     private final EngineListener mListener;
     private final Executor mExecutor;
     private final RangingInjector mInjector;
@@ -102,6 +100,12 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
             @NonNull Executor executor, @NonNull RangingInjector injector
     ) {
         mAlt = alternate;
+        // TODO: Refactor to support a true 3-state make-before-break transition engine
+        //  (UWB <-> CS <-> FLP) with dedicated thresholds for each transition as the user approaches/recedes:
+        //   - FLP active state: Distance > 15.0m (fallback to CS as user approaches closer)
+        //   - CS active state: Distance 6.0m - 15.0m (fallback to UWB as user approaches closer)
+        //   - UWB active state: Distance < 6.0m (best proximity ranging)
+        mSwapThreshold = Range.closed(6.0, 8.0);
         mListener = listener;
         mExecutor = executor;
         mInjector = injector;
@@ -146,7 +150,7 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
         mStartUwb = mEventFactory.whenAll(
                 mAltStreakCounter
                         .count(new RawRangeMeters(mExecutor)
-                                .threshold(range -> range <= SWAP_THRESHOLD.upperEndpoint()))
+                                .threshold(range -> range <= mSwapThreshold.upperEndpoint()))
                         .threshold(count -> count >= 2),
                 mAltStreakCounter
                         .count(new DerivativeEstimator(0.4, mExecutor).threshold(d -> d < 0))
@@ -155,7 +159,7 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
                 mUwbStreakCounter.count().threshold(count -> count >= 4),
                 mUwbStreakCounter
                         .count(new RawRangeMeters(mExecutor)
-                                .threshold(range -> range <= SWAP_THRESHOLD.lowerEndpoint()))
+                                .threshold(range -> range <= mSwapThreshold.lowerEndpoint()))
                         .threshold(count -> count >= 2),
                 mUwbStreakCounter
                         .count(new DerivativeEstimator(0.4, mExecutor).threshold(d -> d < 0))
@@ -165,7 +169,7 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
         mStartAlt = mEventFactory.whenAll(
                 mUwbStreakCounter
                         .count(new RawRangeMeters(mExecutor)
-                                .threshold(range -> range >= SWAP_THRESHOLD.lowerEndpoint()))
+                                .threshold(range -> range >= mSwapThreshold.lowerEndpoint()))
                         .threshold(count -> count >= 2),
                 mUwbStreakCounter
                         .count(new DerivativeEstimator(0.4, mExecutor).threshold(d -> d > 0))
@@ -174,7 +178,7 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
                 mAltStreakCounter.count().threshold(count -> count >= 4),
                 mAltStreakCounter
                         .count(new RawRangeMeters(mExecutor)
-                                .threshold(range -> range >= SWAP_THRESHOLD.upperEndpoint()))
+                                .threshold(range -> range >= mSwapThreshold.upperEndpoint()))
                         .threshold(count -> count >= 2),
                 mAltStreakCounter
                         .count(new DerivativeEstimator(0.4, mExecutor).threshold(d -> d > 0))

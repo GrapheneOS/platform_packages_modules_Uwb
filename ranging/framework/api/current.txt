@@ -189,6 +189,7 @@ package android.ranging {
     method @NonNull public void unregisterCapabilitiesCallback(@NonNull android.ranging.RangingManager.RangingCapabilitiesCallback);
     field public static final int BLE_CS = 1; // 0x1
     field public static final int BLE_RSSI = 3; // 0x3
+    field @FlaggedApi("com.android.ranging.flags.ranging_location_enabled") public static final int LOCATION = 6; // 0x6
     field public static final int UWB = 0; // 0x0
     field public static final int WIFI_NAN_RTT = 2; // 0x2
     field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int WIFI_PD = 5; // 0x5

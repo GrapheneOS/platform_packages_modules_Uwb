@@ -28,6 +28,8 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.AttributionSource;
 import android.content.Context;
+import android.location.Location;
+import android.location.LocationManager;
 import android.ranging.MotionState;
 import android.ranging.RangingCapabilities;
 import android.ranging.RangingConfig;
@@ -43,6 +45,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
+import com.android.server.ranging.RangingAdapter;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingServiceManager;
 import com.android.server.ranging.RangingTechnology;
@@ -55,6 +58,7 @@ import com.android.server.ranging.engine.RangingEngine.EngineListener;
 import com.android.server.ranging.engine.StaticRangingEngine;
 import com.android.server.ranging.engine.UwbBreakBeforeMakeEngine;
 import com.android.server.ranging.engine.UwbMakeBeforeBreakEngine;
+import com.android.server.ranging.location.LocationAdapter;
 import com.android.server.ranging.oob.OobController.ConnectionClosedException;
 import com.android.server.ranging.oob.OobController.OobConnection;
 import com.android.server.ranging.oob.OobInitiatorProtocol;
@@ -62,6 +66,8 @@ import com.android.server.ranging.oob.OobInitiatorProtocol.PeerCapabilities;
 import com.android.server.ranging.oob.packets.BleCsCapabilities;
 import com.android.server.ranging.oob.packets.Capabilities;
 import com.android.server.ranging.oob.packets.Configuration;
+import com.android.server.ranging.oob.packets.LocationUpdate;
+import com.android.server.ranging.oob.packets.Version;
 import com.android.server.ranging.oob.packets.MotionIndicator;
 import com.android.server.ranging.oob.packets.MotionNotification;
 import com.android.server.ranging.oob.packets.OobMessage;
@@ -119,6 +125,7 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
          */
         RangingEngine mEngine;
         PeerInfo mInfo;
+        private boolean mContinuousListenerStarted = false;
 
         OobPeer(OobConnection connection) {
             mDevice = connection.getHandle().getRangingDevice();
@@ -276,10 +283,15 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
 
                         // Start engine before calling session start to ensure the necessary
                         // initialization completed to interact with technology changes.
-                        mPeers.values().forEach(peer -> peer.mEngine.start(localConfigs));
-                        if (mPeers.values().stream().anyMatch(
-                                peer -> peer.mEngine instanceof UwbMakeBeforeBreakEngine)
-                        ) {
+                        boolean shouldLiveUntilClosedExplicitly = false;
+                        for (OobPeer peer : mPeers.values()) {
+                            peer.mEngine.start(localConfigs);
+                            startContinuousOobListener(peer);
+                            if (peer.mEngine instanceof UwbMakeBeforeBreakEngine) {
+                                shouldLiveUntilClosedExplicitly = true;
+                            }
+                        }
+                        if (shouldLiveUntilClosedExplicitly) {
                             OobInitiatorRangingSession.super
                                     .startAndKeepAliveUntilClosedExplicitly(localConfigs);
                         } else {
@@ -532,6 +544,8 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
                     mConfig, capabilities.getRttStationRangingCapabilities());
             case RangingTechnology.WIFI_PD -> WifiPdConfigSelector.isCapableOfConfig(
                     mConfig, capabilities.getWifiPdRangingCapabilities());
+            case RangingTechnology.LOCATION ->
+                    capabilities.isTechnologyEnabled(RangingManager.LOCATION);
         };
     }
 
@@ -595,6 +609,70 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
     protected void reportPeerMotion(
             @NonNull RangingDevice peer, @NonNull MotionState motion) {
         mSessionListener.onMotionReceived(peer, motion);
+    }
+
+    @Override
+    protected void reportLocalLocationChanged(
+            @NonNull RangingDevice peerDevice, @NonNull LocationUpdate update) {
+        synchronized (mPeers) {
+            OobPeer peer = mPeers.get(peerDevice);
+            if (peer != null && peer.mConnection != null) {
+                Log.v(TAG, "Initiator sending LocationUpdate over OOB to peer " + peerDevice);
+                peer.mConnection.sendData(update.toBytes());
+            }
+        }
+    }
+
+    private final void startContinuousOobListener(OobPeer peer) {
+        if (peer.mContinuousListenerStarted) {
+            Log.v(TAG, "Continuous listener already started for peer " + peer.mDevice);
+            return;
+        }
+        peer.mContinuousListenerStarted = true;
+        startContinuousOobListenerInternal(peer);
+    }
+
+    private final void startContinuousOobListenerInternal(OobPeer peer) {
+        if (peer.mConnection == null) {
+            return;
+        }
+        peer.mConnection.receiveData().addCallback(new FutureCallback<byte[]>() {
+            @Override
+            public void onSuccess(byte[] data) {
+                OobMessage message;
+                try {
+                    message = OobMessage.fromBytes(data);
+                } catch (Exception e) {
+                    Log.e(TAG, "Error parsing dynamic OOB message", e);
+                    startContinuousOobListenerInternal(peer);
+                    return;
+                }
+
+                Log.v(TAG, "Initiator received dynamic OOB message: " + message);
+                if (message instanceof LocationUpdate update) {
+                    forwardPeerLocationToAdapter(peer.mDevice, update);
+                }
+                // Yield to listen again
+                startContinuousOobListenerInternal(peer);
+            }
+
+            @Override
+            public void onFailure(@NonNull Throwable t) {
+                Log.w(TAG, "Continuous OOB listener failed for peer", t);
+            }
+        }, mOobExecutor);
+    }
+
+    private void forwardPeerLocationToAdapter(RangingDevice peerDevice, LocationUpdate update) {
+        synchronized (this) {
+            for (RangingAdapter adapter : mAdapters.values()) {
+                if (adapter instanceof LocationAdapter locationAdapter) {
+                    if (peerDevice.equals(locationAdapter.getPeerDevice())) {
+                        locationAdapter.handlePeerLocationUpdate(update);
+                    }
+                }
+            }
+        }
     }
 
     @Override

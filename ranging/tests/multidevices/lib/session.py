@@ -44,7 +44,7 @@ class RangingSession:
     self.preferences[responder.id] = preference
     return self
 
-  def start_and_assert_opened(self, start_responders: bool = True, check_responders: bool = True):
+  def start_and_assert_opened(self, start_responders: bool = True, check_responders: bool = True, timeout_s: float = 5.0):
     self.devices[self.initiator_id].start_ranging(self.handle, self.preferences[self.initiator_id])
 
     if start_responders:
@@ -54,11 +54,27 @@ class RangingSession:
     if self._is_using_oob():
       self._handle_oob_start_ranging()
 
-    self.devices[self.initiator_id].assert_ranging_event_received(self.handle, Event.OPENED)
+
+    self.devices[self.initiator_id].assert_ranging_event_received(self.handle, Event.OPENED, timeout_s)
 
     if check_responders:
       for id in self.responder_ids:
-        self.devices[id].assert_ranging_event_received(self.handle, Event.OPENED)
+        self.devices[id].assert_ranging_event_received(self.handle, Event.OPENED, timeout_s)
+
+    return self
+
+  def start_and_assert_open_failed(self, start_responders: bool = True, check_responders: bool = True):
+    self.devices[self.initiator_id].start_ranging(self.handle, self.preferences[self.initiator_id])
+
+    if start_responders:
+      for id in self.responder_ids:
+        self.devices[id].start_ranging(self.handle, self.preferences[id])
+
+    self.devices[self.initiator_id].assert_ranging_event_received(self.handle, Event.OPEN_FAILED)
+
+    if check_responders:
+      for id in self.responder_ids:
+        self.devices[id].assert_ranging_event_received(self.handle, Event.OPEN_FAILED)
 
     return self
 

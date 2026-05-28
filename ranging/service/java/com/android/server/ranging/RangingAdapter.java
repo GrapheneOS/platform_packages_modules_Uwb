@@ -18,6 +18,8 @@ package com.android.server.ranging;
 
 import android.annotation.Nullable;
 import android.content.AttributionSource;
+import android.location.Location;
+import com.android.server.ranging.oob.packets.LocationUpdate;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
@@ -126,5 +128,7 @@ public interface RangingAdapter {
         void onClosed(@InternalReason int reason);
 
         default void onRangingRoundsUpdateDtTagStatus(@NonNull byte[] rangingRoundIndexes) {}
+
+        default void onLocalLocationUpdate(@NonNull RangingDevice peer, @NonNull LocationUpdate update) {}
     }
 }

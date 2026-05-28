@@ -22,6 +22,7 @@ import static android.ranging.RangingManager.UWB;
 import static android.ranging.RangingManager.WIFI_NAN_RTT;
 import static android.ranging.RangingManager.WIFI_PD;
 import static android.ranging.RangingManager.WIFI_STA_RTT;
+import static android.ranging.RangingManager.LOCATION;
 
 import android.app.Dialog;
 import android.content.Context;
@@ -43,13 +44,15 @@ import java.util.List;
 public class MultiSelectDialogFragment extends DialogFragment {
 
     private static final HashBiMap<String, Integer> RANGING_TECH_STRING_TO_ID = HashBiMap.create(
-            ImmutableMap.of(
-                    "UWB", UWB,
-                    "BLE_CS", BLE_CS,
-                    "WIFI_NAN_RTT", WIFI_NAN_RTT,
-                    "BLE_RSSI", BLE_RSSI,
-                    "WIFI_STA_RTT", WIFI_STA_RTT,
-                    "WIFI_PD", WIFI_PD));
+            ImmutableMap.<String, Integer>builder()
+                    .put("UWB", UWB)
+                    .put("BLE_CS", BLE_CS)
+                    .put("WIFI_NAN_RTT", WIFI_NAN_RTT)
+                    .put("BLE_RSSI", BLE_RSSI)
+                    .put("WIFI_STA_RTT", WIFI_STA_RTT)
+                    .put("WIFI_PD", WIFI_PD)
+                    .put("LOCATION", LOCATION)
+                    .build());
     private MultiSelectDialogListener mListener;
     private List<Integer> mSelectedItems;
 

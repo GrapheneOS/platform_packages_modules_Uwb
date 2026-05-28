@@ -52,6 +52,9 @@ import com.android.server.ranging.common.NoOpRangingAdapter;
 import com.android.server.ranging.cs.CsAdapter;
 import com.android.server.ranging.cs.CsCapabilitiesAdapter;
 import com.android.server.ranging.cs.CsConfigSelector;
+import com.android.server.ranging.location.LocationAdapter;
+import com.android.server.ranging.location.LocationCapabilitiesAdapter;
+import com.android.server.ranging.location.LocationConfigSelector;
 import com.android.server.ranging.oob.OobController;
 import com.android.server.ranging.oob.packets.DeviceType;
 import com.android.server.ranging.rtt.RttAdapter;
@@ -193,6 +196,7 @@ public class RangingInjector {
                     : new NoOpRangingAdapter(RangingTechnology.RSSI, lock);
             case WIFI_PD -> new WifiPdAdapter(mContext, this, attributionSource, executor, lock,
                     config.getDeviceRole());
+            case LOCATION -> new LocationAdapter(mContext);
             default -> throw new IllegalArgumentException(
                     "Adapter does not exist for technology " + config.getTechnology());
         };
@@ -215,6 +219,8 @@ public class RangingInjector {
                 return new RttStationCapabilitiesAdapter(mContext, listener, this);
             case WIFI_PD:
                 return new WifiPdCapabilitiesAdapter(mContext, listener, this);
+            case LOCATION:
+                return new LocationCapabilitiesAdapter(mContext, listener, this);
             default:
                 throw new IllegalArgumentException(
                         "CapabilitiesAdapter does not exist for technology " + technology);
@@ -240,6 +246,7 @@ public class RangingInjector {
                     sessionConfig, oobConfig, capabilities.getRttStationRangingCapabilities());
             case RangingTechnology.WIFI_PD -> new WifiPdConfigSelector(
                     sessionConfig, oobConfig, capabilities.getWifiPdRangingCapabilities());
+            case RangingTechnology.LOCATION -> new LocationConfigSelector(sessionConfig, oobConfig);
         };
     }
 

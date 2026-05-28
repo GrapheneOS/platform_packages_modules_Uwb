@@ -30,8 +30,8 @@ import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.RangingManager;
 import android.ranging.RangingPreference;
-import android.ranging.oob.TransportHandle;
 import android.ranging.RangingSession;
+import android.ranging.oob.TransportHandle;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -214,8 +214,27 @@ class DistanceMeasurementManager {
                 printLog("Please connect the device over Gatt first");
                 return false;
             }
-            if (Technology.fromName(rangingTechnologyName).equals(Technology.BLE_CS)
-                 || Technology.fromName(rangingTechnologyName).equals(Technology.OOB)) {
+            boolean needBonding = false;
+            if (!mIsResponder) {
+                if (Technology.fromName(rangingTechnologyName).equals(Technology.BLE_CS)) {
+                    needBonding = true;
+                } else if (Technology.fromName(rangingTechnologyName).equals(Technology.OOB)) {
+                    ConfigurationParameters configParams =
+                            ConfigurationParameters.restoreInstance(
+                                    mActivity.getApplication(), mIsResponder);
+                    boolean deviceSupportsBleCs =
+                            getSupportedTechnologies().contains(Technology.BLE_CS.toString());
+                    boolean filterAllowsBleCs =
+                            configParams.oob.techFilter.isEmpty()
+                                    || configParams.oob.techFilter.contains(
+                                            Technology.BLE_CS.technology);
+                    if (deviceSupportsBleCs && filterAllowsBleCs) {
+                        needBonding = true;
+                    }
+                }
+            }
+
+            if (needBonding) {
                 if (mTargetDevice.getBondState() != BluetoothDevice.BOND_BONDED) {
                     printLog("Please bond the devices for channel sounding");
                     printLog("Bonded Devices: " + mActivity.getApplication()
@@ -233,35 +252,49 @@ class DistanceMeasurementManager {
         mSession = mRangingManager.createRangingSession(
                 Executors.newSingleThreadExecutor(), mRangingSessionCallback);
         // Don't block here to avoid making the UX unresponsive (especially for OOB handshaking)
-        mExecutor.execute(() -> {
-            RangingPreference rangingPreference = null;
-            if (mIsResponder) {
-                rangingPreference =
-                        RangingParameters.createResponderRangingPreference(
-                                mActivity.getApplication(), mBleConnection,
-                                mLoggingListener, rangingTechnologyName, freqName,
-                                ConfigurationParameters.restoreInstance(
-                                        mActivity.getApplication(), mIsResponder),
-                                duration, mTargetDevice, mTransportType,
-                                mWifiMdnsPort, mWifiMdnsTransportHandle);
-            } else {
-                rangingPreference =
-                        RangingParameters.createInitiatorRangingPreference(
-                                mActivity.getApplication(), mBleConnection,
-                                mLoggingListener, rangingTechnologyName, freqName,
-                                ConfigurationParameters.restoreInstance(
-                                        mActivity.getApplication(), mIsResponder),
-                                duration, mTargetDevice, mTransportType,
-                                mWifiMdnsPeerIp, mWifiMdnsPort, mWifiMdnsTransportHandle);
-            }
-            if (rangingPreference == null) {
-                printLog("Failed to start ranging session");
-                mCallback.onStartFail();
-                return;
-            }
-            mCancellationSignal.set(mSession.start(rangingPreference));
-            mHandler.postDelayed(mStartTimeoutRunnable, START_TIMEOUT_MILLIS);
-        });
+        mExecutor.execute(
+                () -> {
+                    RangingPreference rangingPreference = null;
+                    if (mIsResponder) {
+                        rangingPreference =
+                                RangingParameters.createResponderRangingPreference(
+                                        mActivity.getApplication(),
+                                        mBleConnection,
+                                        mLoggingListener,
+                                        rangingTechnologyName,
+                                        freqName,
+                                        ConfigurationParameters.restoreInstance(
+                                                mActivity.getApplication(), mIsResponder),
+                                        duration,
+                                        mTargetDevice,
+                                        mTransportType,
+                                        mWifiMdnsPort,
+                                        mWifiMdnsTransportHandle);
+                    } else {
+                        rangingPreference =
+                                RangingParameters.createInitiatorRangingPreference(
+                                        mActivity.getApplication(),
+                                        mBleConnection,
+                                        mLoggingListener,
+                                        rangingTechnologyName,
+                                        freqName,
+                                        ConfigurationParameters.restoreInstance(
+                                                mActivity.getApplication(), mIsResponder),
+                                        duration,
+                                        mTargetDevice,
+                                        mTransportType,
+                                        mWifiMdnsPeerIp,
+                                        mWifiMdnsPort,
+                                        mWifiMdnsTransportHandle);
+                    }
+                    if (rangingPreference == null) {
+                        printLog("Failed to start ranging session");
+                        mCallback.onStartFail();
+                        return;
+                    }
+                    mCancellationSignal.set(mSession.start(rangingPreference));
+                    mHandler.postDelayed(mStartTimeoutRunnable, START_TIMEOUT_MILLIS);
+                });
         return true;
     }
 
