@@ -25,6 +25,13 @@ class SlotDuration(IntEnum):
   MILLIS_2 = 2
 
 
+class LineOfSight(IntEnum):
+  """Class for Line of sight values."""
+  LOS = 0
+  NLOS = 1
+  LOS_UNDETERMINED = 0xFF
+
+
 @dataclasses.dataclass(kw_only=True)
 class UwbRangingParams:
   """Class for Uwb ranging parameters."""

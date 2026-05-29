@@ -1,15 +1,42 @@
 """Class for UWB ranging parameters for testing."""
 
 import dataclasses
-from enum import IntEnum
+import enum
+
 from typing import List
 
 from lib.uwb import SlotDuration
 
 
-class MeasurementVersion(IntEnum):
+@enum.unique
+class MeasurementVersion(enum.IntEnum):
   VERSION_1 = 1
   VERSION_2 = 2
+
+
+@enum.unique
+class MessageType(enum.IntEnum):
+  POLL_DTM = 0
+  RESPONSE_DTM = 1
+  FINAL_DTM = 2
+
+
+@enum.unique
+class CoordinateType(enum.IntEnum):
+  WGS84 = 0x00
+  RELATIVE = 0x01
+  WGS84_PLUS_Z_ELEMENT = 0x02
+  RELATIVE_PLUS_Z_ELEMENT = 0x03
+  RELATIVE_WITH_Z_GRAVITY_ALIGNED = 0x04
+  RELATIVE_WITH_Z_GRAVITY_ALIGNED_PLUS_Z_ELEMENT = 0x05
+  UNKNOWN = 0x7FFFFFFF
+
+
+@enum.unique
+class MovementExpectation(enum.IntEnum):
+  STATIONARY = 0
+  MOVABLE = 1
+  UNKNOWN = 2
 
 
 @dataclasses.dataclass(kw_only=True)

@@ -27,11 +27,14 @@ RELEASE_ID_REGEX = re.compile(r"\w+\.\d+\.\d+")
 class RangingBaseTest(base_test.BaseTestClass):
   """Base class for Uwb tests."""
 
+  def _min_number_of_devices(self) -> int:
+    return 2
+
   def setup_class(self):
     """Sets up the Android devices for Uwb test."""
     super().setup_class()
     self.android_devices = self.register_controller(
-        android_device, min_number=2
+        android_device, min_number=self._min_number_of_devices()
     )
     for ad in self.android_devices:
       ad.load_snippet("ranging", "com.google.snippet.ranging")

@@ -3,6 +3,7 @@ import dataclasses
 from enum import IntEnum, StrEnum
 from typing import Set, Dict
 from uuid import uuid4
+from lib.dltdoa import MessageType
 from lib.params import RangingPreference
 from lib.params import RawResponderRangingParams
 from lib.params import DeviceParams
@@ -32,6 +33,7 @@ class Event(StrEnum):
   OPEN_FAILED = "OPEN_FAILED"
   STARTED = "STARTED"
   DATA = "DATA"
+  DL_TDOA_MEASUREMENT = "DL_TDOA_MEASUREMENT"
   MOTION_RECEIVED = "MOTION_RECEIVED"
   STOPPED = "STOPPED"
   CLOSED = "CLOSED"
@@ -283,6 +285,38 @@ class RangingDecorator:
       return True
     except Exception:
       return False
+
+  def assert_received_dltdoa_message_type(
+      self,
+      session_handle: str,
+      anchor_address: bytes,
+      message_type: MessageType,
+      timeout_s: float = CALLBACK_WAIT_TIME_SEC,
+  ) -> CallbackEvent:
+    """Asserts that the anchor sends us measurement of the provided measurement type before a timeout.
+
+    Args:
+      session_handle: unique identifier for the ranging session.
+      anchor_address: MAC address of the anchor.
+      message_type: message type of the measurement.
+      timeout_s: timeout in seconds.
+
+    Returns:
+      The event
+
+    Throws:
+      CallbackHandlerTimeoutError if the expected event was not received.
+    """
+
+    def predicate(event):
+      return (
+          event.data["anchor_address"] == anchor_address and
+          event.data["message_type"] == message_type
+      )
+
+    handler = self._callback_events[session_handle]
+    return handler.waitForEvent(
+        Event.DL_TDOA_MEASUREMENT, predicate, timeout=timeout_s)
 
   def clear_ranging_sessions(self):
     """Stop all ranging sessions and clear callback events"""

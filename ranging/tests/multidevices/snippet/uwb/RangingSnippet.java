@@ -20,6 +20,12 @@ import android.app.UiAutomation;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.wifi.WifiManager;
+import android.os.Bundle;
+import android.ranging.DlTdoaMeasurement;
+import android.ranging.DlTdoaMeasurement.AnchorLocation;
+import android.ranging.DlTdoaMeasurement.RelativeLocation;
+import android.ranging.DlTdoaMeasurement.Wgs84Location;
+import android.ranging.DlTdoaMeasurement.ZElementExtension;
 import android.ranging.MotionState;
 import android.ranging.RangingCapabilities;
 import android.ranging.RangingData;
@@ -33,6 +39,7 @@ import android.ranging.raw.RawResponderRangingConfig;
 import android.ranging.uwb.UwbRangingCapabilities;
 import android.ranging.wifi.pd.WifiPdRangingCapabilities;
 import android.util.Log;
+import android.util.Range;
 
 import androidx.annotation.NonNull;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -59,6 +66,10 @@ import java.util.function.Supplier;
 
 public class RangingSnippet implements Snippet {
     private static final String TAG = "GenericRangingSnippet";
+
+    // workaround: stub value for NaN and Infinite in Bundle and JSON
+    private static final String NOT_A_FINITE_VALUE = "not_a_finite_value";
+
     private static final String LISTENER_CALLBACK_ID = "availabilityListenerCallbackId";
     private static final String LISTENER_CALLBACK_KEY = "availabilityListenerIsRegistered";
     private boolean isAvailabilityListenerRegistered = false;
@@ -114,6 +125,7 @@ public class RangingSnippet implements Snippet {
         OPEN_FAILED,
         STARTED,
         DATA,
+        DL_TDOA_MEASUREMENT,
         MOTION_RECEIVED,
         STOPPED,
         CLOSED,
@@ -196,6 +208,163 @@ public class RangingSnippet implements Snippet {
             SnippetEvent event = new SnippetEvent(mCallbackId, Event.STOPPED.toString());
             event.getData().putString("peer_id", peer.getUuid().toString());
             event.getData().putInt("technology", technology);
+            mEventCache.postEvent(event);
+        }
+
+        @Override
+        public void onDlTdoaResults(@NonNull RangingDevice anchor,
+                @NonNull DlTdoaMeasurement measurement) {
+            Log.d(TAG, "onDlTdoaResults");
+
+            SnippetEvent event = new SnippetEvent(mCallbackId,
+                    Event.DL_TDOA_MEASUREMENT.toString());
+
+            event.getData().putString("anchor_id", anchor.getUuid().toString());
+            event.getData().putByteArray(
+                    "anchor_address", anchor.getDlTdoaUwbAddress().getAddressBytes());
+            event.getData().putInt("measurement_version", measurement.getMeasurementVersion());
+            event.getData().putInt("message_type", measurement.getMessageType());
+            event.getData().putInt("message_control", measurement.getMessageControl());
+            event.getData().putBoolean("is_tx_timestamp_in_common_time_base",
+                    measurement.isTxTimestampInCommonTimeBase());
+            event.getData().putInt("block_index", measurement.getBlockIndex());
+            event.getData().putInt("round_index", measurement.getRoundIndex());
+            event.getData().putInt("nlos", measurement.getNlos());
+
+            Float aoaAzimuth = measurement.getAoaAzimuth();
+            if (Float.isFinite(aoaAzimuth)) {
+                event.getData().putFloat("aoa_azimuth", aoaAzimuth);
+            } else {
+                event.getData().putString("aoa_azimuth", NOT_A_FINITE_VALUE);
+            }
+
+            event.getData().putInt("aoa_azimuth_fom", measurement.getAoaAzimuthFom());
+
+            Float aoaElevation = measurement.getAoaElevation();
+            if (Float.isFinite(aoaElevation)) {
+                event.getData().putFloat("aoa_elevation", aoaElevation);
+            } else {
+                event.getData().putString("aoa_elevation", NOT_A_FINITE_VALUE);
+            }
+
+            event.getData().putInt("aoa_elevation_fom", measurement.getAoaElevationFom());
+            event.getData().putInt("rssi", measurement.getRssi());
+            event.getData().putByteArray("tx_timestamp", measurement.getTxTimestamp());
+            event.getData().putByteArray("rx_timestamp", measurement.getRxTimestamp());
+
+            Float anchorCfo = measurement.getAnchorCfo();
+            if (Float.isFinite(anchorCfo)) {
+                event.getData().putFloat("anchor_cfo", anchorCfo);
+            } else {
+                event.getData().putString("anchor_cfo", NOT_A_FINITE_VALUE);
+            }
+
+            Float cfo = measurement.getCfo();
+            if (Float.isFinite(cfo)) {
+                event.getData().putFloat("cfo", cfo);
+            } else {
+                event.getData().putString("cfo", NOT_A_FINITE_VALUE);
+            }
+
+            event.getData().putLong("initiator_reply_time", measurement.getInitiatorReplyTime());
+            event.getData().putLong("responder_reply_time", measurement.getResponderReplyTime());
+            event.getData().putInt("initiator_responder_tof",
+                    measurement.getInitiatorResponderTof());
+
+            AnchorLocation anchorLocation = measurement.getAnchorLocation();
+            event.getData().putBoolean("has_anchor_location", anchorLocation != null);
+            if (anchorLocation != null) {
+                Bundle anchorLocationBundle = new Bundle();
+                event.getData().putBundle("anchor_location", anchorLocationBundle);
+
+                anchorLocationBundle.putInt("coordinate_type", anchorLocation.getCoordinateType());
+                anchorLocationBundle.putByteArray("raw_bytes", anchorLocation.getRawBytes());
+
+                Wgs84Location wgs84Location = anchorLocation.getWgs84Location();
+                anchorLocationBundle.putBoolean("has_wgs84_location", wgs84Location != null);
+                if (wgs84Location != null) {
+                    Bundle wgs84LocationBundle = new Bundle();
+                    anchorLocationBundle.putBundle("wgs84_location", wgs84LocationBundle);
+
+                    wgs84LocationBundle.putDouble("latitude", wgs84Location.getLatitude());
+                    wgs84LocationBundle.putDouble("longitude", wgs84Location.getLongitude());
+                    wgs84LocationBundle.putDouble("altitude", wgs84Location.getAltitude());
+                }
+
+                RelativeLocation relativeLocation = anchorLocation.getRelativeLocation();
+                anchorLocationBundle.putBoolean("has_relative_location", relativeLocation != null);
+                if (relativeLocation != null) {
+                    Bundle relativeLocationBundle = new Bundle();
+                    anchorLocationBundle.putBundle("relative_location", relativeLocationBundle);
+
+                    relativeLocationBundle.putInt("x", relativeLocation.getX());
+                    relativeLocationBundle.putInt("y", relativeLocation.getY());
+                    relativeLocationBundle.putInt("z", relativeLocation.getZ());
+                }
+
+                ZElementExtension zElementExtension = anchorLocation.getZElementExtension();
+                anchorLocationBundle.putBoolean(
+                        "has_z_element_extension", zElementExtension != null);
+                if (zElementExtension != null) {
+                    Bundle zElementExtensionBundle = new Bundle();
+                    anchorLocationBundle.putBundle("z_element_extension", zElementExtensionBundle);
+
+                    double anchorFloorNumber = zElementExtension.getAnchorFloorNumber();
+                    if (Double.isFinite(anchorFloorNumber)) {
+                        zElementExtensionBundle.putDouble(
+                                "anchor_floor_number", anchorFloorNumber);
+                    } else {
+                        zElementExtensionBundle.putString(
+                                "anchor_floor_number", NOT_A_FINITE_VALUE);
+                    }
+
+                    zElementExtensionBundle.putBoolean(
+                            "is_anchor_floor_number_out_of_range",
+                            zElementExtension.isAnchorFloorNumberOutOfRange());
+                    zElementExtensionBundle.putInt("expected_to_move",
+                            zElementExtension.getExpectedToMove());
+
+                    double anchorHeightAboveFloor = zElementExtension.getAnchorHeightAboveFloor();
+                    if (Double.isFinite(anchorHeightAboveFloor)) {
+                        zElementExtensionBundle.putDouble(
+                                "anchor_height_above_floor", anchorHeightAboveFloor);
+                    } else {
+                        zElementExtensionBundle.putString(
+                                "anchor_height_above_floor", NOT_A_FINITE_VALUE);
+                    }
+
+                    zElementExtensionBundle.putBoolean(
+                            "is_anchor_height_above_floor_out_of_range",
+                            zElementExtension.isAnchorHeightAboveFloorOutOfRange());
+                    zElementExtensionBundle.putInt(
+                            "anchor_height_above_floor_uncertainty",
+                            zElementExtension.getAnchorHeightAboveFloorUncertainty());
+
+                    Range<Double> anchorHeightAboveFloorRange =
+                            zElementExtension.getAnchorHeightAboveFloorRange();
+                    zElementExtensionBundle.putBoolean(
+                            "has_anchor_height_above_floor_range",
+                            anchorHeightAboveFloorRange != null);
+                    if (anchorHeightAboveFloorRange != null) {
+                        Bundle anchorHeightAboveFloorRangeBundle = new Bundle();
+                        zElementExtensionBundle.putBundle(
+                                "anchor_height_above_floor_range",
+                                anchorHeightAboveFloorRangeBundle);
+
+                        anchorHeightAboveFloorRangeBundle.putDouble(
+                                "lower", anchorHeightAboveFloorRange.getLower());
+                        anchorHeightAboveFloorRangeBundle.putDouble(
+                                "upper", anchorHeightAboveFloorRange.getUpper());
+                    }
+                }
+            }
+
+            event.getData().putIntArray("active_ranging_rounds",
+                    measurement.getActiveRangingRoundIndexes()
+                            .stream().mapToInt(Integer::intValue).toArray());
+            event.getData().putBoolean("has_supercluster_id", measurement.hasSuperclusterId());
+            event.getData().putInt("supercluster_id", measurement.getSuperclusterId());
+
             mEventCache.postEvent(event);
         }
 
