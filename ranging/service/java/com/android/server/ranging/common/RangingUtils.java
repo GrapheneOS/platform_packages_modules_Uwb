@@ -220,6 +220,7 @@ public class RangingUtils {
                 case RTT -> bitset.setWifiNanRtt(true);
                 case RSSI -> bitset.setBleRssi(true);
                 case WIFI_PD -> bitset.setWifiPd(true);
+                case LOCATION -> bitset.setLocation(true);
                 case RTT_STATION -> {
                     continue;
                 }
@@ -235,6 +236,7 @@ public class RangingUtils {
         if (bitset.getWifiNanRtt()) technologies.add(RangingTechnology.RTT);
         if (bitset.getBleRssi()) technologies.add(RangingTechnology.RSSI);
         if (bitset.getWifiPd()) technologies.add(RangingTechnology.WIFI_PD);
+        if (bitset.getLocation()) technologies.add(RangingTechnology.LOCATION);
         return technologies;
     }
 

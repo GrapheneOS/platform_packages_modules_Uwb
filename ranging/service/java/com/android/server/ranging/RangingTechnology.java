@@ -29,6 +29,7 @@ import com.android.server.ranging.rtt.RttStationCapabilitiesAdapter;
 import com.android.server.ranging.uwb.UwbCapabilitiesAdapter;
 import com.android.server.ranging.wifipd.WifiPdCapabilitiesAdapter;
 
+import com.android.server.ranging.location.LocationCapabilitiesAdapter;
 import com.google.common.collect.ImmutableList;
 
 import java.util.BitSet;
@@ -43,7 +44,8 @@ public enum RangingTechnology {
     RTT(2), // Wifi NAN RTT 802.11mc
     RSSI(3), // BLE RSSI.
     RTT_STATION(4), // WiFi RTT 802.11mc
-    WIFI_PD(5); // WiFi PD
+    WIFI_PD(5), // WiFi PD
+    LOCATION(6); // Fused Location Provider (FLP)
 
     public static final ImmutableList<RangingTechnology> TECHNOLOGIES =
             ImmutableList.copyOf(RangingTechnology.values());
@@ -94,6 +96,8 @@ public enum RangingTechnology {
                 return RttStationCapabilitiesAdapter.isSupported(context, injector);
             case WIFI_PD:
                 return WifiPdCapabilitiesAdapter.isSupported(context, injector);
+            case LOCATION:
+                return LocationCapabilitiesAdapter.isSupported(context, injector);
             default:
                 return false;
         }

@@ -24,6 +24,7 @@ class RangingTechnology(IntEnum):
   BLE_RSSI = 3
   WIFI_STA_RTT = 4
   WIFI_PD = 5
+  LOCATION = 6
 
 
 class Event(StrEnum):

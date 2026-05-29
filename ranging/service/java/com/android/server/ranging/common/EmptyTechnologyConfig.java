@@ -55,7 +55,7 @@ public class EmptyTechnologyConfig implements ConfigurationManager.TechnologyCon
 
     @Override
     public Duration getRangingInterval() {
-        return null;
+        return Duration.ofSeconds(5);
     }
 
     @Override

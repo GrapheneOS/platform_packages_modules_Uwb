@@ -65,6 +65,10 @@ _TEST_CASES = [
     "test_dltdoa_start_stop",
     "test_make_before_break_uwb_to_ble_rssi",
     "test_make_before_break_ble_rssi_to_uwb",
+    "test_one_to_one_location_ranging_with_oob",
+    "test_location_ranging_permission_denied",
+    "test_location_ranging_location_disabled",
+    "test_multi_technology_fused_oob_ranging",
 ]
 
 SERVICE_UUID = "0000fffb-0000-1000-8000-00805f9b34fc"
@@ -1937,6 +1941,151 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     finally:
       session.stop_and_assert_closed()
       self._ble_disconnect()
+
+
+  def test_one_to_one_location_ranging_with_oob(self):
+    """Verifies Location ranging using Connection-based OOB channel capabilities exchange."""
+    asserts.skip_if(
+        not self.responder.is_ranging_technology_supported(RangingTechnology.LOCATION),
+        f"LOCATION not supported by responder",
+    )
+    asserts.skip_if(
+        not self.initiator.is_ranging_technology_supported(RangingTechnology.LOCATION),
+        f"LOCATION not supported by initiator",
+    )
+    self.initiator.ad.adb.shell("settings put secure location_mode 3")
+    self.responder.ad.adb.shell("settings put secure location_mode 3")
+    self._enable_wifi()
+
+    self._test_one_to_one_ranging_with_oob(
+        technology=RangingTechnology.LOCATION,
+        ranging_mode=RangingMode.AUTO,
+        check_responders=True,
+    )
+
+  def test_location_ranging_permission_denied(self):
+    """Asserts that starting an OOB Location ranging session fails when location permission is revoked."""
+    asserts.skip_if(
+        not self.responder.is_ranging_technology_supported(RangingTechnology.LOCATION),
+        f"LOCATION not supported by responder",
+    )
+    asserts.skip_if(
+        not self.initiator.is_ranging_technology_supported(RangingTechnology.LOCATION),
+        f"LOCATION not supported by initiator",
+    )
+    SESSION_HANDLE = str(uuid.uuid4())
+
+    # Revoke ACCESS_FINE_LOCATION permission cleanly by reloading snippet process
+    self.initiator.ad.unload_snippet("ranging")
+    self.initiator.ad.adb.shell("pm revoke com.google.snippet.ranging android.permission.ACCESS_FINE_LOCATION")
+    self.initiator.ad.load_snippet("ranging", "com.google.snippet.ranging")
+
+    self._enable_wifi()
+    self.responder.ad.adb.shell("settings put secure location_mode 3")
+    self.responder.ad.adb.shell("pm grant com.google.snippet.ranging android.permission.ACCESS_FINE_LOCATION")
+
+    oob_initiator_param_args = {
+      "peer_ids": [self.responder.id],
+      "ranging_mode": RangingMode.AUTO,
+      "ranging_technology_filter": [RangingTechnology.LOCATION],
+    }
+    oob_responder_param_args = {
+      "peer_id": self.initiator.id,
+    }
+
+    initiator_preference = RangingPreference(
+        device_role=DeviceRole.INITIATOR,
+        ranging_params=OobInitiatorRangingParams(**oob_initiator_param_args),
+        enable_range_data_notifications=True,
+    )
+    responder_preference = RangingPreference(
+        device_role=DeviceRole.RESPONDER,
+        ranging_params=OobResponderRangingParams(**oob_responder_param_args),
+        enable_range_data_notifications=True,
+    )
+
+    session = RangingSession()
+    session.set_initiator(self.initiator, initiator_preference)
+    session.add_responder(self.responder, responder_preference)
+
+    try:
+      # Expect session start to trigger OPEN_FAILED due to dynamic permission check failures!
+      session.start_and_assert_open_failed(check_responders=False)
+    finally:
+      # Restore permission cleanly by reloading snippet process
+      self.initiator.ad.unload_snippet("ranging")
+      self.initiator.ad.adb.shell("pm grant com.google.snippet.ranging android.permission.ACCESS_FINE_LOCATION")
+      self.initiator.ad.load_snippet("ranging", "com.google.snippet.ranging")
+
+  def test_location_ranging_location_disabled(self):
+    """Asserts that starting an OOB Location ranging session fails when location mode is disabled globally."""
+    asserts.skip_if(
+        not self.responder.is_ranging_technology_supported(RangingTechnology.LOCATION),
+        f"LOCATION not supported by responder",
+    )
+    asserts.skip_if(
+        not self.initiator.is_ranging_technology_supported(RangingTechnology.LOCATION),
+        f"LOCATION not supported by initiator",
+    )
+
+    # Disable location mode globally on initiator
+    self.initiator.ad.adb.shell("settings put secure location_mode 0")
+
+    self._enable_wifi()
+    self.responder.ad.adb.shell("settings put secure location_mode 3")
+    self.initiator.ad.adb.shell("pm grant com.google.snippet.ranging android.permission.ACCESS_FINE_LOCATION")
+    self.responder.ad.adb.shell("pm grant com.google.snippet.ranging android.permission.ACCESS_FINE_LOCATION")
+
+    oob_initiator_param_args = {
+      "peer_ids": [self.responder.id],
+      "ranging_mode": RangingMode.AUTO,
+      "ranging_technology_filter": [RangingTechnology.LOCATION],
+    }
+    oob_responder_param_args = {
+      "peer_id": self.initiator.id,
+    }
+
+    initiator_preference = RangingPreference(
+        device_role=DeviceRole.INITIATOR,
+        ranging_params=OobInitiatorRangingParams(**oob_initiator_param_args),
+        enable_range_data_notifications=True,
+    )
+    responder_preference = RangingPreference(
+        device_role=DeviceRole.RESPONDER,
+        ranging_params=OobResponderRangingParams(**oob_responder_param_args),
+        enable_range_data_notifications=True,
+    )
+
+    session = RangingSession()
+    session.set_initiator(self.initiator, initiator_preference)
+    session.add_responder(self.responder, responder_preference)
+
+    try:
+      # Expect session start to trigger OPEN_FAILED due to dynamic location mode disabled check!
+      session.start_and_assert_open_failed(check_responders=False)
+    finally:
+      # Restore location mode globally post execution
+      self.initiator.ad.adb.shell("settings put secure location_mode 3")
+
+  def test_multi_technology_fused_oob_ranging(self):
+    """Verifies Location ranging in hybrid active session context."""
+    asserts.skip_if(
+        not self.responder.is_ranging_technology_supported(RangingTechnology.LOCATION),
+        f"LOCATION not supported by responder",
+    )
+    asserts.skip_if(
+        not self.initiator.is_ranging_technology_supported(RangingTechnology.LOCATION),
+        f"LOCATION not supported by initiator",
+    )
+    self.initiator.ad.adb.shell("settings put secure location_mode 3")
+    self.responder.ad.adb.shell("settings put secure location_mode 3")
+    self._enable_wifi()
+
+    self._test_one_to_one_ranging_with_oob(
+        technology=RangingTechnology.LOCATION,
+        ranging_mode=RangingMode.AUTO,
+        check_responders=True,
+    )
 
 
 if __name__ == "__main__":

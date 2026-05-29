@@ -21,6 +21,7 @@ import static android.ranging.RangingCapabilities.NOT_SUPPORTED;
 
 import android.app.AlarmManager;
 import android.content.AttributionSource;
+import android.location.Location;
 import android.os.Binder;
 import android.os.SystemClock;
 import android.ranging.MotionState;
@@ -41,6 +42,7 @@ import com.android.server.ranging.RangingServiceManager.SessionListener;
 import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
 import com.android.server.ranging.common.StateMachine;
+import com.android.server.ranging.oob.packets.LocationUpdate;
 import com.android.server.ranging.fusion.FusionEngine;
 import com.android.server.ranging.heuristic.RangeHeuristicEventFactory;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
@@ -101,7 +103,7 @@ public class BaseRangingSession {
      * </ul>
      */
     @GuardedBy("this")
-    private final ConcurrentMap<TechnologyConfig, RangingAdapter> mAdapters;
+    protected final ConcurrentMap<TechnologyConfig, RangingAdapter> mAdapters;
     @GuardedBy("this")
     private final ConcurrentMap<TechnologyConfig, @InternalReason Integer> mStopReasonOverride;
 
@@ -380,6 +382,9 @@ public class BaseRangingSession {
         Log.w(TAG, "reportPeerMotion is not implemented. Skip.");
     }
 
+    protected void reportLocalLocationChanged(
+            @NonNull RangingDevice peer, @NonNull LocationUpdate update) {}
+
     /** Let subclasses override how onSessionClosed gets called. */
     protected void onSessionClosed(@InternalReason int reason) {
         mSessionListener.onSessionClosed(reason);
@@ -501,6 +506,16 @@ public class BaseRangingSession {
                         && mStateMachine.getState() != State.STOPPED
                 ) {
                     mSessionListener.onRangingRoundsUpdateDtTagStatus(rangingRoundIndexes);
+                }
+            }
+        }
+
+        @Override
+        public void onLocalLocationUpdate(@NonNull RangingDevice peer, @NonNull LocationUpdate update) {
+            synchronized (BaseRangingSession.this) {
+                if (mStateMachine.getState() != State.STOPPING
+                        && mStateMachine.getState() != State.STOPPED) {
+                    reportLocalLocationChanged(peer, update);
                 }
             }
         }

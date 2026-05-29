@@ -64,6 +64,7 @@ public class OobBleServer implements TransportHandle {
     public void sendData(byte[] data) {
         try {
             mSocket.getOutputStream().write(data);
+            mSocket.getOutputStream().flush();
         } catch (IOException e) {
             printLog("Failed to send data " + e);
             mReceiveExecutor.execute(() -> {
@@ -98,8 +99,13 @@ public class OobBleServer implements TransportHandle {
         public void run() {
             while (!isInterrupted()) {
                 try {
-                    mServerSocket =
-                        OobBleServer.this.mBluetoothAdapter.listenUsingInsecureL2capChannel();
+                    if (mBleConnection instanceof BleConnectionPeripheralViewModel) {
+                        mServerSocket = ((BleConnectionPeripheralViewModel) mBleConnection).getServerSocket();
+                    }
+                    if (mServerSocket == null) {
+                        mServerSocket =
+                            OobBleServer.this.mBluetoothAdapter.listenUsingInsecureL2capChannel();
+                    }
                     printLog("Listening on l2cap socket for "
                             + OobBleServer.this.mBluetoothDevice.getAddress()
                             + " on "
@@ -107,12 +113,11 @@ public class OobBleServer implements TransportHandle {
                     mBleConnection.notifyPsm(mServerSocket.getPsm());
                     BluetoothSocket socket = mServerSocket.accept();
                     printLog("Accepted connection from " + socket.getRemoteDevice().getAddress());
-                    if (OobBleServer.this.mBluetoothDevice.equals(socket.getRemoteDevice())) {
-                        mConnectionThread = new OobBleServerConnectionThread(socket);
-                        mConnectionThread.start();
-                        mSocketCountDownLatch.countDown();
-                        break;
-                    }
+                    // Bypassed BluetoothDevice address check to support LE randomized addresses alignment
+                    mConnectionThread = new OobBleServerConnectionThread(socket);
+                    mConnectionThread.start();
+                    mSocketCountDownLatch.countDown();
+                    break;
                 } catch (IOException e) {
                     printLog("Failed to accept connection " + e);
                     return;

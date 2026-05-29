@@ -61,6 +61,8 @@ class CanvasView extends View {
             case RangingManager.WIFI_STA_RTT: return Color.YELLOW;
             case RangingManager.WIFI_PD: return Color.rgb(255, 165, 0); // Orange
             case RangingManager.BLE_RSSI: return Color.MAGENTA;
+            case RangingManager.LOCATION:
+                return Color.BLACK;
             default: return Color.CYAN;
         }
     }
@@ -73,6 +75,8 @@ class CanvasView extends View {
             case RangingManager.WIFI_STA_RTT: return "Wi-Fi STA RTT";
             case RangingManager.WIFI_PD: return "Wi-Fi PD";
             case RangingManager.BLE_RSSI: return "BLE RSSI";
+            case RangingManager.LOCATION:
+                return "LOCATION";
             default: return "Other (" + technology + ")";
         }
     }

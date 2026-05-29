@@ -80,7 +80,7 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
                                 .getDistanceMeasurementManager()
                                 .getChannelSoundingSupportedSecurityLevels()))
                         .build();
-            } catch (UnsupportedOperationException e) {
+            } catch (UnsupportedOperationException | NullPointerException e) {
                 Log.e(TAG, "Failed to get channel sounding capabilities: " + e);
                 return null;
             }

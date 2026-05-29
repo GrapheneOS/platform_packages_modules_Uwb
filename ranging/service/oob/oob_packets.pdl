@@ -19,6 +19,7 @@ enum MessageId: 8 {
     STOP_REQUEST = 0x6,
     STOP_RESPONSE = 0x7,
     MOTION_NOTIFICATION = 0x8,
+    LOCATION_UPDATE = 0x9,
     RESERVED = ..,
 }
 
@@ -36,6 +37,7 @@ enum Technology: 8 {
     BLE_RSSI = 0x3,
     // Version 4(In-Development)
     WIFI_PD = 0x5,
+    LOCATION = 0x6,
     RESERVED = ..,
 }
 
@@ -47,7 +49,8 @@ struct TechnologySet {
     // Version 4(In-Development)
     _reserved_: 1,
     wifi_pd: 1,
-    _reserved_: 10,
+    location: 1,
+    _reserved_: 9,
 }
 
 enum TechnologyTransitioning: 8 {
@@ -307,4 +310,23 @@ packet StopResponse: OobMessage(id = STOP_RESPONSE) {
 
 packet MotionNotification: OobMessage(id = MOTION_NOTIFICATION) {
     motion: Motion,
+}
+
+struct LocationCapabilities: Capabilities(technology = LOCATION) {
+    latitude_longitude: 1,
+    altitude: 1,
+    bearing: 1,
+    _reserved_: 5,
+}
+
+struct LocationConfiguration: Configuration(technology = LOCATION) {
+    active: 8, // 1: active, 0: paused
+    interval_ms: 32,
+}
+
+packet LocationUpdate: OobMessage(id = LOCATION_UPDATE) {
+    latitude: 64,
+    longitude: 64,
+    altitude: 32,
+    accuracy: 16,
 }

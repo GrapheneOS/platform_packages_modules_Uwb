@@ -52,16 +52,21 @@ import android.ranging.wifi.rtt.RttRangingCapabilities;
 import android.ranging.wifi.rtt.RttRangingParams;
 import android.util.Log;
 
+import android.location.LocationRequest;
 import androidx.annotation.NonNull;
+import java.time.Duration;
 
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.common.EmptyTechnologyConfig;
+import com.android.server.ranging.location.LocationConfig;
 import com.android.server.ranging.oob.packets.BleCsCapabilities;
 import com.android.server.ranging.oob.packets.BleCsConfiguration;
 import com.android.server.ranging.oob.packets.BleRssiCapabilities;
 import com.android.server.ranging.oob.packets.BleRssiConfiguration;
 import com.android.server.ranging.oob.packets.Capabilities;
+import com.android.server.ranging.oob.packets.LocationConfiguration;
+import com.android.server.ranging.oob.packets.LocationCapabilities;
 import com.android.server.ranging.oob.packets.CapabilitiesRequest;
 import com.android.server.ranging.oob.packets.CapabilitiesResponseV1;
 import com.android.server.ranging.oob.packets.CapabilitiesResponseV2;
@@ -221,6 +226,14 @@ public class OobResponderProtocol {
                             .build());
         }
 
+        if (request.getRequestedTechnologies().getLocation()
+                && myCapabilities.isTechnologyEnabled(RangingManager.LOCATION)) {
+            supported.setLocation(true);
+            capabilities.add(new LocationCapabilities.Builder()
+                    .setLatitudeLongitude(true)
+                    .build());
+        }
+
         if (mVersion == Version.V1) {
             return new CapabilitiesResponseV1.Builder()
                     .setSupportedTechnologies(supported.build())
@@ -333,6 +346,13 @@ public class OobResponderProtocol {
                                         .build(),
                                 new SessionConfig.Builder().build(),
                                 handle.getRangingDevice()));
+                case LocationConfiguration unused -> configsBuilder.add(
+                        new LocationConfig(
+                                Duration.ofMillis(5000),
+                                Duration.ofMillis(1000),
+                                LocationRequest.QUALITY_BALANCED_POWER_ACCURACY,
+                                ImmutableSet.of(handle.getRangingDevice()),
+                                RangingPreference.DEVICE_ROLE_RESPONDER));
                 default -> Log.w(TAG, "Received unhandled configuration");
             }
         }

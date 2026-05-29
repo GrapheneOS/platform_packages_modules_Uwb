@@ -23,6 +23,7 @@ import androidx.annotation.NonNull;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.common.TimeoutListener;
 import com.android.server.ranging.heuristic.RangeHeuristic.HeuristicThreshold;
+import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
 
 import com.google.common.util.concurrent.AtomicDouble;
@@ -109,7 +110,14 @@ public class StreakCounter {
     public StreakCounter(TechnologyConfig config, Executor executor, RangingInjector injector) {
         mStreaks = new CopyOnWriteArrayList<>();
         Duration rangingInterval = config.getRangingInterval();
-        mIntervalTimeoutDuration = rangingInterval.plus(rangingInterval.dividedBy(20));
+        // Fused Location Provider ticks experience significant scheduling latency and jitter on physical
+        // mobile devices (occasionally arriving slightly >1.0s). A larger 2x timeout buffer is strictly
+        // required to prevent the heuristic engine from prematurely timing out and marking location ticks as failed.
+        if (config.getTechnology() == RangingTechnology.LOCATION) {
+            mIntervalTimeoutDuration = rangingInterval.multipliedBy(2);
+        } else {
+            mIntervalTimeoutDuration = rangingInterval.plus(rangingInterval.dividedBy(20));
+        }
         mIntervalTimeout = new TimeoutListener(() ->
                 mStreaks.forEach(streak ->
                         streak.onHeuristicUpdated(streak.nextStreak(Streak::failure))),

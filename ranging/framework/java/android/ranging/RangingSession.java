@@ -410,11 +410,13 @@ public final class RangingSession implements AutoCloseable {
      * @hide
      */
     void sendOobData(RangingDevice toDevice, byte[] data) {
-        if (!mTransportHandles.containsKey(toDevice)) {
+        android.ranging.oob.TransportHandle handle = mTransportHandles.get(toDevice);
+        if (handle != null) {
+            handle.sendData(data);
+        } else {
             Log.e(TAG, "TransportHandle not found for session: " + mSessionHandle + ", device: "
                     + toDevice);
         }
-        mTransportHandles.get(toDevice).sendData(data);
     }
 
     @RequiresPermission(Manifest.permission.RANGING)

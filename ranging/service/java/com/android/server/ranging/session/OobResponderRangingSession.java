@@ -19,7 +19,10 @@ package com.android.server.ranging.session;
 import static com.android.server.ranging.common.RangingUtils.technologyBitset;
 
 import android.content.AttributionSource;
+import android.location.Location;
+import android.location.LocationManager;
 import android.ranging.RangingConfig;
+import android.ranging.RangingDevice;
 import android.ranging.SessionConfig;
 import android.ranging.SessionHandle;
 import android.ranging.oob.OobHandle;
@@ -28,17 +31,21 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
+import com.android.server.ranging.RangingAdapter;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingServiceManager.SessionListener;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
+import com.android.server.ranging.location.LocationAdapter;
 import com.android.server.ranging.oob.OobController;
 import com.android.server.ranging.oob.OobController.ConnectionClosedException;
 import com.android.server.ranging.oob.OobResponderProtocol;
 import com.android.server.ranging.oob.packets.CapabilitiesRequest;
 import com.android.server.ranging.oob.packets.ConfigurationRequestV1;
 import com.android.server.ranging.oob.packets.ConfigurationRequestV3;
+import com.android.server.ranging.oob.packets.LocationUpdate;
 import com.android.server.ranging.oob.packets.OobMessage;
 import com.android.server.ranging.oob.packets.StopRequest;
+import com.android.server.ranging.oob.packets.Version;
 
 import com.google.common.util.concurrent.FluentFuture;
 import com.google.common.util.concurrent.FutureCallback;
@@ -124,6 +131,10 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
                             InternalReason.REMOTE_REQUEST);
                     yield mOobConnection.receiveData();
                 }
+                case LocationUpdate update -> {
+                    forwardPeerLocationToAdapter(update);
+                    yield mOobConnection.receiveData();
+                }
                 default -> {
                     Log.e(TAG, "Received unexpected OOB message with id " + message.getId());
                     yield mOobConnection.receiveData();
@@ -153,6 +164,29 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
 
     private FluentFuture<Void> sendCapabilityResponse(CapabilitiesRequest request) {
         return mOobConnection.sendData(mProtocol.getCapabilitiesResponse(request).toBytes());
+    }
+
+    @Override
+    protected void reportLocalLocationChanged(
+            @NonNull RangingDevice peerDevice, @NonNull LocationUpdate update) {
+        if (mPeer != null
+                && mPeer.getRangingDevice().equals(peerDevice)
+                && mOobConnection != null) {
+            Log.v(TAG, "Responder sending LocationUpdate over OOB to peer " + peerDevice);
+            mOobConnection.sendData(update.toBytes());
+        }
+    }
+
+    private void forwardPeerLocationToAdapter(LocationUpdate update) {
+        synchronized (this) {
+            for (RangingAdapter adapter : mAdapters.values()) {
+                if (adapter instanceof LocationAdapter locationAdapter) {
+                    if (mPeer != null && mPeer.getRangingDevice().equals(locationAdapter.getPeerDevice())) {
+                        locationAdapter.handlePeerLocationUpdate(update);
+                    }
+                }
+            }
+        }
     }
 
     @Override

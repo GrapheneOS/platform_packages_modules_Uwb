@@ -32,6 +32,7 @@ android_test {
         "framework-wifi.stubs.module_lib",
         "framework-uwb.stubs.module_lib",
         "framework-connectivity.stubs.module_lib",
+        "framework-location.stubs.module_lib",
         "androidx.test.rules",
         "androidx.test.ext.junit",
         "androidx.test.runner",

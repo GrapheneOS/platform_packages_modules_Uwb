@@ -77,6 +77,7 @@ public final class RangingManager {
             BLE_RSSI,
             WIFI_STA_RTT,
             WIFI_PD,
+            LOCATION,
     })
     public @interface RangingTechnology {}
     /**
@@ -110,6 +111,17 @@ public final class RangingManager {
      */
     @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
     public static final int WIFI_PD = 5;
+
+    /**
+     * Fused Location Provider (FLP) location-based ranging technology.
+     *
+     * <p>Requires {@code android.Manifest.permission.ACCESS_FINE_LOCATION} permission. If location
+     * ranging is initiated or active while the calling application is in the background, {@code
+     * android.Manifest.permission.ACCESS_BACKGROUND_LOCATION} is also required; otherwise, location
+     * updates will be dynamically paused in the background.
+     */
+    @FlaggedApi(Flags.FLAG_RANGING_LOCATION_ENABLED)
+    public static final int LOCATION = 6;
 
     /**
      * @hide
