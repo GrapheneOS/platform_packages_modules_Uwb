@@ -41,6 +41,7 @@ import android.ranging.raw.RawDtTagRangingConfig;
 import android.ranging.raw.RawInitiatorRangingConfig;
 import android.ranging.raw.RawRangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
+import android.ranging.location.LocationRangingParams;
 import android.ranging.uwb.DlTdoaRangingParams;
 import android.ranging.uwb.UwbAddress;
 import android.ranging.uwb.UwbComplexChannel;
@@ -215,11 +216,10 @@ public class RangingPreferenceConverter implements SnippetObjectConverter {
 
     private RawRangingDevice getRawRangingDevice(JSONObject j) throws JSONException {
         RawRangingDevice.Builder builder = new RawRangingDevice.Builder();
-        builder.setRangingDevice(
-                new RangingDevice.Builder()
-                        .setUuid(UUID.fromString(j.getString("peer_id")))
-                        .build()
-        );
+        RangingDevice device = new RangingDevice.Builder()
+                .setUuid(UUID.fromString(j.getString("peer_id")))
+                .build();
+        builder.setRangingDevice(device);
         if (!j.isNull("uwb_params")) {
             builder.setUwbRangingParams(getUwbParams(j.getJSONObject("uwb_params")));
         }
@@ -239,7 +239,19 @@ public class RangingPreferenceConverter implements SnippetObjectConverter {
         if (!j.isNull("dltdoa_params")) {
             builder.setDlTdoaRangingParams(getDlTdoaParams(j.getJSONObject("dltdoa_params")));
         }
+        if (!j.isNull("location_params")) {
+            builder.setLocationRangingParams(
+                    getLocationParams(j.getJSONObject("location_params"), device));
+        }
         return builder.build();
+    }
+
+    private LocationRangingParams getLocationParams(
+            JSONObject j, RangingDevice device) throws JSONException {
+        return new LocationRangingParams.Builder(mTransportHandleFactory.createOobTransport(device))
+                .setUpdateInterval(Duration.ofMillis(j.getLong("update_interval_ms")))
+                .setLocationQuality(j.getInt("location_quality"))
+                .build();
     }
 
     private WifiPdRangingParams getWifiPdParams(JSONObject j) throws JSONException {

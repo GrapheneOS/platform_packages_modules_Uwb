@@ -368,6 +368,29 @@ package android.ranging.ble.rssi {
 
 }
 
+package android.ranging.location {
+
+  @FlaggedApi("com.android.ranging.flags.ranging_location_enabled") public final class LocationRangingParams implements android.os.Parcelable {
+    method public int describeContents();
+    method public int getLocationQuality();
+    method @NonNull public android.ranging.oob.TransportHandle getTransportHandle();
+    method @NonNull public java.time.Duration getUpdateInterval();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.location.LocationRangingParams> CREATOR;
+    field public static final int LOCATION_QUALITY_BALANCED = 2; // 0x2
+    field public static final int LOCATION_QUALITY_HIGH_ACCURACY = 1; // 0x1
+    field public static final int LOCATION_QUALITY_LOW_POWER = 3; // 0x3
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_location_enabled") public static final class LocationRangingParams.Builder {
+    ctor public LocationRangingParams.Builder(@NonNull android.ranging.oob.TransportHandle);
+    method @NonNull public android.ranging.location.LocationRangingParams build();
+    method @NonNull public android.ranging.location.LocationRangingParams.Builder setLocationQuality(int);
+    method @NonNull public android.ranging.location.LocationRangingParams.Builder setUpdateInterval(@NonNull java.time.Duration);
+  }
+
+}
+
 package android.ranging.oob {
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class DeviceHandle implements android.os.Parcelable {
@@ -476,6 +499,7 @@ package android.ranging.raw {
     method @Nullable public android.ranging.ble.rssi.BleRssiRangingParams getBleRssiRangingParams();
     method @Nullable public android.ranging.ble.cs.BleCsRangingParams getCsRangingParams();
     method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @Nullable public android.ranging.uwb.DlTdoaRangingParams getDlTdoaRangingParams();
+    method @FlaggedApi("com.android.ranging.flags.ranging_location_enabled") @Nullable public android.ranging.location.LocationRangingParams getLocationRangingParams();
     method @NonNull public android.ranging.RangingDevice getRangingDevice();
     method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") @NonNull public java.util.Map<Integer, java.time.Duration> getRangingIntervalValues();
     method @Nullable public android.ranging.wifi.rtt.RttRangingParams getRttRangingParams();
@@ -495,6 +519,7 @@ package android.ranging.raw {
     method @NonNull public android.ranging.raw.RawRangingDevice.Builder setBleRssiRangingParams(@NonNull android.ranging.ble.rssi.BleRssiRangingParams);
     method @NonNull public android.ranging.raw.RawRangingDevice.Builder setCsRangingParams(@NonNull android.ranging.ble.cs.BleCsRangingParams);
     method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @NonNull public android.ranging.raw.RawRangingDevice.Builder setDlTdoaRangingParams(@NonNull android.ranging.uwb.DlTdoaRangingParams);
+    method @FlaggedApi("com.android.ranging.flags.ranging_location_enabled") @NonNull public android.ranging.raw.RawRangingDevice.Builder setLocationRangingParams(@NonNull android.ranging.location.LocationRangingParams);
     method @NonNull public android.ranging.raw.RawRangingDevice.Builder setRangingDevice(@NonNull android.ranging.RangingDevice);
     method @NonNull public android.ranging.raw.RawRangingDevice.Builder setRttRangingParams(@NonNull android.ranging.wifi.rtt.RttRangingParams);
     method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") @NonNull public android.ranging.raw.RawRangingDevice.Builder setRttStationRangingParams(@NonNull android.ranging.wifi.rtt.RttStationRangingParams);

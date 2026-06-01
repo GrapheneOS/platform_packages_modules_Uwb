@@ -11,6 +11,7 @@ from lib.rtt import RttRangingParams
 from lib.uwb import UwbRangingParams
 from lib.rssi import BleRssiRangingParams
 from lib.wifipd import WifiPdRangingParams
+from lib.location import LocationRangingParams
 
 ADVERTISE_SETTINGS = MappingProxyType(
     {
@@ -80,6 +81,7 @@ class DeviceParams:
   rssi_params: BleRssiRangingParams | None = None
   wifi_pd_params: WifiPdRangingParams | None = None
   dltdoa_params: DlTdoaRangingParams | None = None
+  location_params: LocationRangingParams | None = None
 
 
 @dataclasses.dataclass(kw_only=True, frozen=True)

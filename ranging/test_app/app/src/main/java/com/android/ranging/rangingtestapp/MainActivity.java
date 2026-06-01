@@ -69,6 +69,9 @@ public class MainActivity extends AppCompatActivity {
         NavigationUI.setupActionBarWithNavController(this, navController, mAppBarConfiguration);
         NavigationUI.setupWithNavController(navView, navController);
 
+        int savedDest = SessionStatePersistence.getNavDestination(this);
+        navController.navigate(savedDest);
+
         TabLayout tabLayout = findViewById(R.id.tab_layout);
         View navHostView = findViewById(R.id.nav_host_fragment);
         View configContainer = findViewById(R.id.config_fragment_container);
@@ -105,6 +108,7 @@ public class MainActivity extends AppCompatActivity {
         navController.addOnDestinationChangedListener(
                 (controller, destination, arguments) -> {
                     int destinationId = destination.getId();
+                    SessionStatePersistence.saveNavDestination(this, destinationId);
                     Fragment configFragment = null;
                     if (destinationId == R.id.navigation_initiator) {
                         configFragment = new InitiatorConfigurationFragment();

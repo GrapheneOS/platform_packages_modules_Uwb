@@ -42,7 +42,11 @@ import com.android.server.ranging.RangingServiceManager.SessionListener;
 import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
 import com.android.server.ranging.common.StateMachine;
+import android.ranging.oob.IOobSendDataListener;
+import android.ranging.oob.OobHandle;
 import com.android.server.ranging.oob.packets.LocationUpdate;
+import com.android.server.ranging.oob.packets.OobMessage;
+import com.android.server.ranging.location.LocationAdapter;
 import com.android.server.ranging.fusion.FusionEngine;
 import com.android.server.ranging.heuristic.RangeHeuristicEventFactory;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
@@ -137,6 +141,10 @@ public class BaseRangingSession {
         mStopReasonOverride = new ConcurrentHashMap<>();
         mAlarmManager = mInjector.getContext().getSystemService(AlarmManager.class);
         mEventFactory = new RangeHeuristicEventFactory(mAdapterExecutor);
+    }
+
+    public RangingConfig getRangingConfig() {
+        return mRangingConfig;
     }
 
     public synchronized void startAndKeepAliveUntilClosedExplicitly(
@@ -383,7 +391,8 @@ public class BaseRangingSession {
     }
 
     protected void reportLocalLocationChanged(
-            @NonNull RangingDevice peer, @NonNull LocationUpdate update) {}
+            @NonNull RangingDevice peer, @NonNull LocationUpdate update) {
+    }
 
     /** Let subclasses override how onSessionClosed gets called. */
     protected void onSessionClosed(@InternalReason int reason) {

@@ -48,6 +48,16 @@ import android.ranging.uwb.UwbRangingParams;
 
 import androidx.test.filters.SmallTest;
 
+import android.ranging.oob.IOobSendDataListener;
+import android.ranging.oob.OobHandle;
+import com.android.server.ranging.location.LocationAdapter;
+import com.android.server.ranging.location.LocationConfig;
+import com.android.server.ranging.oob.packets.LocationUpdate;
+import com.android.server.ranging.oob.packets.Version;
+
+import static org.mockito.Mockito.verifyNoInteractions;
+
+
 import com.android.server.ranging.RangingAdapter;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingServiceManager;
@@ -176,7 +186,8 @@ public class BaseRangingSessionTest {
                 .thenReturn(Map.of(
                         UWB.getValue(), ENABLED,
                         RTT.getValue(), ENABLED,
-                        CS.getValue(), ENABLED
+                        CS.getValue(), ENABLED,
+                        RangingTechnology.LOCATION.getValue(), ENABLED
                 ));
 
         mSession = new BaseRangingSession(
@@ -482,4 +493,53 @@ public class BaseRangingSessionTest {
         mSession.stop();
         verify(mMockAdapters.get(config)).stop();
     }
+
+
+    @Test
+    public void reportLocalLocationChanged_oobMode_doesNotSendOobData() throws Exception {
+        RangingDevice peer = mock(RangingDevice.class);
+        LocationConfig config = mock(LocationConfig.class);
+        when(config.getTechnology()).thenReturn(RangingTechnology.LOCATION);
+        when(config.getPeerDevices()).thenReturn(ImmutableSet.of(peer));
+
+        LocationAdapter adapter = mock(LocationAdapter.class);
+        when(adapter.isDynamicUpdatePeersSupported()).thenReturn(false);
+        mMockAdapters.put(config, adapter);
+        when(mMockInjector.createAdapter(any(), eq(config), any(), any())).thenReturn(adapter);
+
+        // Set session type to OOB (not RAW)
+        when(mMockRangingConfig.getRangingSessionType())
+                .thenReturn(RangingConfig.RANGING_SESSION_OOB);
+
+        // Mock OOB sender
+        IOobSendDataListener mockOobSender = mock(IOobSendDataListener.class);
+        when(mMockInjector.getOobController().getOobDataSender()).thenReturn(mockOobSender);
+
+        // Start session
+        mSession.start(ImmutableSet.of(config));
+
+        // Capture callback
+        ArgumentCaptor<RangingAdapter.Callback> callbackCaptor =
+                ArgumentCaptor.forClass(RangingAdapter.Callback.class);
+        verify(adapter).start(eq(config), any(), callbackCaptor.capture());
+        RangingAdapter.Callback adapterCallback = callbackCaptor.getValue();
+        adapterCallback.onStarted(ImmutableSet.of(peer));
+
+
+        // Trigger local location update
+        LocationUpdate update = new LocationUpdate.Builder()
+                .setVersion(Version.Current)
+                .setLatitude(Double.doubleToRawLongBits(1.0))
+                .setLongitude(Double.doubleToRawLongBits(2.0))
+                .setAltitude(Float.floatToRawIntBits(3.0f))
+                .setAccuracy((short) 4)
+                .build();
+
+        adapterCallback.onLocalLocationUpdate(peer, update);
+
+        // Verify OOB data NOT sent
+        verifyNoInteractions(mockOobSender);
+    }
+
 }
+

@@ -19,6 +19,7 @@ package com.android.server.ranging.location;
 import android.annotation.NonNull;
 import android.content.AttributionSource;
 import android.location.LocationRequest;
+import android.ranging.location.LocationRangingParams;
 import android.ranging.RangingDevice;
 import android.ranging.RangingPreference;
 
@@ -53,6 +54,26 @@ public class LocationConfig implements TechnologyConfig {
         mLocationQuality = locationQuality;
         mPeerDevices = ImmutableSet.copyOf(peerDevices);
         mDeviceRole = deviceRole;
+    }
+
+    public LocationConfig(
+            @RangingPreference.DeviceRole int role,
+            @NonNull LocationRangingParams params,
+            @NonNull RangingDevice peerDevice) {
+        mDeviceRole = role;
+        mPeerDevices = ImmutableSet.of(peerDevice);
+        mSlowestInterval = params.getUpdateInterval();
+        mFastestInterval = params.getUpdateInterval();
+
+        int quality = android.location.LocationRequest.QUALITY_BALANCED_POWER_ACCURACY;
+        if (params.getLocationQuality()
+                == LocationRangingParams.LOCATION_QUALITY_HIGH_ACCURACY) {
+            quality = android.location.LocationRequest.QUALITY_HIGH_ACCURACY;
+        } else if (params.getLocationQuality()
+                == LocationRangingParams.LOCATION_QUALITY_LOW_POWER) {
+            quality = android.location.LocationRequest.QUALITY_LOW_POWER;
+        }
+        mLocationQuality = quality;
     }
 
     @Override

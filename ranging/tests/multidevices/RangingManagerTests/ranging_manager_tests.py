@@ -22,6 +22,7 @@ from lib import rtt
 from lib import utils
 from lib import uwb
 from lib import wifipd
+from lib.location import LocationQuality, LocationRangingParams
 from lib.params import *
 from lib.ranging_decorator import *
 from lib.session import RangingSession
@@ -66,6 +67,7 @@ _TEST_CASES = [
     "test_make_before_break_uwb_to_ble_rssi",
     "test_make_before_break_ble_rssi_to_uwb",
     "test_one_to_one_location_ranging_with_oob",
+    "test_one_to_one_location_ranging_raw",
     "test_location_ranging_permission_denied",
     "test_location_ranging_location_disabled",
     "test_multi_technology_fused_oob_ranging",
@@ -203,6 +205,8 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
   def _enable_wifi(self):
     utils.set_wifi_state_and_verify(self.initiator.ad, True)
     utils.set_wifi_state_and_verify(self.responder.ad, True)
+
+
 
   def _validate_wifi_pd_event_data(self, event_data, peer_id):
     """Validates that WiFi PD event data contains all expected fields."""
@@ -1953,8 +1957,8 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         not self.initiator.is_ranging_technology_supported(RangingTechnology.LOCATION),
         f"LOCATION not supported by initiator",
     )
-    self.initiator.ad.adb.shell("settings put secure location_mode 3")
-    self.responder.ad.adb.shell("settings put secure location_mode 3")
+    utils.set_location_service(self.initiator.ad, True)
+    utils.set_location_service(self.responder.ad, True)
     self._enable_wifi()
 
     self._test_one_to_one_ranging_with_oob(
@@ -1962,6 +1966,131 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         ranging_mode=RangingMode.AUTO,
         check_responders=True,
     )
+
+  def test_one_to_one_location_ranging_raw(self):
+    """Verifies Location ranging using RAW mode (bypassing OOB)."""
+    asserts.skip_if(
+        not self.responder.is_ranging_technology_supported(RangingTechnology.LOCATION),
+        f"LOCATION not supported by responder",
+    )
+    asserts.skip_if(
+        not self.initiator.is_ranging_technology_supported(RangingTechnology.LOCATION),
+        f"LOCATION not supported by initiator",
+    )
+    utils.set_location_service(self.initiator.ad, True)
+    utils.set_location_service(self.responder.ad, True)
+    self._enable_wifi()
+
+    import threading
+
+    stop_forwarding = threading.Event()
+    SESSION_HANDLE = str(uuid4())
+
+    def forward_oob_data(src, dst):
+      logging.info(f"Thread started for forwarding {src.id} -> {dst.id}")
+      handler = None
+      while handler is None and not stop_forwarding.is_set():
+        handler = src.get_callback_handler(SESSION_HANDLE)
+        if handler is None:
+          logging.info(f"Waiting for handler for {src.id}...")
+          time.sleep(0.5)
+
+      if stop_forwarding.is_set():
+        logging.info(f"Thread stopped before handler registered for {src.id}")
+        return
+
+      logging.info(f"Handler registered for {src.id}, starting poll loop")
+      while not stop_forwarding.is_set():
+        try:
+          logging.info(f"Calling waitForEvent on {src.id}")
+          event = handler.waitForEvent("OOB_SEND_UNKNOWN", lambda e: True, timeout=1.0)
+          logging.info(f"Got event from {src.id}: {event}")
+          oob_message = event.data["data"]
+          dst.ad.ranging.handleOobDataReceived(
+              SESSION_HANDLE, src.id, oob_message
+          )
+          logging.info(f"Forwarded LocationUpdate from {src.id} to {dst.id}")
+        except Exception as e:
+          if "timeout" not in str(e).lower():
+            logging.error(f"Exception in forwarding thread {src.id}: {e}")
+          pass
+      logging.info(f"Thread finished for forwarding {src.id} -> {dst.id}")
+
+    initiator_to_responder_thread = threading.Thread(
+        target=forward_oob_data, args=(self.initiator, self.responder)
+    )
+    responder_to_initiator_thread = threading.Thread(
+        target=forward_oob_data, args=(self.responder, self.initiator)
+    )
+
+    try:
+      initiator_to_responder_thread.start()
+      responder_to_initiator_thread.start()
+
+      TECHNOLOGIES = {RangingTechnology.LOCATION}
+
+      initiator_preference = RangingPreference(
+          device_role=DeviceRole.INITIATOR,
+          ranging_params=RawInitiatorRangingParams(
+              peer_params=[
+                  DeviceParams(
+                      peer_id=self.responder.id,
+                      location_params=LocationRangingParams(
+                          update_interval_ms=1000,
+                          location_quality=LocationQuality.HIGH_ACCURACY,
+                      ),
+                  )
+              ],
+          ),
+      )
+
+      responder_preference = RangingPreference(
+          device_role=DeviceRole.RESPONDER,
+          ranging_params=RawResponderRangingParams(
+              peer_params=DeviceParams(
+                  peer_id=self.initiator.id,
+                  location_params=LocationRangingParams(
+                      update_interval_ms=1000,
+                      location_quality=LocationQuality.HIGH_ACCURACY,
+                  ),
+              ),
+          ),
+      )
+
+      self._start_mutual_ranging_and_assert_started(
+          SESSION_HANDLE,
+          initiator_preference,
+          responder_preference,
+          TECHNOLOGIES,
+      )
+
+      # Wait for location ranging updates to be exchanged over the transport.
+      time.sleep(10)
+
+      asserts.assert_true(
+          self.initiator.verify_received_data_from_peer_using_technologies(
+              SESSION_HANDLE, self.responder.id, TECHNOLOGIES
+          ),
+          "Initiator did not find responder",
+      )
+      asserts.assert_true(
+          self.responder.verify_received_data_from_peer_using_technologies(
+              SESSION_HANDLE,
+              self.initiator.id,
+              TECHNOLOGIES,
+          ),
+          "Responder did not find initiator",
+      )
+
+      self.initiator.stop_ranging_and_assert_closed(SESSION_HANDLE)
+      self.responder.stop_ranging_and_assert_closed(SESSION_HANDLE)
+
+    finally:
+      stop_forwarding.set()
+      if initiator_to_responder_thread.is_alive():
+        initiator_to_responder_thread.join()
+      if responder_to_initiator_thread.is_alive():
+        responder_to_initiator_thread.join()
 
   def test_location_ranging_permission_denied(self):
     """Asserts that starting an OOB Location ranging session fails when location permission is revoked."""
@@ -1981,7 +2110,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     self.initiator.ad.load_snippet("ranging", "com.google.snippet.ranging")
 
     self._enable_wifi()
-    self.responder.ad.adb.shell("settings put secure location_mode 3")
+    utils.set_location_service(self.responder.ad, True)
     self.responder.ad.adb.shell("pm grant com.google.snippet.ranging android.permission.ACCESS_FINE_LOCATION")
 
     oob_initiator_param_args = {
@@ -2028,11 +2157,10 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         f"LOCATION not supported by initiator",
     )
 
-    # Disable location mode globally on initiator
-    self.initiator.ad.adb.shell("settings put secure location_mode 0")
+    utils.set_location_service(self.initiator.ad, False)
 
     self._enable_wifi()
-    self.responder.ad.adb.shell("settings put secure location_mode 3")
+    utils.set_location_service(self.responder.ad, True)
     self.initiator.ad.adb.shell("pm grant com.google.snippet.ranging android.permission.ACCESS_FINE_LOCATION")
     self.responder.ad.adb.shell("pm grant com.google.snippet.ranging android.permission.ACCESS_FINE_LOCATION")
 
@@ -2065,7 +2193,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       session.start_and_assert_open_failed(check_responders=False)
     finally:
       # Restore location mode globally post execution
-      self.initiator.ad.adb.shell("settings put secure location_mode 3")
+      utils.set_location_service(self.initiator.ad, True)
 
   def test_multi_technology_fused_oob_ranging(self):
     """Verifies Location ranging in hybrid active session context."""
@@ -2077,8 +2205,8 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         not self.initiator.is_ranging_technology_supported(RangingTechnology.LOCATION),
         f"LOCATION not supported by initiator",
     )
-    self.initiator.ad.adb.shell("settings put secure location_mode 3")
-    self.responder.ad.adb.shell("settings put secure location_mode 3")
+    utils.set_location_service(self.initiator.ad, True)
+    utils.set_location_service(self.responder.ad, True)
     self._enable_wifi()
 
     self._test_one_to_one_ranging_with_oob(
