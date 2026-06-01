@@ -19,7 +19,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use log::{debug, error, info, warn};
 use num_traits::FromPrimitive;
-use tokio::sync::{mpsc, oneshot, Mutex};
+use tokio::sync::{Mutex, mpsc, oneshot};
 
 use crate::error::{Error, Result};
 use crate::params::uci_packets::{
@@ -32,7 +32,7 @@ use crate::params::uci_packets::{
     SessionUpdateControllerMulticastResponse, SessionUpdateDtTagRangingRoundsResponse,
     SetAppConfigResponse, UciDataPacket, UciDataPacketHal, UpdateMulticastListAction,
 };
-use crate::params::utils::{bytes_to_u16, bytes_to_u64, bytes_to_u8};
+use crate::params::utils::{bytes_to_u8, bytes_to_u16, bytes_to_u64};
 use crate::params::{FiraLogicalLinkVersion, UCIMajorVersion};
 use crate::uci::command::UciCommand;
 use crate::uci::message::UciMessage;
@@ -44,12 +44,12 @@ use crate::uci::response::UciResponse;
 use crate::uci::timeout_uci_hal::TimeoutUciHal;
 use crate::uci::uci_hal::{UciHal, UciHalPacket};
 use crate::uci::uci_logger::{UciLogger, UciLoggerMode, UciLoggerWrapper};
-use crate::utils::{clean_mpsc_receiver, PinSleep};
+use crate::utils::{PinSleep, clean_mpsc_receiver};
 use pdl_runtime::Packet;
 use std::collections::{HashMap, VecDeque};
 use uwb_uci_packets::{
-    fragment_data_msg_send, ControleePhaseList, ControllerPhaseList, DataPacket, LinkLayerMode,
-    RawUciControlPacket, UciDefragPacket,
+    ControleePhaseList, ControllerPhaseList, DataPacket, LinkLayerMode, RawUciControlPacket,
+    UciDefragPacket, fragment_data_msg_send,
 };
 
 #[cfg(target_os = "android")]
@@ -396,9 +396,7 @@ impl UciManager for UciManagerImpl {
         &self,
         connect_id: ConnectId,
     ) -> Result<GetLogicalLinkParamResponse> {
-        let cmd = UciCommand::GetLogicalLinkParams {
-            connect_id: self.get_session_token(&connect_id).await?,
-        };
+        let cmd = UciCommand::GetLogicalLinkParams { connect_id };
         match self.send_cmd(UciManagerCmd::SendUciCommand { cmd }).await {
             Ok(UciResponse::GetLogicalLinkParams(resp)) => resp,
             Ok(_) => Err(Error::Unknown),
@@ -582,9 +580,11 @@ impl UciManager for UciManagerImpl {
     }
 
     async fn session_query_max_data_size(&self, connect_id: ConnectId) -> Result<u16> {
-        let cmd = UciCommand::SessionQueryMaxDataSize {
-            connect_id: self.get_session_token(&connect_id).await?,
+        let token = match self.get_session_token(&connect_id).await {
+            Ok(t) => t,
+            Err(_) => connect_id,
         };
+        let cmd = UciCommand::SessionQueryMaxDataSize { connect_id: token };
         match self.send_cmd(UciManagerCmd::SendUciCommand { cmd }).await {
             Ok(UciResponse::SessionQueryMaxDataSize(resp)) => resp,
             Ok(_) => Err(Error::Unknown),
@@ -1591,7 +1591,9 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
         }
 
         if let Err(_e) = self.store_session_token_if_init_resp(&resp).await {
-            error!("Session init response received without a sesson id stored! Something has gone badly wrong: {resp:?}");
+            error!(
+                "Session init response received without a sesson id stored! Something has gone badly wrong: {resp:?}"
+            );
             return;
         }
         self.store_if_uwbs_device_info(&resp);
@@ -1637,7 +1639,9 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
                     {
                         Ok(session_notf) => session_notf,
                         Err(e) => {
-                            error!("Failed to find corresponding session id, discarding session notification {orig_session_notf:?}: {e:?}");
+                            error!(
+                                "Failed to find corresponding session id, discarding session notification {orig_session_notf:?}: {e:?}"
+                            );
                             return;
                         }
                     }
@@ -1684,14 +1688,20 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
                     }
                     SessionNotification::CreateLogicalLink {
                         connect_id,
-                        status: CreateLogicalLinkNtfStatusCode::UciLogicalLinkStatusAccepted,
+                        status,
                         max_sdu_size_len: _,
                         max_sdu_size_value: _,
                     } => {
-                        self.data_credit_map
-                            .insert(connect_id, CreditAvailability::CreditAvailable);
-                        self.data_packet_fragments_map.insert(connect_id, VecDeque::new());
-                        self.insert_session_token(connect_id, connect_id).await;
+                        if status == CreateLogicalLinkNtfStatusCode::UciLogicalLinkStatusAccepted
+                            || status == CreateLogicalLinkNtfStatusCode::UciLogicalLinkStatusConnectionOrientedConnected
+                        {
+                            self.data_credit_map
+                                .insert(connect_id, CreditAvailability::CreditAvailable);
+                            self.data_packet_fragments_map.insert(connect_id, VecDeque::new());
+                            self.insert_session_token(connect_id, connect_id).await;
+                        } else {
+                            debug!("CreateLogicalLink notification status {:?} ignored", status);
+                        }
                     }
                     SessionNotification::LogicalLinkUwbsClose { connect_id, status: _ } => {
                         self.data_credit_map.remove(&connect_id);
@@ -2080,11 +2090,11 @@ mod tests {
         SessionGetCountRsp,
     };
 
+    use crate::params::UwbAddress;
     use crate::params::uci_packets::{
         AppConfigStatus, AppConfigTlvType, BitsPerSample, CapTlvType, Controlee, DataRcvStatusCode,
         DataTransferNtfStatusCode, RadarDataType, RfTestConfigTlvType, StatusCode,
     };
-    use crate::params::UwbAddress;
     use crate::uci::mock_uci_hal::MockUciHal;
     use crate::uci::mock_uci_logger::{MockUciLogger, UciLogEvent};
     use crate::uci::notification::CoreNotification;

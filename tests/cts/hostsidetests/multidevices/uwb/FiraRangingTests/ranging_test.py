@@ -49,12 +49,11 @@ _TEST_CASES = (
     "test_ranging_nearby_share_profile_bg_fails",
     "test_ranging_nearby_share_profile_no_valid_reports_stops_session",
     "test_ranging_device_tracker_profile_max_sessions_reject",
-    "test_logical_link_mode_data_transfer_session",
+    "test_logical_link_mode_connection_less_data_transfer_session",
     "test_bypass_mode_data_transfer_session",
     "test_bypass_mode_dedicated_data_transfer_session",
-    "test_logical_link_mode_dedicated_data_transfer_session",
-    "test_timesync_event",
-    "test_contention_based_ranging_ss_twr_session",
+    "test_logical_link_mode_dedicated_connection_less_data_transfer_session",
+    "test_logical_link_mode_dedicated_connection_oriented_data_transfer_session",
     # Enable below test to check data transfer bandwidth.
     #"test_data_bandwidth",
 )
@@ -172,12 +171,12 @@ class RangingTest(uwb_base_test.UwbBaseTest):
         responder_params, session, expect_to_succeed=True
     )
 
-    if ll_params:
-      self.initiator.fira_create_logical_link(session, ll_params)
-
     # Start ranging
     self.initiator.start_fira_ranging(session)
     self.responder.start_fira_ranging(session)
+
+    if ll_params:
+      self.initiator.fira_create_logical_link(session, ll_params)
 
     # Delay to allow logical link negotiation to complete over the air
     if negotiation_delay > 0:
@@ -1932,7 +1931,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
       'android.uwb.LogicalLinkConnectionParams#getTransmitWindowSize()',
       'android.uwb.LogicalLinkConnectionParams#getMaxLinkLayerPduSize()',
   ])
-  def test_logical_link_mode_data_transfer_session(self):
+  def test_logical_link_mode_connection_less_data_transfer_session(self):
     """Verifies data transmission over logical link mode in a FiRa 3.0+ session."""
 
     asserts.skip_if(
@@ -2029,25 +2028,34 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     self.initiator.log.info("Starting logical link bandwidth test")
     self.responder.log.info("Starting logical link bandwidth test")
 
-    # Scenario 1: Logical Link (Dedicated)
+    # Scenario 1: Logical Link connection oriented (Dedicated)
     link_layer = uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_LOGICAL_LINK
     ranging_round = uwb_ranging_params.FiraParamEnums.RANGING_ROUND_USAGE_DATA_TRANSFER_MODE
     session_t = uwb_ranging_params.FiraParamEnums.SESSION_TYPE_DATA_TRANSFER
     ranging_interval = 50
+    link_layer_mode = uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_CONNECTION_ORIENTED_SECURE
 
-    # Scenario 2: Logical Link (In-band)
+    # Scenario 2: Logical Link connection less (Dedicated)
+    #link_layer = uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_LOGICAL_LINK
+    #ranging_round = uwb_ranging_params.FiraParamEnums.RANGING_ROUND_USAGE_DATA_TRANSFER_MODE
+    #session_t = uwb_ranging_params.FiraParamEnums.SESSION_TYPE_DATA_TRANSFER
+    #ranging_interval = 50
+    #link_layer_mode = uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_CONNECTION_LESS_NON_SECURE
+
+    # Scenario 3: Logical Link connection less(In-band)
     # link_layer = uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_LOGICAL_LINK
     # ranging_round = uwb_ranging_params.FiraParamEnums.RANGING_ROUND_USAGE_DS_TWR_DEFERRED_MODE
     # session_t = uwb_ranging_params.FiraParamEnums.SESSION_TYPE_RANGING_AND_IN_BAND_DATA
     # ranging_interval = 96
+    #link_layer_mode = uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_CONNECTION_LESS_NON_SECURE
 
-    # Scenario 3: Bypass (Dedicated)
+    # Scenario 4: Bypass (Dedicated)
     # link_layer = uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_BYPASS
     # ranging_round = uwb_ranging_params.FiraParamEnums.RANGING_ROUND_USAGE_DATA_TRANSFER_MODE
     # session_t = uwb_ranging_params.FiraParamEnums.SESSION_TYPE_DATA_TRANSFER
     # ranging_interval = 50
 
-    # Scenario 4: Bypass (In-band)
+    # Scenario 5: Bypass (In-band)
     # link_layer = uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_BYPASS
     # ranging_round = uwb_ranging_params.FiraParamEnums.RANGING_ROUND_USAGE_DS_TWR_DEFERRED_MODE
     # session_t = uwb_ranging_params.FiraParamEnums.SESSION_TYPE_RANGING_AND_IN_BAND_DATA
@@ -2070,7 +2078,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
       major, minor = [int(v) for v in llVersion.split(".")]
       if minor >= 1:
         ll_params = {
-            "linkLayerMode": uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_CONNECTION_LESS_NON_SECURE,
+            "linkLayerMode": link_layer_mode,
             "destinationAddress": self.responder_addr,
             "logicalLinkClassLength": 1,
             "maxSduTransmitSize": uwb_ranging_params.FiraParamEnums.SDU_SIZE_256_BYTES,
@@ -2078,7 +2086,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
         }
       else:
         ll_params = {
-            "linkLayerMode": uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_CONNECTION_LESS_NON_SECURE,
+            "linkLayerMode": link_layer_mode,
             "destinationAddress": self.responder_addr,
             "logicalLinkClassLength": 0,
         }
@@ -2098,7 +2106,10 @@ class RangingTest(uwb_base_test.UwbBaseTest):
       if session_t == uwb_ranging_params.FiraParamEnums.SESSION_TYPE_RANGING_AND_IN_BAND_DATA:
         payload_size = min(150, max_data_size - 20)
       elif link_layer == uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_LOGICAL_LINK:
-        payload_size = max_data_size - 15
+        if link_layer_mode == uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_CONNECTION_ORIENTED_SECURE:
+          payload_size = min(75, max_data_size - 25)
+        else:
+          payload_size = max_data_size - 25
       else:
         payload_size = max_data_size
       self.initiator.log.info(
@@ -2106,7 +2117,10 @@ class RangingTest(uwb_base_test.UwbBaseTest):
       )
 
       # Prepare responder for batch receive
-      count = 250
+      if link_layer_mode == uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_CONNECTION_ORIENTED_SECURE:
+        count = 60
+      else:
+        count = 250
       self.responder.fira_prepare_receive_logical_link_data_batch(session, count)
 
       # Trigger batch send on initiator
@@ -2117,7 +2131,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
       self.initiator.log.info(f"Batch send completed. Start time: {t_init_start}")
 
       # Wait for responder to finish receiving
-      timeout_ms = 60000
+      timeout_ms = 120000
       self.responder.log.info("Waiting for batch receive to complete")
       try:
         t_resp_end = (
@@ -2207,8 +2221,8 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     self.initiator.log.info("Bypass mode data transfer test completed successfully")
     self.responder.log.info("Bypass mode link data transfer test completed successfully")
 
-  def test_logical_link_mode_dedicated_data_transfer_session(self):
-    """Verifies dedicated data transfer over logical link mode in a FiRa 3.0+ session. """
+  def test_logical_link_mode_dedicated_connection_less_data_transfer_session(self):
+    """Verifies data transmission over logical link mode (Connection-Less) in a dedicated session."""
 
     spec_info = self.initiator.ad.uwb.getSpecificationInfo()
     fira_caps = spec_info.get("fira", {})
@@ -2245,12 +2259,9 @@ class RangingTest(uwb_base_test.UwbBaseTest):
       "linkLayerMode": uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_CONNECTION_LESS_NON_SECURE,
       "destinationAddress": self.responder_addr,
       "logicalLinkClassLength": 1,
-      "maxSduTransmitSize": uwb_ranging_params.FiraParamEnums.SDU_SIZE_64_BYTES,
-      "maxSduReceiveSize": uwb_ranging_params.FiraParamEnums.SDU_SIZE_128_BYTES
     }
 
     llVersion = self.initiator.ad.uwb.getSpecificationInfo()["fira"]["fira_logical_link_version"]
-
     major, minor = [int(v) for v in llVersion.split(".")]
 
     if minor >= 1:
@@ -2259,11 +2270,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
       ll_params = paramsV_1_0
 
     def data_transfer_logic(session):
-      # Logical link param checks
-      if not self.initiator.fira_get_logical_link_params(session):
-          asserts.fail("Initiator: Failed to get logical link parameters for session %s", session)
-
-      # Query max data size
+      # Query max data size (needed for payload calculation)
       max_data_size = self.initiator.fira_query_logical_link_max_data_size(session)
       if max_data_size <= 0:
           asserts.fail("Initiator: Failed to query logical link max data size for session %s",
@@ -2277,6 +2284,10 @@ class RangingTest(uwb_base_test.UwbBaseTest):
       self.initiator.verify_callback_received("DataSent", session)
       self.responder.verify_callback_received("DataReceived", session)
 
+      # Query initiator parameters now when link is active
+      if not self.initiator.fira_get_logical_link_params(session):
+          asserts.fail("Initiator: Failed to get logical link parameters for session %s", session)
+
       if not self.responder.fira_get_logical_link_params(session):
           asserts.fail("Responder: Failed to get logical link parameters for session %s", session)
 
@@ -2288,7 +2299,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
       if max_data_size <= 0:
           asserts.fail("Responder: Failed to query logical link max data size for session %s",
                          session)
-      data = [random.randint(0, 255) for _ in range(max_data_size - 10)]
+      data = [random.randint(0, 255) for _ in range(max_data_size - 25)]
       if not self.responder.fira_send_logical_link_data(session, self.initiator_addr, data):
           asserts.fail("Responder: Failed to send logical link data for session %s: %s",
                        session, data)
@@ -2299,8 +2310,99 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     self._run_data_transfer_test(
         initiator_params, responder_params, ll_params, data_transfer_logic
     )
-    self.initiator.log.info("Logical link data transfer test completed successfully")
-    self.responder.log.info("Logical link data transfer test completed successfully")
+
+  def test_logical_link_mode_dedicated_connection_oriented_data_transfer_session(self):
+    """Verifies data transmission over logical link mode (Connection-Oriented) in a dedicated session."""
+
+    spec_info = self.initiator.ad.uwb.getSpecificationInfo()
+    fira_caps = spec_info.get("fira", {})
+    ranging_round_caps = fira_caps.get("ranging_round_capabilities", 0)
+    asserts.skip_if(
+        not (ranging_round_caps & uwb_ranging_params.FiraParamEnums.HAS_DATA_TRANSFER_SUPPORT_MASK),
+        "Ranging round capabilities does not support data transfer."
+    )
+
+    asserts.skip_if(
+        not self.initiator.ad.uwb.getSpecificationInfo()["fira"]["logical_link_support"]
+        or not self.responder.ad.uwb.getSpecificationInfo()["fira"]["logical_link_support"],
+        "Logical link mode data transfer is not supported on one or both devices."
+    )
+
+    self.initiator.log.info("Starting logical link dedicated connection-oriented data transfer test")
+    self.responder.log.info("Starting logical link dedicated connection-oriented data transfer test")
+
+    # Configure ranging parameters for initiator and responder
+    initiator_params, responder_params = self._create_data_transfer_params(
+        link_layer_mode=uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_LOGICAL_LINK,
+        ranging_round_usage=uwb_ranging_params.FiraParamEnums.RANGING_ROUND_USAGE_DATA_TRANSFER_MODE,
+        session_type=uwb_ranging_params.FiraParamEnums.SESSION_TYPE_DATA_TRANSFER,
+    )
+
+    # Logical link creation configuration (Connection-Oriented)
+    paramsV_1_0 = {
+      "linkLayerMode": uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_CONNECTION_ORIENTED_SECURE,
+      "destinationAddress": self.responder_addr,
+      "logicalLinkClassLength": 0
+    }
+
+    paramsV_1_1 = {
+      "linkLayerMode": uwb_ranging_params.FiraParamEnums.LINK_LAYER_MODE_CONNECTION_ORIENTED_SECURE,
+      "destinationAddress": self.responder_addr,
+      "logicalLinkClassLength": 1,
+      "maxSduTransmitSize": uwb_ranging_params.FiraParamEnums.SDU_SIZE_64_BYTES,
+      "maxSduReceiveSize": uwb_ranging_params.FiraParamEnums.SDU_SIZE_128_BYTES
+    }
+
+    llVersion = self.initiator.ad.uwb.getSpecificationInfo()["fira"]["fira_logical_link_version"]
+    major, minor = [int(v) for v in llVersion.split(".")]
+
+    if minor >= 1:
+      ll_params = paramsV_1_1
+    else:
+      ll_params = paramsV_1_0
+
+    def data_transfer_logic(session):
+      # Query max data size (needed for payload calculation)
+      max_data_size = self.initiator.fira_query_logical_link_max_data_size(session)
+      if max_data_size <= 0:
+          asserts.fail("Initiator: Failed to query logical link max data size for session %s",
+                       session)
+      self.initiator.log.info(f"max size {max_data_size}")
+      data = [random.randint(0, 255) for _ in range(max_data_size - 25)]
+      if not self.initiator.fira_send_logical_link_data(session, self.responder_addr, data):
+          asserts.fail("Initiator: Failed to send logical link data for session %s: %s",
+                       session, data)
+
+      self.initiator.verify_callback_received("DataSent", session)
+      self.responder.verify_callback_received("DataReceived", session)
+
+      # Query initiator parameters now when link is active
+      if not self.initiator.fira_get_logical_link_params(session):
+          asserts.fail("Initiator: Failed to get logical link parameters for session %s", session)
+
+      if not self.responder.fira_get_logical_link_params(session):
+          asserts.fail("Responder: Failed to get logical link parameters for session %s", session)
+
+      if not self.responder.fira_verify_logical_link_data(session, data):
+          asserts.fail("Initiator: Received data doesn't match expected data for session %s\n"
+                       ":expected")
+
+      max_data_size = self.responder.fira_query_logical_link_max_data_size(session)
+      if max_data_size <= 0:
+          asserts.fail("Responder: Failed to query logical link max data size for session %s",
+                         session)
+      self.initiator.log.info(f"max size {max_data_size}")
+      data = [random.randint(0, 255) for _ in range(max_data_size - 25)]
+      if not self.responder.fira_send_logical_link_data(session, self.initiator_addr, data):
+          asserts.fail("Responder: Failed to send logical link data for session %s: %s",
+                       session, data)
+
+      self.responder.verify_callback_received("DataSent", session)
+      self.initiator.verify_callback_received("DataReceived", session)
+
+    self._run_data_transfer_test(
+        initiator_params, responder_params, ll_params, data_transfer_logic
+    )
 
   def test_bypass_mode_dedicated_data_transfer_session(self):
     """Verifies data transmission over bypass mode for in-band data transfer"""

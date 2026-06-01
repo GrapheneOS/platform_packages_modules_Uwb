@@ -1487,8 +1487,8 @@ public class UwbManagerSnippet implements Snippet {
                 callback.setPendingDataSent();
                 runWithShellPermission(() ->
                         callback.rangingSession.sendData(uwbAddress, bundle, payload));
-                // TODO: check whether we want to wait for data sent.
-                //callback.waitForDataSent(5000); // 5s timeout per packet
+                // Add a small delay between subsequent send data.
+                Thread.sleep(5);
             }
         } finally {
             callback.mBatchSendActive = false;
