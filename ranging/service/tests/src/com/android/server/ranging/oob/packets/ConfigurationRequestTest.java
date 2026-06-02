@@ -61,7 +61,7 @@ public final class ConfigurationRequestTest {
     private static final byte[] oobHeaderBytes =
             new byte[]{
                     // Version
-                    0x03,
+                    0x04,
                     // Message type
                     0x02,
             };
@@ -146,7 +146,7 @@ public final class ConfigurationRequestTest {
                 .setConfigs(new Configuration[]{})
                 .setSupportedMotion(MotionIndicator.Supported)
                 .build();
-        byte[] expectedBytes = new byte[]{0x3, 0x2, 0x0, 0x0, 0x0, 0x0, 0x1};
+        byte[] expectedBytes = new byte[]{0x4, 0x2, 0x0, 0x0, 0x0, 0x0, 0x1};
 
         assertThat(message.toBytes()).isEqualTo(expectedBytes);
     }

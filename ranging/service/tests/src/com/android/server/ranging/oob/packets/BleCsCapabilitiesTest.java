@@ -34,18 +34,42 @@ import java.util.List;
 @RunWith(JUnit4.class)
 public final class BleCsCapabilitiesTest {
 
-    private static final BleCsCapabilities CS_CAPABILITIES =
-            new BleCsCapabilities.Builder()
+    private static final String FAKE_MAC_ADDRESS = "AC:37:43:BC:A9:28";
+
+    private static final byte[]FAKE_GATT_SERVICE_UUID =
+            new byte[]{
+                    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+                    0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+            };
+
+    private static final BleCsCapabilitiesV1 CS_CAPABILITIES_V1 =
+            new BleCsCapabilitiesV1.Builder()
                     .setSecurityLevels((byte) bitset(List.of(2, 4)))
-                    .setAddress(macAddressToBytes("AC:37:43:BC:A9:28"))
+                    .setAddress(macAddressToBytes(FAKE_MAC_ADDRESS))
                     .build();
 
-    private static final byte[] csTechHeaderBytes =
+    private static final BleCsCapabilitiesV4 CS_CAPABILITIES_V4 =
+            new BleCsCapabilitiesV4.Builder()
+                    .setSecurityLevels((byte) bitset(List.of(2, 4)))
+                    .setAddress(macAddressToBytes(FAKE_MAC_ADDRESS))
+                    .setGattServiceUuid(FAKE_GATT_SERVICE_UUID)
+                    .build();
+
+    private static final byte[] csTechHeaderV1Bytes =
             new byte[]{
                     // Technology Id
                     0x01,
                     // Size
                     0x09,
+            };
+
+    private static final byte[] csTechHeaderV4Bytes =
+            new byte[]{
+                    // Technology Id
+                    0x01,
+                    // Size = 1 (security_levels) + 6 (address) + 16 (gatt_service_uuid)
+                    // + 2 (offset) = 25 (0x19)
+                    0x19,
             };
 
     private static final byte[] unknownTechHeaderBytes =
@@ -56,7 +80,7 @@ public final class BleCsCapabilitiesTest {
                     0x09,
             };
 
-    private static final byte[] csCapabilityBytes =
+    private static final byte[] csCapabilityV1Bytes =
             new byte[]{
                     // Supported Security Types
                     0x14,
@@ -69,39 +93,95 @@ public final class BleCsCapabilitiesTest {
                     0x28,
             };
 
-    private static final byte[] csCapabilityWithHeaderBytes =
-            Bytes.concat(csTechHeaderBytes, csCapabilityBytes);
+    private static final byte[] csCapabilityV4Bytes =
+            Bytes.concat(
+                    csCapabilityV1Bytes,
+                    FAKE_GATT_SERVICE_UUID
+            );
+
+    private static final byte[] csCapabilityV1WithHeaderBytes =
+            Bytes.concat(csTechHeaderV1Bytes, csCapabilityV1Bytes);
+
+    private static final byte[] csCapabilityV4WithHeaderBytes =
+            Bytes.concat(csTechHeaderV4Bytes, csCapabilityV4Bytes);
 
     @Test
-    public void toBytes_convertsCorrectly() throws Exception {
-        assertThat(CS_CAPABILITIES.toBytes()).isEqualTo(csCapabilityWithHeaderBytes);
+    public void toBytes_v1_convertsCorrectly() throws Exception {
+        assertThat(CS_CAPABILITIES_V1.toBytes()).isEqualTo(csCapabilityV1WithHeaderBytes);
     }
 
     @Test
-    public void parseBytes_parsesCorrectly() throws Exception {
-        assertThat(BleCsCapabilities.fromBytes(csCapabilityWithHeaderBytes))
-                .isEqualTo(CS_CAPABILITIES);
+    public void parseBytes_v1_parsesCorrectly() throws Exception {
+        assertThat(BleCsCapabilitiesV1.fromBytes(csCapabilityV1WithHeaderBytes))
+                .isEqualTo(CS_CAPABILITIES_V1);
     }
 
     @Test
-    public void parseBytes_invalidSize_throws() throws Exception {
+    public void parseBytes_v1_invalidSize_throws() throws Exception {
         byte[] shortMessage = new byte[]{0x0A};
         assertThrows(Exception.class,
-                () -> BleCsCapabilities.fromBytes(shortMessage));
+                () -> BleCsCapabilitiesV1.fromBytes(shortMessage));
     }
 
     @Test
-    public void parseBytes_mismatchedHeaderSize_throws() throws Exception {
-        byte[] mismatchedHeaderSizeBytes = Bytes.concat(csTechHeaderBytes, new byte[]{0x00, 0x05});
+    public void parseBytes_v1_mismatchedHeaderSize_throws() throws Exception {
+        byte[] mismatchedHeaderSizeBytes =
+                Bytes.concat(csTechHeaderV1Bytes, new byte[]{0x00, 0x05});
         assertThrows(
                 Exception.class,
-                () -> BleCsCapabilities.fromBytes(mismatchedHeaderSizeBytes));
+                () -> BleCsCapabilitiesV1.fromBytes(mismatchedHeaderSizeBytes));
     }
 
     @Test
-    public void parseBytes_invalidTechnologyId_throws() throws Exception {
+    public void parseBytes_v1_invalidTechnologyId_throws() throws Exception {
         assertThrows(
                 Exception.class,
-                () -> BleCsCapabilities.fromBytes(unknownTechHeaderBytes));
+                () -> BleCsCapabilitiesV1.fromBytes(unknownTechHeaderBytes));
+    }
+
+    @Test
+    public void toBytes_v4_convertsCorrectly() throws Exception {
+        assertThat(CS_CAPABILITIES_V4.toBytes()).isEqualTo(csCapabilityV4WithHeaderBytes);
+    }
+
+    @Test
+    public void parseBytes_v4_parsesCorrectly() throws Exception {
+        assertThat(BleCsCapabilitiesV4.fromBytes(csCapabilityV4WithHeaderBytes))
+                .isEqualTo(CS_CAPABILITIES_V4);
+    }
+
+    @Test
+    public void parseBytes_v4_invalidSize_throws() throws Exception {
+        byte[] shortMessage = new byte[]{0x0A};
+        assertThrows(Exception.class,
+                () -> BleCsCapabilitiesV4.fromBytes(shortMessage));
+    }
+
+    @Test
+    public void parseBytes_v4_mismatchedHeaderSize_throws() throws Exception {
+        byte[] mismatchedHeaderSizeBytes =
+                Bytes.concat(csTechHeaderV4Bytes, new byte[]{0x00, 0x05});
+        assertThrows(
+                Exception.class,
+                () -> BleCsCapabilitiesV4.fromBytes(mismatchedHeaderSizeBytes));
+    }
+
+    @Test
+    public void parseBytes_v4_invalidTechnologyId_throws() throws Exception {
+        assertThrows(
+                Exception.class,
+                () -> BleCsCapabilitiesV4.fromBytes(unknownTechHeaderBytes));
+    }
+
+    @Test
+    public void builder_invalidGattServiceUuidLength_throws() {
+        byte[] invalidUuid = new byte[15];
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new BleCsCapabilitiesV4.Builder()
+                        .setSecurityLevels((byte) bitset(List.of(2, 4)))
+                        .setAddress(macAddressToBytes(FAKE_MAC_ADDRESS))
+                        .setGattServiceUuid(invalidUuid)
+                        .build());
     }
 }
