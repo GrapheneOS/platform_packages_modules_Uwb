@@ -191,9 +191,7 @@ public final class TimesyncEvent implements Parcelable {
     public int describeContents() {
         return 0;
     }
-    /**
-     * @hide
-     */
+
     @Hide
     public static final class Builder {
         private String mMacAddress;
