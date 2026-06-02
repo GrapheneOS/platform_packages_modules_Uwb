@@ -30,6 +30,7 @@ import android.ranging.ble.rssi.BleRssiConstants;
 import android.ranging.ble.rssi.BleRssiRangingParams;
 import android.ranging.uwb.DlTdoaRangingParams;
 import android.ranging.uwb.UwbConstants;
+import android.ranging.location.LocationRangingParams;
 import android.ranging.uwb.UwbRangingCapabilities;
 import android.ranging.uwb.UwbRangingParams;
 import android.ranging.wifi.pd.WifiPdConstants;
@@ -126,6 +127,7 @@ public final class RawRangingDevice implements Parcelable {
     private final RttStationRangingParams mRttStationRangingParams;
     private final WifiPdRangingParams mWifiPdRangingParams;
     private final DlTdoaRangingParams mDlTdoaRangingParams;
+    private final LocationRangingParams mLocationRangingParams;
 
     private RawRangingDevice(Builder builder) {
         mRangingDevice = builder.mRangingDevice;
@@ -136,6 +138,7 @@ public final class RawRangingDevice implements Parcelable {
         mRttStationRangingParams = builder.mRttStationRangingParams;
         mWifiPdRangingParams = builder.mWifiPdRangingParams;
         mDlTdoaRangingParams = builder.mDlTdoaRangingParams;
+        mLocationRangingParams = builder.mLocationRangingParams;
     }
 
 
@@ -157,6 +160,8 @@ public final class RawRangingDevice implements Parcelable {
                 WifiPdRangingParams.class);
         mDlTdoaRangingParams = in.readParcelable(DlTdoaRangingParams.class.getClassLoader(),
                 DlTdoaRangingParams.class);
+        mLocationRangingParams = in.readParcelable(LocationRangingParams.class.getClassLoader(),
+                LocationRangingParams.class);
     }
 
     @Override
@@ -169,6 +174,7 @@ public final class RawRangingDevice implements Parcelable {
         dest.writeParcelable(mRttStationRangingParams, flags);
         dest.writeParcelable(mWifiPdRangingParams, flags);
         dest.writeParcelable(mDlTdoaRangingParams, flags);
+        dest.writeParcelable(mLocationRangingParams, flags);
     }
 
     @NonNull
@@ -268,6 +274,17 @@ public final class RawRangingDevice implements Parcelable {
     }
 
     /**
+     * Returns the location ranging parameters, if applicable.
+     *
+     * @return the {@link LocationRangingParams}, or {@code null} if not set.
+     */
+    @Nullable
+    @FlaggedApi(Flags.FLAG_RANGING_LOCATION_ENABLED)
+    public LocationRangingParams getLocationRangingParams() {
+        return mLocationRangingParams;
+    }
+
+    /**
      * Returns a map of ranging technologies to their corresponding ranging interval durations for
      * available ranging technologies parameters.
      *
@@ -327,6 +344,10 @@ public final class RawRangingDevice implements Parcelable {
             map.put(RangingManager.WIFI_PD, Duration.ofMillis(wifiPdUpdateRateMs));
 
         }
+        if (mLocationRangingParams != null) {
+            Duration locationUpdateInterval = mLocationRangingParams.getUpdateInterval();
+            map.put(RangingManager.LOCATION, locationUpdateInterval);
+        }
         return map;
     }
 
@@ -347,6 +368,7 @@ public final class RawRangingDevice implements Parcelable {
         private RttStationRangingParams mRttStationRangingParams;
         private WifiPdRangingParams mWifiPdRangingParams;
         private DlTdoaRangingParams mDlTdoaRangingParams;
+        private LocationRangingParams mLocationRangingParams;
 
         /**
          * Sets the ranging device.
@@ -457,6 +479,20 @@ public final class RawRangingDevice implements Parcelable {
         }
 
         /**
+         * Sets the location ranging parameters.
+         *
+         * @param params the {@link LocationRangingParams} to be set.
+         * @return this {@link Builder} instance for chaining calls.
+         */
+        @FlaggedApi(Flags.FLAG_RANGING_LOCATION_ENABLED)
+        @NonNull
+        public Builder setLocationRangingParams(@NonNull LocationRangingParams params) {
+            Objects.requireNonNull(params);
+            mLocationRangingParams = params;
+            return this;
+        }
+
+        /**
          * Builds and returns a new {@link RawRangingDevice} instance.
          *
          * @return a new {@link RawRangingDevice} configured with the specified parameters.
@@ -465,7 +501,9 @@ public final class RawRangingDevice implements Parcelable {
         public RawRangingDevice build() {
             Objects.requireNonNull(this.mRangingDevice);
             if (Stream.of(mUwbRangingParams, mBleCsRangingParams, mBleRssiRangingParams,
-                            mRttRangingParams, mRttStationRangingParams, mWifiPdRangingParams, mDlTdoaRangingParams)
+                            mRttRangingParams, mRttStationRangingParams,
+                            mWifiPdRangingParams, mDlTdoaRangingParams,
+                            mLocationRangingParams)
                     .allMatch(Objects::isNull)) {
                 throw new IllegalArgumentException(
                         "At least one ranging params should be configured");
@@ -492,6 +530,8 @@ public final class RawRangingDevice implements Parcelable {
                 + mWifiPdRangingParams
                 + ", mDlTdoaRangingParams="
                 + mDlTdoaRangingParams
+                + ", mLocationRangingParams="
+                + mLocationRangingParams
                 + " }";
     }
 }

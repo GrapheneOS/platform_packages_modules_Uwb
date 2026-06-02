@@ -667,8 +667,8 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
         synchronized (this) {
             for (RangingAdapter adapter : mAdapters.values()) {
                 if (adapter instanceof LocationAdapter locationAdapter) {
-                    if (peerDevice.equals(locationAdapter.getPeerDevice())) {
-                        locationAdapter.handlePeerLocationUpdate(update);
+                    if (locationAdapter.getPeerDevices().contains(peerDevice)) {
+                        locationAdapter.handlePeerLocationUpdate(peerDevice, update);
                     }
                 }
             }

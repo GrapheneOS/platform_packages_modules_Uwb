@@ -196,7 +196,7 @@ public class RangingInjector {
                     : new NoOpRangingAdapter(RangingTechnology.RSSI, lock);
             case WIFI_PD -> new WifiPdAdapter(mContext, this, attributionSource, executor, lock,
                     config.getDeviceRole());
-            case LOCATION -> new LocationAdapter(mContext);
+            case LOCATION -> new LocationAdapter(mContext, this);
             default -> throw new IllegalArgumentException(
                     "Adapter does not exist for technology " + config.getTechnology());
         };

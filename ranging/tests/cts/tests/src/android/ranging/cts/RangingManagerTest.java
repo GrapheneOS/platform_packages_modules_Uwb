@@ -64,6 +64,10 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.location.LocationManager;
+import android.location.Location;
+import android.ranging.location.LocationRangingParams;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import android.net.MacAddress;
 import android.net.wifi.WifiManager;
 import android.net.wifi.aware.WifiAwareManager;
@@ -115,6 +119,7 @@ import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
 
 import com.android.compatibility.common.util.CddTest;
+import com.android.compatibility.common.util.SystemUtil;
 import com.android.ranging.flags.Flags;
 
 import com.google.common.util.concurrent.MoreExecutors;
@@ -188,6 +193,10 @@ public class RangingManagerTest {
         if (Flags.rangingStackUpdates26Q2() && callback.mRangingCapabilities
                 .getTechnologyAvailability().get(RangingManager.WIFI_PD) != NOT_SUPPORTED) {
             mSupportedTechnologies.add(RangingManager.WIFI_PD);
+        }
+        if (Flags.rangingLocationEnabled() && callback.mRangingCapabilities
+                .getTechnologyAvailability().get(RangingManager.LOCATION) != NOT_SUPPORTED) {
+            mSupportedTechnologies.add(RangingManager.LOCATION);
         }
         assumeTrue(!mSupportedTechnologies.isEmpty());
     }
@@ -653,6 +662,297 @@ public class RangingManagerTest {
         uiAutomation.dropShellPermissionIdentity();
     }
 
+    private static class TestTransportHandle implements TransportHandle {
+        private final CountDownLatch mSendDataCalled = new CountDownLatch(1);
+        private byte[] mLastSentData = null;
+        private ReceiveCallback mCallback = null;
+        private Executor mExecutor = null;
+
+        @Override
+        public void sendData(@NonNull byte[] data) {
+            mLastSentData = data;
+            mSendDataCalled.countDown();
+        }
+
+        @Override
+        public void registerReceiveCallback(
+                @NonNull Executor executor, @NonNull ReceiveCallback callback
+        ) {
+            mExecutor = executor;
+            mCallback = callback;
+        }
+
+        @Override
+        public void close() throws Exception {
+        }
+
+        public void injectData(byte[] data) {
+            if (mCallback != null && mExecutor != null) {
+                mExecutor.execute(() -> mCallback.onReceiveData(data));
+            }
+        }
+    }
+
+    private static class ParsedLocationUpdate {
+        byte version;
+        byte id;
+        double latitude;
+        double longitude;
+        float altitude;
+        short accuracy;
+
+        static ParsedLocationUpdate fromBytes(byte[] data) {
+            if (data.length < 24) return null;
+            ByteBuffer buffer = ByteBuffer.wrap(data);
+            buffer.order(ByteOrder.LITTLE_ENDIAN);
+            ParsedLocationUpdate update = new ParsedLocationUpdate();
+            update.version = buffer.get();
+            update.id = buffer.get();
+            update.latitude = Double.longBitsToDouble(buffer.getLong());
+            update.longitude = Double.longBitsToDouble(buffer.getLong());
+            update.altitude = Float.intBitsToFloat(buffer.getInt());
+            update.accuracy = buffer.getShort();
+            return update;
+        }
+    }
+
+    private byte[] QLocationUpdatePayload(double lat, double lon, float alt, short accuracy) {
+        ByteBuffer buffer = ByteBuffer.allocate(24);
+        buffer.order(ByteOrder.LITTLE_ENDIAN);
+        buffer.put((byte) 3); // Version.Current (assuming 3)
+        buffer.put((byte) 0x09); // MessageId.LOCATION_UPDATE
+        buffer.putLong(Double.doubleToRawLongBits(lat));
+        buffer.putLong(Double.doubleToRawLongBits(lon));
+        buffer.putInt(Float.floatToRawIntBits(alt));
+        buffer.putShort(accuracy);
+        return buffer.array();
+    }
+
+
+    @Test
+    @CddTest(requirements = {"7.3.13/C-1-1,C-1-2"})
+    @RequiresFlagsEnabled(Flags.FLAG_RANGING_LOCATION_ENABLED)
+    public void testLocationRawRangingSession() throws Exception {
+        assumeTrue(mSupportedTechnologies.contains(RangingManager.LOCATION));
+        assertTrue("Location must be enabled for this test",
+                (mContext.getSystemService(LocationManager.class).isLocationEnabled()));
+
+        UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+        SystemUtil.runShellCommand(
+                "cmd ranging simulate-app-state-change android.ranging.cts foreground");
+
+
+        try {
+            RangingSessionCallback callback = new RangingSessionCallback();
+            RangingSession rangingSession = mRangingManager.createRangingSession(
+                    MoreExecutors.directExecutor(), callback);
+            assertThat(rangingSession).isNotNull();
+
+            TestTransportHandle transportHandle = new TestTransportHandle();
+            LocationRangingParams locationParams =
+                    new LocationRangingParams.Builder(transportHandle)
+                    .setUpdateInterval(Duration.ofSeconds(1))
+                    .setLocationQuality(LocationRangingParams.LOCATION_QUALITY_HIGH_ACCURACY)
+                    .build();
+
+            RangingDevice peerDevice = new RangingDevice.Builder().build();
+            RawRangingDevice rawDevice = new RawRangingDevice.Builder()
+                    .setRangingDevice(peerDevice)
+                    .setLocationRangingParams(locationParams)
+                    .build();
+
+            RawInitiatorRangingConfig config = new RawInitiatorRangingConfig.Builder()
+                    .addRawRangingDevice(rawDevice)
+                    .build();
+
+            RangingPreference preference = new RangingPreference.Builder(
+                    DEVICE_ROLE_INITIATOR, config)
+                    .build();
+
+            Log.i(TAG, "Starting Location raw ranging session");
+            rangingSession.start(preference);
+
+            assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
+            assertThat(callback.mOnPeerAdded.await(2, TimeUnit.SECONDS)).isTrue();
+
+            // Verify that the local device sends its location via OOB
+            Log.i(TAG, "Waiting for local location update to be sent via OOB");
+            assertThat(transportHandle.mSendDataCalled.await(5, TimeUnit.SECONDS)).isTrue();
+            byte[] sentData = transportHandle.mLastSentData;
+            assertThat(sentData).isNotNull();
+            ParsedLocationUpdate sentUpdate = ParsedLocationUpdate.fromBytes(sentData);
+            assertThat(sentUpdate).isNotNull();
+            assertEquals(0x09, sentUpdate.id); // LOCATION_UPDATE
+            Log.i(TAG, "Local location sent: lat=" + sentUpdate.latitude
+                    + ", lon=" + sentUpdate.longitude);
+
+            // Inject peer location data to trigger ranging result
+            Log.i(TAG, "Injecting peer location data");
+            double peerLat = sentUpdate.latitude + 0.0001; // approx 11 meters north
+            double peerLon = sentUpdate.longitude + 0.0001; // approx 9 meters east
+            byte[] peerPayload = QLocationUpdatePayload(
+                    peerLat, peerLon, sentUpdate.altitude, (short) 5);
+
+            callback.replaceOnResultsLatch(new CountDownLatch(1));
+            transportHandle.injectData(peerPayload);
+
+            Log.i(TAG, "Waiting for ranging results");
+            assertThat(callback.mOnResultsCalled.await(5, TimeUnit.SECONDS)).isTrue();
+            RangingData data = callback.mLastRangingData;
+            assertThat(data).isNotNull();
+            assertThat(data.getDistance()).isNotNull();
+            Log.i(TAG, "Received ranging result: distance=" + data.getDistance().getMeasurement());
+            assertTrue(data.getDistance().getMeasurement() > 0);
+
+            rangingSession.stop();
+            assertThat(callback.mOnClosedCalled.await(3, TimeUnit.SECONDS)).isTrue();
+
+        } finally {
+            SystemUtil.runShellCommand(
+                    "cmd ranging simulate-app-state-change android.ranging.cts");
+            uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RANGING_LOCATION_ENABLED)
+    public void testLocationRawRangingSession_OneToMany() throws Exception {
+        assumeTrue(mSupportedTechnologies.contains(RangingManager.LOCATION));
+        assertTrue("Location must be enabled for this test",
+                (mContext.getSystemService(LocationManager.class).isLocationEnabled()));
+
+        UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+        SystemUtil.runShellCommand(
+                "cmd ranging simulate-app-state-change android.ranging.cts foreground");
+
+        try {
+            RangingSessionCallback callback = new RangingSessionCallback();
+            RangingSession rangingSession = mRangingManager.createRangingSession(
+                    MoreExecutors.directExecutor(), callback);
+            assertThat(rangingSession).isNotNull();
+
+            TestTransportHandle transportHandle1 = new TestTransportHandle();
+            LocationRangingParams locationParams1 =
+                    new LocationRangingParams.Builder(transportHandle1)
+                            .setUpdateInterval(Duration.ofSeconds(1))
+                            .setLocationQuality(
+                                    LocationRangingParams.LOCATION_QUALITY_HIGH_ACCURACY)
+                            .build();
+
+            RangingDevice peerDevice1 =
+                    new RangingDevice.Builder().setUuid(UUID.randomUUID()).build();
+            RawRangingDevice rawDevice1 = new RawRangingDevice.Builder()
+                    .setRangingDevice(peerDevice1)
+                    .setLocationRangingParams(locationParams1)
+                    .build();
+
+            TestTransportHandle transportHandle2 = new TestTransportHandle();
+            LocationRangingParams locationParams2 =
+                    new LocationRangingParams.Builder(transportHandle2)
+                            .setUpdateInterval(Duration.ofSeconds(1))
+                            .setLocationQuality(
+                                    LocationRangingParams.LOCATION_QUALITY_HIGH_ACCURACY)
+                            .build();
+
+            RangingDevice peerDevice2 =
+                    new RangingDevice.Builder().setUuid(UUID.randomUUID()).build();
+            RawRangingDevice rawDevice2 = new RawRangingDevice.Builder()
+                    .setRangingDevice(peerDevice2)
+                    .setLocationRangingParams(locationParams2)
+                    .build();
+
+            RawInitiatorRangingConfig config = new RawInitiatorRangingConfig.Builder()
+                    .addRawRangingDevice(rawDevice1)
+                    .addRawRangingDevice(rawDevice2)
+                    .build();
+
+            RangingPreference preference = new RangingPreference.Builder(
+                    DEVICE_ROLE_INITIATOR, config)
+                    .build();
+
+            Log.i(TAG, "Starting Location raw ranging session with 2 peers");
+            // Wait for 2 peers to be added
+            callback.replaceOnPeerAddedLatch(new CountDownLatch(2));
+            rangingSession.start(preference);
+
+            assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
+            assertThat(callback.mOnPeerAdded.await(3, TimeUnit.SECONDS)).isTrue();
+
+            // Verify that the local device sends its location via BOTH OOB transports
+            Log.i(TAG, "Waiting for local location updates to be sent via both OOBs");
+            assertThat(transportHandle1.mSendDataCalled.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(transportHandle2.mSendDataCalled.await(5, TimeUnit.SECONDS)).isTrue();
+
+            byte[] sentData1 = transportHandle1.mLastSentData;
+            assertThat(sentData1).isNotNull();
+            ParsedLocationUpdate sentUpdate1 = ParsedLocationUpdate.fromBytes(sentData1);
+            assertThat(sentUpdate1).isNotNull();
+            assertEquals(0x09, sentUpdate1.id); // LOCATION_UPDATE
+
+            byte[] sentData2 = transportHandle2.mLastSentData;
+            assertThat(sentData2).isNotNull();
+            ParsedLocationUpdate sentUpdate2 = ParsedLocationUpdate.fromBytes(sentData2);
+            assertThat(sentUpdate2).isNotNull();
+            assertEquals(0x09, sentUpdate2.id); // LOCATION_UPDATE
+
+            Log.i(TAG, "Local locations sent to both peers");
+
+            // Inject peer 1 location data to trigger ranging result for peer 1
+            Log.i(TAG, "Injecting peer 1 location data");
+            double peerLat1 = sentUpdate1.latitude + 0.0001; // approx 11 meters north
+            double peerLon1 = sentUpdate1.longitude + 0.0001; // approx 9 meters east
+            byte[] peerPayload1 = QLocationUpdatePayload(
+                    peerLat1, peerLon1, sentUpdate1.altitude, (short) 5);
+
+            callback.replaceOnResultsLatch(new CountDownLatch(1));
+            transportHandle1.injectData(peerPayload1);
+
+            Log.i(TAG, "Waiting for ranging results from peer 1");
+            assertThat(callback.mOnResultsCalled.await(5, TimeUnit.SECONDS)).isTrue();
+            RangingData data1 = callback.mLastRangingData;
+            assertThat(data1).isNotNull();
+            assertThat(data1.getDistance()).isNotNull();
+            Log.i(TAG, "Received ranging result for peer 1: distance="
+                    + data1.getDistance().getMeasurement());
+            assertTrue(data1.getDistance().getMeasurement() > 0);
+
+            // Inject peer 2 location data to trigger ranging result for peer 2
+            Log.i(TAG, "Injecting peer 2 location data");
+            double peerLat2 = sentUpdate2.latitude + 0.0002; // approx 22 meters north
+            double peerLon2 = sentUpdate2.longitude + 0.0002; // approx 18 meters east
+            byte[] peerPayload2 = QLocationUpdatePayload(
+                    peerLat2, peerLon2, sentUpdate2.altitude, (short) 5);
+
+            callback.replaceOnResultsLatch(new CountDownLatch(1));
+            transportHandle2.injectData(peerPayload2);
+
+            Log.i(TAG, "Waiting for ranging results from peer 2");
+            assertThat(callback.mOnResultsCalled.await(5, TimeUnit.SECONDS)).isTrue();
+            RangingData data2 = callback.mLastRangingData;
+            assertThat(data2).isNotNull();
+            assertThat(data2.getDistance()).isNotNull();
+            Log.i(TAG, "Received ranging result for peer 2: distance="
+                    + data2.getDistance().getMeasurement());
+            assertTrue(data2.getDistance().getMeasurement() > 0);
+
+            // Ensure they are different distances
+            assertTrue(Math.abs(
+                    data2.getDistance().getMeasurement() - data1.getDistance().getMeasurement())
+                    > 5);
+
+            rangingSession.stop();
+            assertThat(callback.mOnClosedCalled.await(3, TimeUnit.SECONDS)).isTrue();
+
+        } finally {
+            SystemUtil.runShellCommand(
+                    "cmd ranging simulate-app-state-change android.ranging.cts");
+            uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+
     private static class RangingSessionCallback implements RangingSession.Callback {
 
         private final CountDownLatch mOnOpenedCalled = new CountDownLatch(1);
@@ -662,6 +962,8 @@ public class RangingManagerTest {
         private CountDownLatch mOnOpenFailed = new CountDownLatch(1);
         private CountDownLatch mOnDlTdoaResultsCalled = new CountDownLatch(1);
         private CountDownLatch mOnDlTdoaRrIndexesUpdated = new CountDownLatch(1);
+        private CountDownLatch mOnResultsCalled = new CountDownLatch(1);
+        public RangingData mLastRangingData = null;
         public byte[] mRangingRoundIndexes;
 
         public void replaceOnPeerAddedLatch(CountDownLatch countDownLatch) {
@@ -678,6 +980,10 @@ public class RangingManagerTest {
 
         public void replaceOnDlTdoaRrIndexesUpdated(CountDownLatch countDownLatch) {
             mOnDlTdoaRrIndexesUpdated = countDownLatch;
+        }
+
+        public void replaceOnResultsLatch(CountDownLatch countDownLatch) {
+            mOnResultsCalled = countDownLatch;
         }
 
         @Override
@@ -697,6 +1003,8 @@ public class RangingManagerTest {
 
         @Override
         public void onResults(@NonNull RangingDevice peer, @NonNull RangingData data) {
+            mLastRangingData = data;
+            mOnResultsCalled.countDown();
         }
 
         @Override

@@ -33,10 +33,22 @@ import com.android.server.ranging.common.ConfigurationUtils;
 import com.android.server.ranging.common.RangingUtils;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
 
+import android.ranging.RangingDevice;
+import android.ranging.raw.RawRangingDevice;
+import android.ranging.oob.OobHandle;
+import com.android.server.ranging.RangingAdapter;
+import com.android.server.ranging.RangingTechnology;
+import com.android.server.ranging.location.LocationAdapter;
+import com.android.server.ranging.oob.OobController.OobConnection;
+import com.android.server.ranging.oob.packets.LocationUpdate;
+import com.android.server.ranging.oob.packets.OobMessage;
+
 import com.google.common.collect.ImmutableSet;
 import com.google.common.util.concurrent.ListeningExecutorService;
 
 import java.util.Collections;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class RawResponderRangingSession extends BaseRangingSession implements RangingSession {
     private static final String TAG = RawResponderRangingSession.class.getSimpleName();
@@ -54,6 +66,9 @@ public class RawResponderRangingSession extends BaseRangingSession implements Ra
                 listener, adapterExecutor);
     }
 
+    private final Map<RangingDevice, OobConnection> mLocationOobConnections =
+            new ConcurrentHashMap<>();
+
     @Override
     public void start(@NonNull RangingConfig rangingConfig) {
         if (!(rangingConfig instanceof RawResponderRangingConfig config)) {
@@ -63,11 +78,51 @@ public class RawResponderRangingSession extends BaseRangingSession implements Ra
             return;
         }
 
+        RawRangingDevice device = config.getRawRangingDevice();
+        if (device.getLocationRangingParams() != null) {
+            OobHandle handle = new OobHandle(mSessionHandle, device.getRangingDevice());
+            OobConnection connection = mInjector.getOobController().createConnection(handle);
+            connection.registerAsyncMessageListener(data -> {
+                handleLocationOobData(device.getRangingDevice(), data);
+                return true;
+            });
+            mLocationOobConnections.put(device.getRangingDevice(), connection);
+        }
+
         ImmutableSet<TechnologyConfig> configs = ConfigurationUtils.groupByTechnology(
                 Collections.singleton(config.getRawRangingDevice()), mSessionConfig,
                 DEVICE_ROLE_RESPONDER);
 
         super.start(configs);
+    }
+
+    private void handleLocationOobData(RangingDevice peer, byte[] data) {
+        try {
+            OobMessage message = OobMessage.fromBytes(data);
+            if (message instanceof LocationUpdate update) {
+                synchronized (this) {
+                    for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
+                        if (entry.getKey().getTechnology() == RangingTechnology.LOCATION) {
+                            if (entry.getValue() instanceof LocationAdapter adapter) {
+                                adapter.handlePeerLocationUpdate(peer, update);
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to handle raw LocationUpdate", e);
+        }
+    }
+
+    @Override
+    protected void reportLocalLocationChanged(
+            @NonNull RangingDevice peer, @NonNull LocationUpdate update) {
+        OobConnection connection = mLocationOobConnections.get(peer);
+        if (connection != null) {
+            Log.v(TAG, "RawResponder sending LocationUpdate over OOB to peer " + peer);
+            connection.sendData(update.toBytes());
+        }
     }
 
     @Override
@@ -76,5 +131,9 @@ public class RawResponderRangingSession extends BaseRangingSession implements Ra
     }
 
     @Override
-    public void close() { }
+    public void close() {
+        stop();
+        mLocationOobConnections.values().forEach(OobConnection::close);
+        mLocationOobConnections.clear();
+    }
 }

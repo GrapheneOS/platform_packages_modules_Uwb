@@ -33,6 +33,11 @@
         <option name="run-command" value="settings put system nearby_scanning_enabled 0"/>
         <option name="run-command" value="settings put system spen_air_action 0"/>
         <option name="run-command" value="settings put global ble_scan_always_enabled 0"/>
+        <option name="run-command" value="content insert --uri content://com.google.settings/partner --bind name:s:use_location_for_services --bind value:s:1" />
+        <option name="run-command" value="content insert --uri content://com.google.settings/partner --bind name:s:network_location_opt_in --bind value:s:1" />
+        <option name="run-command" value="settings put secure location_providers_allowed +gps" />
+        <option name="run-command" value="settings put secure location_providers_allowed +wifi" />
+        <option name="run-command" value="settings put secure location_providers_allowed +network" />
     </target_preparer>
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
         <option name="package" value="android.ranging.cts" />

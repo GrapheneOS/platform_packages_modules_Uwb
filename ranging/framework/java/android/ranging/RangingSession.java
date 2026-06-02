@@ -33,8 +33,11 @@ import android.ranging.oob.OobInitiatorRangingConfig;
 import android.ranging.oob.OobResponderRangingConfig;
 import android.ranging.oob.TransportHandle;
 import android.ranging.raw.RawDtTagRangingConfig;
+import android.ranging.raw.RawInitiatorRangingConfig;
+import android.ranging.raw.RawRangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
 import android.ranging.uwb.DlTdoaRangingParams;
+import java.util.concurrent.Executors;
 import android.util.Log;
 
 import com.android.ranging.flags.Flags;
@@ -108,8 +111,10 @@ public final class RangingSession implements AutoCloseable {
     public CancellationSignal start(@NonNull RangingPreference rangingPreference) {
         if (rangingPreference.getRangingParams().getRangingSessionType()
                 == RangingConfig.RANGING_SESSION_OOB) {
-            mRangingSessionManager.registerOobSendDataListener();
             setupTransportHandles(rangingPreference);
+        } else if (rangingPreference.getRangingParams().getRangingSessionType()
+                == RangingConfig.RANGING_SESSION_RAW) {
+            setupRawTransportHandles(rangingPreference);
         }
         Log.v(TAG, "Start ranging - " + mSessionHandle);
         try {
@@ -146,6 +151,42 @@ public final class RangingSession implements AutoCloseable {
             mTransportHandles.put(deviceHandle.getRangingDevice(),
                     deviceHandle.getTransportHandle());
         }
+        mRangingSessionManager.registerOobSendDataListener();
+    }
+
+    private void setupRawTransportHandles(RangingPreference preference) {
+        List<RawRangingDevice> rawDevices = new ArrayList<>();
+        if (preference.getRangingParams() instanceof RawInitiatorRangingConfig config) {
+            rawDevices.addAll(config.getRawRangingDevices());
+        } else if (preference.getRangingParams() instanceof RawResponderRangingConfig config) {
+            rawDevices.add(config.getRawRangingDevice());
+        }
+
+        boolean hasLocationRaw = false;
+        for (RawRangingDevice rawDevice : rawDevices) {
+            if (rawDevice.getLocationRangingParams() != null) {
+                hasLocationRaw = true;
+                setupLocationTransport(rawDevice);
+            }
+        }
+
+        if (hasLocationRaw) {
+            mRangingSessionManager.registerOobSendDataListener();
+        }
+    }
+
+    private void setupLocationTransport(RawRangingDevice rawDevice) {
+        if (rawDevice.getLocationRangingParams() == null) {
+            return;
+        }
+        TransportHandle transport = rawDevice.getLocationRangingParams().getTransportHandle();
+        if (transport != null) {
+            TransportHandleReceiveCallback receiveCallback =
+                    new TransportHandleReceiveCallback(rawDevice.getRangingDevice());
+            transport.registerReceiveCallback(
+                    Executors.newCachedThreadPool(), receiveCallback);
+            mTransportHandles.put(rawDevice.getRangingDevice(), transport);
+        }
     }
 
     /**
@@ -169,8 +210,11 @@ public final class RangingSession implements AutoCloseable {
         Log.v(TAG, " Add device - " + mSessionHandle);
         try {
             if (deviceRangingParams instanceof RawResponderRangingConfig) {
-                mRangingAdapter.addRawDevice(mSessionHandle,
-                        (RawResponderRangingConfig) deviceRangingParams);
+                RawResponderRangingConfig rawConfig =
+                        (RawResponderRangingConfig) deviceRangingParams;
+                RawRangingDevice rawDevice = rawConfig.getRawRangingDevice();
+                setupLocationTransport(rawDevice);
+                mRangingAdapter.addRawDevice(mSessionHandle, rawConfig);
             } else {
                 mCallback.onOpenFailed(Callback.REASON_UNSUPPORTED);
             }

@@ -259,4 +259,16 @@ public class OobControllerTest {
             assertArrayEquals(data, pendingReceive.get());
         }
     }
+
+    @Test
+    public void testGetOobDataSender() {
+        assertThat(mController.getOobDataSender()).isEqualTo(mMockDataSender);
+    }
+
+    @Test
+    public void testGetOobDataSender_null() {
+        mController.registerDataSender(null);
+        assertThat(mController.getOobDataSender()).isNull();
+    }
 }
+

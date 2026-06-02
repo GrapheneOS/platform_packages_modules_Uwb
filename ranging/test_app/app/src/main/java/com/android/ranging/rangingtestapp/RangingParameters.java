@@ -38,6 +38,7 @@ import android.ranging.raw.RawInitiatorRangingConfig;
 import android.ranging.raw.RawRangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
 import android.ranging.uwb.UwbComplexChannel;
+import android.ranging.location.LocationRangingParams;
 import android.ranging.uwb.UwbRangingParams;
 import android.ranging.wifi.pd.WifiPdRangingParams;
 import android.ranging.wifi.rtt.RttRangingParams;
@@ -129,16 +130,28 @@ public class RangingParameters {
     }
 
     private static RawInitiatorRangingConfig createRawInitiatorConfig(
-            String rangingTechnologyName, String freqName,
-            ConfigurationParameters configParams,
-            BluetoothDevice targetBtDevice) {
+            Context context, BleConnection bleConnection,
+            LoggingListener loggingListener, String rangingTechnologyName,
+            String freqName, ConfigurationParameters configParams,
+            @Nullable BluetoothDevice targetBtDevice,
+            Constants.TransportType transportType, String peerIp, int port,
+            @Nullable TransportHandle preconnectedHandle) {
+        UUID peerUuid;
+        if (targetBtDevice != null) {
+            peerUuid = UUID.nameUUIDFromBytes(targetBtDevice.getAddress().getBytes());
+        } else if (transportType == Constants.TransportType.WIFI_MDNS) {
+            peerUuid = UUID.nameUUIDFromBytes((peerIp + ":" + port).getBytes());
+        } else {
+            return null;
+        }
+
         RawRangingDevice.Builder rawRangingDeviceBuilder = new RawRangingDevice.Builder()
                 .setRangingDevice(
                         new RangingDevice.Builder()
-                                .setUuid(UUID.nameUUIDFromBytes(
-                                        targetBtDevice.getAddress().getBytes()))
+                                .setUuid(peerUuid)
                                 .build());
         if (Technology.fromName(rangingTechnologyName).equals(Technology.UWB)) {
+            if (targetBtDevice == null) return null;
             rawRangingDeviceBuilder.setUwbRangingParams(
                     new UwbRangingParams.Builder(
                             configParams.uwb.sessionId,
@@ -153,12 +166,14 @@ public class RangingParameters {
                             .setSessionKeyInfo(configParams.uwb.sessionKey)
                             .build());
         } else if (Technology.fromName(rangingTechnologyName).equals(Technology.BLE_CS)) {
+            if (targetBtDevice == null) return null;
             rawRangingDeviceBuilder.setCsRangingParams(
                     new BleCsRangingParams.Builder(targetBtDevice.getAddress())
                             .setRangingUpdateRate(Freq.fromName(freqName).freq)
                             .setSecurityLevel(configParams.bleCs.securityLevel)
                             .build());
         } else if (Technology.fromName(rangingTechnologyName).equals(Technology.BLE_RSSI)) {
+            if (targetBtDevice == null) return null;
             rawRangingDeviceBuilder.setBleRssiRangingParams(
                     new BleRssiRangingParams.Builder(targetBtDevice.getAddress())
                             .setRangingUpdateRate(Freq.fromName(freqName).freq)
@@ -184,6 +199,35 @@ public class RangingParameters {
                             .setResponder80211azNtbSupported(
                                     configParams.wifiPd.isResponder80211azNtbSupported)
                             .setChannelWidth(configParams.wifiPd.channelWidth)
+                            .build());
+        } else if (Technology.fromName(rangingTechnologyName).equals(Technology.LOCATION)) {
+            TransportHandle transportHandle;
+            if (preconnectedHandle != null) {
+                transportHandle = preconnectedHandle;
+            } else if (transportType == Constants.TransportType.WIFI_MDNS) {
+                OobWifiMdnsClient wifiClient = new OobWifiMdnsClient(peerIp, port, loggingListener);
+                if (!wifiClient.waitForSocketCreation()) {
+                    wifiClient.close();
+                    return null;
+                }
+                transportHandle = wifiClient;
+            } else {
+                if (targetBtDevice == null) return null;
+                OobBleClient oobBleClient =
+                        new OobBleClient(context, bleConnection, targetBtDevice,
+                                loggingListener);
+                if (!oobBleClient.waitForSocketCreation()) {
+                    oobBleClient.close();
+                    return null;
+                }
+                transportHandle = oobBleClient;
+            }
+
+            rawRangingDeviceBuilder.setLocationRangingParams(
+                    new LocationRangingParams.Builder(transportHandle)
+                            .setUpdateInterval(Duration.ofMillis(1000))
+                            .setLocationQuality(
+                                    LocationRangingParams.LOCATION_QUALITY_HIGH_ACCURACY)
                             .build());
         }
         return new RawInitiatorRangingConfig.Builder()
@@ -279,10 +323,15 @@ public class RangingParameters {
                             loggingListener, freqName, configParams, targetBtDevice,
                             transportType, peerIp, port, preconnectedHandle);
         } else {
-            if (targetBtDevice == null) return null;
+            if (!Technology.fromName(rangingTechnologyName).equals(Technology.LOCATION)
+                    && targetBtDevice == null) {
+                return null;
+            }
             initiatorRangingConfig =
                 createRawInitiatorConfig(
-                        rangingTechnologyName, freqName, configParams, targetBtDevice);
+                        context, bleConnection, loggingListener,
+                        rangingTechnologyName, freqName, configParams, targetBtDevice,
+                        transportType, peerIp, port, preconnectedHandle);
         }
         if (initiatorRangingConfig == null) return null;
         SessionConfig sessionConfig = new SessionConfig.Builder()
@@ -299,16 +348,26 @@ public class RangingParameters {
     }
 
     private static RawResponderRangingConfig createRawResponderConfig(
-            String rangingTechnologyName, String freqName,
-            ConfigurationParameters configParams,
-            BluetoothDevice targetBtDevice) {
+            Context context, BleConnection bleConnection,
+            LoggingListener loggingListener, String rangingTechnologyName,
+            String freqName, ConfigurationParameters configParams,
+            @Nullable BluetoothDevice targetBtDevice,
+            Constants.TransportType transportType, int port,
+            @Nullable TransportHandle preconnectedHandle) {
+        UUID peerUuid;
+        if (targetBtDevice != null) {
+            peerUuid = UUID.nameUUIDFromBytes(targetBtDevice.getAddress().getBytes());
+        } else {
+            peerUuid = UUID.nameUUIDFromBytes(("server:" + port).getBytes());
+        }
+
         RawRangingDevice.Builder rawRangingDeviceBuilder = new RawRangingDevice.Builder()
                 .setRangingDevice(
                         new RangingDevice.Builder()
-                                .setUuid(UUID.nameUUIDFromBytes(
-                                        targetBtDevice.getAddress().getBytes()))
+                                .setUuid(peerUuid)
                                 .build());
         if (Technology.fromName(rangingTechnologyName).equals(Technology.UWB)) {
+            if (targetBtDevice == null) return null;
             rawRangingDeviceBuilder.setUwbRangingParams(
                     new UwbRangingParams.Builder(
                             configParams.uwb.sessionId,
@@ -323,12 +382,14 @@ public class RangingParameters {
                             .setSessionKeyInfo(configParams.uwb.sessionKey)
                             .build());
         } else if (Technology.fromName(rangingTechnologyName).equals(Technology.BLE_CS)) {
+            if (targetBtDevice == null) return null;
             rawRangingDeviceBuilder.setCsRangingParams(
                     new BleCsRangingParams.Builder(targetBtDevice.getAddress())
                             .setRangingUpdateRate(Freq.fromName(freqName).freq)
                             .setSecurityLevel(configParams.bleCs.securityLevel)
                             .build());
         } else if (Technology.fromName(rangingTechnologyName).equals(Technology.BLE_RSSI)) {
+            if (targetBtDevice == null) return null;
             rawRangingDeviceBuilder.setBleRssiRangingParams(
                     new BleRssiRangingParams.Builder(targetBtDevice.getAddress())
                             .setRangingUpdateRate(Freq.fromName(freqName).freq)
@@ -354,6 +415,35 @@ public class RangingParameters {
                             .setResponder80211azNtbSupported(
                                     configParams.wifiPd.isResponder80211azNtbSupported)
                             .setChannelWidth(configParams.wifiPd.channelWidth)
+                            .build());
+        } else if (Technology.fromName(rangingTechnologyName).equals(Technology.LOCATION)) {
+            TransportHandle transportHandle;
+            if (preconnectedHandle != null) {
+                transportHandle = preconnectedHandle;
+            } else if (transportType == Constants.TransportType.WIFI_MDNS) {
+                OobWifiMdnsServer wifiServer = new OobWifiMdnsServer(port, loggingListener);
+                if (!wifiServer.waitForSocketCreation()) {
+                    wifiServer.close();
+                    return null;
+                }
+                transportHandle = wifiServer;
+            } else {
+                if (targetBtDevice == null) return null;
+                OobBleServer oobBleServer =
+                        new OobBleServer(context, bleConnection, targetBtDevice,
+                                loggingListener);
+                if (!oobBleServer.waitForSocketCreation()) {
+                    oobBleServer.close();
+                    return null;
+                }
+                transportHandle = oobBleServer;
+            }
+
+            rawRangingDeviceBuilder.setLocationRangingParams(
+                    new LocationRangingParams.Builder(transportHandle)
+                            .setUpdateInterval(Duration.ofMillis(1000))
+                            .setLocationQuality(
+                                    LocationRangingParams.LOCATION_QUALITY_HIGH_ACCURACY)
                             .build());
         }
         return new RawResponderRangingConfig.Builder()
@@ -432,10 +522,15 @@ public class RangingParameters {
                             loggingListener, freqName, configParams, targetBtDevice,
                             transportType, port, preconnectedHandle);
         } else {
-            if (targetBtDevice == null) return null;
+            if (!Technology.fromName(rangingTechnologyName).equals(Technology.LOCATION)
+                    && targetBtDevice == null) {
+                return null;
+            }
             responderRangingConfig =
                 createRawResponderConfig(
-                        rangingTechnologyName, freqName, configParams, targetBtDevice);
+                        context, bleConnection, loggingListener,
+                        rangingTechnologyName, freqName, configParams, targetBtDevice,
+                        transportType, port, preconnectedHandle);
         }
         if (responderRangingConfig == null) return null;
         SessionConfig sessionConfig = new SessionConfig.Builder()

@@ -181,8 +181,11 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
         synchronized (this) {
             for (RangingAdapter adapter : mAdapters.values()) {
                 if (adapter instanceof LocationAdapter locationAdapter) {
-                    if (mPeer != null && mPeer.getRangingDevice().equals(locationAdapter.getPeerDevice())) {
-                        locationAdapter.handlePeerLocationUpdate(update);
+                    if (mPeer != null
+                            && locationAdapter.getPeerDevices()
+                                    .contains(mPeer.getRangingDevice())) {
+                        locationAdapter.handlePeerLocationUpdate(
+                                mPeer.getRangingDevice(), update);
                     }
                 }
             }

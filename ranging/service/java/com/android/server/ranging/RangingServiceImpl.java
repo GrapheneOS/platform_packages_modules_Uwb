@@ -123,7 +123,12 @@ public class RangingServiceImpl extends IRangingAdapter.Stub {
     @Override
     public void oobDataReceived(OobHandle oobHandle, byte[] data) {
         enforceRangingPermission();
-        mRangingInjector.getRangingServiceManager().oobDataReceived(oobHandle, data);
+        final long identity = Binder.clearCallingIdentity();
+        try {
+            mRangingInjector.getRangingServiceManager().oobDataReceived(oobHandle, data);
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
     }
 
     @Override

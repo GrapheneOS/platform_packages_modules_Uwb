@@ -37,6 +37,7 @@ import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 
 import com.android.server.ranging.RangingAdapter;
+import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
 import com.android.server.ranging.oob.packets.LocationUpdate;
@@ -63,6 +64,7 @@ public class LocationAdapterTest {
     private RangingDevice mMockPeerDevice;
     private LocationConfig mMockConfig;
     private AttributionSource mMockAttributionSource;
+    private RangingInjector mMockRangingInjector;
 
     private LocationAdapter mLocationAdapter;
 
@@ -112,7 +114,10 @@ public class LocationAdapterTest {
                         anyString()))
                 .thenReturn(AppOpsManager.MODE_ALLOWED);
 
-        mLocationAdapter = new LocationAdapter(mMockContext);
+        mMockRangingInjector = mock(RangingInjector.class);
+        when(mMockRangingInjector.isForegroundAppOrService(anyInt(), anyString())).thenReturn(true);
+
+        mLocationAdapter = new LocationAdapter(mMockContext, mMockRangingInjector);
     }
 
     @Test
@@ -193,7 +198,7 @@ public class LocationAdapterTest {
                 .setAccuracy((short) 1.0)
                 .build();
 
-        mLocationAdapter.handlePeerLocationUpdate(update);
+        mLocationAdapter.handlePeerLocationUpdate(mMockPeerDevice, update);
 
         // Verify discrete location noteProxyOp audit check is triggered using system API signature on delivery
         verify(mMockAppOpsManager)

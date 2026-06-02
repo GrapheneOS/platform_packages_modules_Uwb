@@ -32,6 +32,7 @@ import android.ranging.RangingMeasurement;
 import android.util.Log;
 
 import com.android.server.ranging.RangingAdapter;
+import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.common.RangingUtils;
 import com.android.server.ranging.oob.packets.LocationUpdate;
@@ -40,6 +41,12 @@ import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
 import com.google.common.collect.ImmutableSet;
 
 import java.time.Duration;
+import java.util.Set;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.HashSet;
+import android.ranging.raw.RawResponderRangingConfig;
+import android.ranging.raw.RawRangingDevice;
 
 /**
  * LocationAdapter manages FLP location updates, manual AppOps proxy blaming, and geodetic-to-ENU
@@ -50,33 +57,35 @@ public class LocationAdapter implements RangingAdapter {
     private static final double EARTH_RADIUS_METERS = 6378137.0; // Equatorial radius R_E
 
     private final Context mContext;
+    private final RangingInjector mRangingInjector;
     private final LocationManager mLocationManager;
     private final AppOpsManager mAppOpsManager;
 
     private RangingAdapter.Callback mCallback;
-    private RangingDevice mPeerDevice;
+    private final Set<RangingDevice> mPeerDevices = ConcurrentHashMap.newKeySet();
     private LocationListener mLocationListener;
-    private AttributionSource mClientAttributionSource;
+    private AttributionSource mNonPrivilegedAttributionSource;
     private LocationConfig mConfig;
     private boolean mIsBackgroundPaused = false;
     private LocationAppOpsBlamer mAppOpsBlamer;
 
     // Ranging Session geodetic states
     private Location mLocalLocation;
-    private Location mPeerLocation;
+    private final Map<RangingDevice, Location> mPeerLocations = new ConcurrentHashMap<>();
 
     // Ephemeral local tangent plane origin (LTP) record
     private static record GeodeticOrigin(double latRad, double lonRad, double altMeters) {}
     private GeodeticOrigin mGeodeticOrigin = null;
 
-    public LocationAdapter(@NonNull Context context) {
+    public LocationAdapter(@NonNull Context context, @NonNull RangingInjector rangingInjector) {
         mContext = context;
+        mRangingInjector = rangingInjector;
         mLocationManager = context.getSystemService(LocationManager.class);
         mAppOpsManager = context.getSystemService(AppOpsManager.class);
     }
 
-    public RangingDevice getPeerDevice() {
-        return mPeerDevice;
+    public Set<RangingDevice> getPeerDevices() {
+        return mPeerDevices;
     }
 
     @Override
@@ -91,7 +100,15 @@ public class LocationAdapter implements RangingAdapter {
             @NonNull RangingAdapter.Callback callback) {
         Log.i(TAG, "Starting LOCATION ranging adapter...");
         mCallback = callback;
-        mClientAttributionSource = nonPrivilegedAttributionSource;
+        mNonPrivilegedAttributionSource = nonPrivilegedAttributionSource;
+
+        if (mNonPrivilegedAttributionSource != null && !mRangingInjector.isForegroundAppOrService(
+                mNonPrivilegedAttributionSource.getUid(),
+                mNonPrivilegedAttributionSource.getPackageName())) {
+            Log.e(TAG, "Background Location ranging start is not supported");
+            mCallback.onClosed(RangingUtils.InternalReason.BACKGROUND_RANGING_POLICY);
+            return;
+        }
 
         if (config instanceof LocationConfig) {
             mConfig = (LocationConfig) config;
@@ -106,7 +123,7 @@ public class LocationAdapter implements RangingAdapter {
             mCallback.onClosed(RangingUtils.InternalReason.UNKNOWN);
             return;
         }
-        mPeerDevice = mConfig.getPeerDevices().iterator().next();
+        mPeerDevices.addAll(mConfig.getPeerDevices());
 
         if (mLocationManager == null || mAppOpsManager == null) {
             Log.e(TAG, "LocationManager or AppOpsManager not available.");
@@ -114,7 +131,7 @@ public class LocationAdapter implements RangingAdapter {
             return;
         }
 
-        mAppOpsBlamer = new LocationAppOpsBlamer(mAppOpsManager, mClientAttributionSource);
+        mAppOpsBlamer = new LocationAppOpsBlamer(mAppOpsManager, mNonPrivilegedAttributionSource);
 
         if (!mAppOpsBlamer.startBlame()) {
             mCallback.onClosed(RangingUtils.InternalReason.SYSTEM_POLICY);
@@ -146,8 +163,8 @@ public class LocationAdapter implements RangingAdapter {
      * Registers location updates with Fused Location Provider using context attribution.
      */
     private void registerLocationUpdates() {
-        AttributionSource source = mClientAttributionSource != null
-                ? mClientAttributionSource
+        AttributionSource source = mNonPrivilegedAttributionSource != null
+                ? mNonPrivilegedAttributionSource
                 : mContext.getAttributionSource();
         LocationManager locationManager = getAttributionLocationManager();
 
@@ -157,7 +174,8 @@ public class LocationAdapter implements RangingAdapter {
                 mContext.getMainExecutor(),
                 mLocationListener);
 
-        mContext.getMainExecutor().execute(() -> mCallback.onStarted(ImmutableSet.of(mPeerDevice)));
+        mContext.getMainExecutor().execute(() ->
+                mCallback.onStarted(ImmutableSet.copyOf(mPeerDevices)));
 
         // Attempt instant capture of Fused last known location
         try {
@@ -182,8 +200,8 @@ public class LocationAdapter implements RangingAdapter {
      */
     @NonNull
     private LocationManager getAttributionLocationManager() {
-        String attributionTag = mClientAttributionSource != null
-                ? mClientAttributionSource.getAttributionTag()
+        String attributionTag = mNonPrivilegedAttributionSource != null
+                ? mNonPrivilegedAttributionSource.getAttributionTag()
                 : mContext.getAttributionTag();
         if (attributionTag == null || attributionTag.isEmpty()) {
             attributionTag = "LocationService";
@@ -214,12 +232,33 @@ public class LocationAdapter implements RangingAdapter {
         mCallback.onClosed(RangingUtils.InternalReason.LOCAL_REQUEST);
     }
 
+    @Override
+    public boolean isDynamicUpdatePeersSupported() {
+        return true;
+    }
+
+    @Override
+    public void addPeer(RawResponderRangingConfig params) {
+        RangingDevice peer = params.getRawRangingDevice().getRangingDevice();
+        Log.i(TAG, "Dynamically adding location ranging peer: " + peer);
+        mPeerDevices.add(peer);
+    }
+
+    @Override
+    public void removePeer(RangingDevice device) {
+        Log.i(TAG, "Dynamically removing location ranging peer: " + device);
+        mPeerDevices.remove(device);
+        mPeerLocations.remove(device);
+    }
+
     /**
      * Injected locally by the platform LocationListener callback.
      */
     public void handleLocalLocationUpdate(@NonNull Location location) {
         mLocalLocation = location;
-        computeAndDeliverRangingData();
+        for (RangingDevice peer : mPeerDevices) {
+            computeAndDeliverRangingData(peer);
+        }
 
         LocationUpdate update = new LocationUpdate.Builder()
                 .setVersion(Version.Current)
@@ -229,13 +268,14 @@ public class LocationAdapter implements RangingAdapter {
                 .setAccuracy((short) location.getAccuracy())
                 .build();
 
-        mCallback.onLocalLocationUpdate(mPeerDevice, update);
+        for (RangingDevice peer : mPeerDevices) {
+            mCallback.onLocalLocationUpdate(peer, update);
+        }
     }
 
-    /**
-     * Injected remotely by the Session parsed LocationUpdate OOB packet.
-     */
-    public void handlePeerLocationUpdate(@NonNull LocationUpdate update) {
+    public void handlePeerLocationUpdate(
+            @NonNull RangingDevice peer, @NonNull LocationUpdate update
+    ) {
         Location peerLoc = new Location(LocationManager.FUSED_PROVIDER);
         peerLoc.setLatitude(Double.longBitsToDouble(update.getLatitude()));
         peerLoc.setLongitude(Double.longBitsToDouble(update.getLongitude()));
@@ -243,15 +283,16 @@ public class LocationAdapter implements RangingAdapter {
         peerLoc.setTime(System.currentTimeMillis());
         peerLoc.setElapsedRealtimeNanos(System.nanoTime());
 
-        mPeerLocation = peerLoc;
-        computeAndDeliverRangingData();
+        mPeerLocations.put(peer, peerLoc);
+        computeAndDeliverRangingData(peer);
     }
 
     /**
      * Computes relative flat ENU Cartesian distance/bearing measurements and delivers to EKF.
      */
-    private void computeAndDeliverRangingData() {
-        if (mLocalLocation == null || mPeerLocation == null) {
+    private void computeAndDeliverRangingData(RangingDevice peer) {
+        Location peerLocation = mPeerLocations.get(peer);
+        if (mLocalLocation == null || peerLocation == null) {
             return; // Need coordinates from both devices to compute relative ranging
         }
 
@@ -276,12 +317,13 @@ public class LocationAdapter implements RangingAdapter {
         double localY = 0;
         double localZ = mLocalLocation.getAltitude() - mGeodeticOrigin.altMeters;
 
-        double latRad = Math.toRadians(mPeerLocation.getLatitude());
-        double lonRad = Math.toRadians(mPeerLocation.getLongitude());
+        double latRad = Math.toRadians(peerLocation.getLatitude());
+        double lonRad = Math.toRadians(peerLocation.getLongitude());
 
-        double peerX = EARTH_RADIUS_METERS * (lonRad - mGeodeticOrigin.lonRad) * Math.cos(mGeodeticOrigin.latRad);
+        double peerX = EARTH_RADIUS_METERS * (lonRad - mGeodeticOrigin.lonRad)
+                * Math.cos(mGeodeticOrigin.latRad);
         double peerY = EARTH_RADIUS_METERS * (latRad - mGeodeticOrigin.latRad);
-        double peerZ = mPeerLocation.getAltitude() - mGeodeticOrigin.altMeters;
+        double peerZ = peerLocation.getAltitude() - mGeodeticOrigin.altMeters;
 
         double dx = peerX - localX;
         double dy = peerY - localY;
@@ -310,23 +352,25 @@ public class LocationAdapter implements RangingAdapter {
                 .setTimestampMillis(mLocalLocation.getTime())
                 .build();
 
-        mCallback.onRangingData(mPeerDevice, data);
+        mCallback.onRangingData(peer, data);
     }
 
     @Override
     public void appMovedToBackground() {
         Log.i(TAG, "App moved to background, background location constraints active...");
-        mIsBackgroundPaused = true;
-        if (mLocationManager != null && mLocationListener != null) {
-            Log.i(TAG, "Background-pausing Location ranging updates.");
-            mLocationManager.removeUpdates(mLocationListener);
+        if (mNonPrivilegedAttributionSource != null) {
+            mIsBackgroundPaused = true;
+            if (mLocationManager != null && mLocationListener != null) {
+                Log.i(TAG, "Background-pausing Location ranging updates.");
+                mLocationManager.removeUpdates(mLocationListener);
+            }
         }
     }
 
     @Override
     public void appMovedToForeground() {
         Log.i(TAG, "App moved to foreground, checking if background-paused...");
-        if (mIsBackgroundPaused) {
+        if (mNonPrivilegedAttributionSource != null && mIsBackgroundPaused) {
             mIsBackgroundPaused = false;
             Log.i(TAG, "Restoring Location ranging updates for foreground client.");
             try {
@@ -341,6 +385,8 @@ public class LocationAdapter implements RangingAdapter {
     @Override
     public void appInBackgroundTimeout() {
         Log.w(TAG, "App in background timeout reached. Stopping session.");
-        mCallback.onClosed(RangingUtils.InternalReason.SYSTEM_POLICY);
+        if (mNonPrivilegedAttributionSource != null) {
+            stop();
+        }
     }
 }

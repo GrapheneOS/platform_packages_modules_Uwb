@@ -147,6 +147,9 @@ public class ResponderFragment extends Fragment {
                         mBleConnectionViewModel.getTargetDevice().getValue() != null);
             }
         });
+        int savedTransport = SessionStatePersistence.getResponderTransport(
+                requireContext(), R.id.radio_ble);
+        radioGroupTransport.check(savedTransport);
 
         mWifiMdnsPeripheralViewModel.getSocketState().observe(
                 getViewLifecycleOwner(), state -> {
@@ -224,6 +227,11 @@ public class ResponderFragment extends Fragment {
                                             ? mSpinnerTechnology.getSelectedItem().toString()
                                             : null;
 
+                            if (currentSelection == null) {
+                                currentSelection = SessionStatePersistence
+                                        .getResponderTech(requireContext(), "UWB");
+                            }
+
                             mTechnologyArrayAdapter.clear();
                             mTechnologyArrayAdapter.addAll(technologies);
 
@@ -235,7 +243,19 @@ public class ResponderFragment extends Fragment {
                             }
                         });
         mFreqArrayAdapter.addAll(mDistanceMeasurementViewModel.getMeasurementFreqs());
+        String savedFreq = SessionStatePersistence.getResponderFreq(requireContext(), "HIGH");
+        int freqPos = mFreqArrayAdapter.getPosition(savedFreq);
+        if (freqPos >= 0) {
+            mSpinnerFreq.setSelection(freqPos);
+        }
+
         mDurationArrayAdapter.addAll(mDistanceMeasurementViewModel.getMeasurementDurations());
+        int savedDuration = SessionStatePersistence.getResponderDuration(requireContext(), 1000);
+        int durationPos = mDurationArrayAdapter.getPosition(String.valueOf(savedDuration));
+        if (durationPos >= 0) {
+            mSpinnerDuration.setSelection(durationPos);
+        }
+
         mButton.setOnClickListener(
                 v -> {
                     String methodName = mSpinnerTechnology.getSelectedItem().toString();
@@ -245,6 +265,12 @@ public class ResponderFragment extends Fragment {
                     if (TextUtils.isEmpty(methodName)) {
                         printLog("the device doesn't support any distance measurement methods.");
                     }
+                    SessionStatePersistence.saveResponderState(
+                            requireContext(),
+                            methodName,
+                            freq,
+                            duration,
+                            radioGroupTransport.getCheckedRadioButtonId());
 
                     mDistanceMeasurementViewModel.toggleStartStop(methodName, freq, duration);
                 });

@@ -50,6 +50,7 @@ import androidx.annotation.NonNull;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
 import com.android.server.ranging.common.StateMachine;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
+import com.android.server.ranging.session.BaseRangingSession;
 import com.android.server.ranging.session.OobInitiatorRangingSession;
 import com.android.server.ranging.session.OobResponderRangingSession;
 import com.android.server.ranging.session.RangingSession;
@@ -257,12 +258,6 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
                 () -> mSessions.get(handle).appForegroundStateUpdated(appInForeground));
     }
 
-    /**
-     * Received data from the peer device.
-     *
-     * @param oobHandle unique session/device pair identifier.
-     * @param data      payload
-     */
     public void oobDataReceived(OobHandle oobHandle, byte[] data) {
         mRangingInjector.getOobController().handleOobDataReceived(oobHandle, data);
     }

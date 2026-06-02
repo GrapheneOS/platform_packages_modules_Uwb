@@ -260,6 +260,11 @@ public class OobController {
         mOobDataSender = oobDataSender;
     }
 
+    @Nullable
+    public IOobSendDataListener getOobDataSender() {
+        return mOobDataSender;
+    }
+
     public OobConnection createConnection(OobHandle handle) {
         OobConnection connection = new OobConnection(handle);
         mConnections.put(handle, connection);
