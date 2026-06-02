@@ -627,6 +627,10 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       TECHNOLOGIES = {RangingTechnology.UWB}
 
       asserts.skip_if(
+          not self.initiator.is_sdk_at_least("37.1"),
+          "updateForegroundStateForTesting Test API is not supported on this device",
+      )
+      asserts.skip_if(
           not self.responder.is_ranging_technology_supported(RangingTechnology.UWB),
           f"UWB not supported by responder",
       )
@@ -703,6 +707,10 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       """ verifies ble rssi ranging with foreground and background"""
       SESSION_HANDLE = str(uuid4())
       TECHNOLOGIES = {RangingTechnology.BLE_RSSI}
+      asserts.skip_if(
+          not self.initiator.is_sdk_at_least("37.1"),
+          "updateForegroundStateForTesting Test API is not supported on this device",
+      )
       asserts.skip_if(self.initiator.ad.is_emulator,
                       "Skipping BLE RSSI test on emulator")
       asserts.skip_if(self._is_watch(self.initiator.ad, self.responder.ad),
@@ -770,6 +778,10 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       """ verifies ble cs ranging with foreground and background"""
       SESSION_HANDLE = str(uuid4())
       TECHNOLOGIES = {RangingTechnology.BLE_CS}
+      asserts.skip_if(
+          not self.initiator.is_sdk_at_least("37.1"),
+          "updateForegroundStateForTesting Test API is not supported on this device",
+      )
       asserts.skip_if(self.initiator.ad.is_emulator,
                       "Skipping BLE RSSI test on emulator")
       asserts.skip_if(self._is_watch(self.initiator.ad, self.responder.ad),
@@ -1706,6 +1718,14 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
   def test_make_before_break_uwb_to_ble_rssi(self):
     """Verifies transition from SWAPPING to UWB_ONLY, back to SWAPPING, then ALT_ONLY."""
     asserts.skip_if(
+        self.initiator.ad.is_emulator or self.responder.ad.is_emulator,
+        "Skipping BLE RSSI test on emulator",
+    )
+    asserts.skip_if(
+        not self.initiator.is_sdk_at_least("37.1"),
+        "injectDataForTesting Test API is not supported on this device",
+    )
+    asserts.skip_if(
         not self.responder.is_ranging_technology_supported(RangingTechnology.UWB),
         f"UWB not supported by responder",
     )
@@ -1831,6 +1851,14 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
 
   def test_make_before_break_ble_rssi_to_uwb(self):
     """Verifies BLE to UWB transition on approaching proximity."""
+    asserts.skip_if(
+        self.initiator.ad.is_emulator or self.responder.ad.is_emulator,
+        "Skipping BLE RSSI test on emulator",
+    )
+    asserts.skip_if(
+        not self.initiator.is_sdk_at_least("37.1"),
+        "injectDataForTesting Test API is not supported on this device",
+    )
     asserts.skip_if(
         not self.responder.is_ranging_technology_supported(RangingTechnology.UWB),
         f"UWB not supported by responder",
