@@ -16,6 +16,7 @@
 
 package android.ranging.oob;
 
+import android.annotation.Hide;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.ranging.RangingDevice;
@@ -25,9 +26,8 @@ import java.util.Objects;
 
 /**
  * OobHandle identifies a unique session and device pair.
- *
- * @hide
  */
+@Hide
 public final class OobHandle implements Parcelable {
     public static final Creator<OobHandle> CREATOR = new Creator<OobHandle>() {
         @Override

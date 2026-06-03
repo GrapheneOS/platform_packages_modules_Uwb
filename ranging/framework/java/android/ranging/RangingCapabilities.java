@@ -17,6 +17,7 @@
 package android.ranging;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -50,9 +51,8 @@ public final class RangingCapabilities implements Parcelable {
 
     /**
      * Capabilities object for an individual ranging technology.
-     *
-     * @hide
      */
+    @Hide
     public interface TechnologyCapabilities {
         /** @return the technology that these capabilities are associated with. */
         @RangingManager.RangingTechnology
@@ -74,9 +74,7 @@ public final class RangingCapabilities implements Parcelable {
     @Nullable
     private final WifiPdRangingCapabilities mWifiPdRangingCapabilities;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef({
@@ -193,9 +191,8 @@ public final class RangingCapabilities implements Parcelable {
 
     /**
      * Checks if a given ranging technology is enabled and available for use.
-     *
-     * @hide
      */
+    @Hide
     public boolean isTechnologyEnabled(@RangingManager.RangingTechnology int technology) {
         return mAvailabilities.getOrDefault(technology, NOT_SUPPORTED) == ENABLED;
     }
@@ -273,9 +270,8 @@ public final class RangingCapabilities implements Parcelable {
 
     /**
      * Builder for {@link RangingCapabilities}
-     *
-     * @hide
      */
+    @Hide
     public static class Builder {
         private final HashMap<Integer, TechnologyCapabilities> mCapabilities = new HashMap<>();
         private final HashMap<Integer, Integer> mAvailabilities = new HashMap<>();

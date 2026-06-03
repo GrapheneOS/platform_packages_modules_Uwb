@@ -19,6 +19,7 @@ package android.ranging.ble;
 
 import android.annotation.FlaggedApi;
 import android.annotation.FloatRange;
+import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.bluetooth.le.DistanceMeasurementResult;
@@ -151,9 +152,8 @@ public final class BleSpecificData implements Parcelable {
 
     /**
      * Builder class for creating instances of {@link BleSpecificData}.
-     *
-     * @hide
      */
+    @Hide
     public static final class Builder {
         private double mDelaySpreadMeters = Double.NaN;
         private int mRemoteTxPowerDbm = INVALID_TX_POWER_DBM;

@@ -17,6 +17,7 @@
 package android.ranging.ble.cs;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.os.Parcel;
@@ -40,9 +41,8 @@ import java.util.Set;
  */
 @FlaggedApi(Flags.FLAG_RANGING_CS_ENABLED)
 public final class BleCsRangingCapabilities implements Parcelable, TechnologyCapabilities {
-    /**
-     * @hide
-     */
+
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef({
@@ -107,17 +107,13 @@ public final class BleCsRangingCapabilities implements Parcelable, TechnologyCap
             };
 
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int getTechnology() {
         return RangingManager.BLE_CS;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int describeContents() {
         return 0;
@@ -133,9 +129,8 @@ public final class BleCsRangingCapabilities implements Parcelable, TechnologyCap
      * Builder class for {@link BleCsRangingCapabilities}.
      * This class provides a fluent API for constructing instances of
      * {@link BleCsRangingCapabilities}.
-     *
-     * @hide
      */
+    @Hide
     public static final class Builder {
         private List<Integer> mSupportedSecurityLevels;
 

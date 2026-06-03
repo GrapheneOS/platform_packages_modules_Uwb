@@ -20,6 +20,7 @@ package android.ranging.ble.rssi;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_NORMAL;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -152,9 +153,7 @@ public final class BleRssiRangingParams implements Parcelable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -163,9 +162,7 @@ public final class BleRssiRangingParams implements Parcelable {
                 mPeerBluetoothAddress, that.mPeerBluetoothAddress);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mPeerBluetoothAddress, mRangingUpdateRate);

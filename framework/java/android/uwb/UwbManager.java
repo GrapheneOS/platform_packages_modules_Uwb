@@ -21,6 +21,7 @@ import static com.android.internal.util.Preconditions.checkNotNull;
 import android.Manifest.permission;
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -84,9 +85,8 @@ public final class UwbManager {
      * Interface for receiving UWB adapter state changes
      */
     public interface AdapterStateCallback {
-        /**
-         * @hide
-         */
+
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {
                 STATE_CHANGED_REASON_SESSION_STARTED,
@@ -97,9 +97,7 @@ public final class UwbManager {
                 STATE_CHANGED_REASON_SYSTEM_REGULATION})
         @interface StateChangedReason {}
 
-        /**
-         * @hide
-         */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {
                 STATE_ENABLED_INACTIVE,
@@ -198,9 +196,7 @@ public final class UwbManager {
             mAdfProvisionStateCallbackProxy = new AdfProvisionStateCallbackProxy();
         }
 
-        /**
-         * @hide
-         */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {
                 REASON_INVALID_OID,
@@ -345,20 +341,18 @@ public final class UwbManager {
 
 
     /**
-     * @hide
      * Vendor configuration successful for the session
      */
+    @Hide
     public static final int VENDOR_SET_SESSION_CONFIGURATION_SUCCESS = 0;
 
     /**
-     * @hide
      * Failure to set vendor configuration for the session
      */
+    @Hide
     public static final int VENDOR_SET_SESSION_CONFIGURATION_FAILURE = 1;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             VENDOR_SET_SESSION_CONFIGURATION_SUCCESS,
@@ -415,9 +409,8 @@ public final class UwbManager {
 
     /**
      * UWB Channels.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef(
@@ -465,8 +458,8 @@ public final class UwbManager {
      *
      * @param ctx Context of the client.
      * @param adapter an instance of an {@link android.uwb.IUwbAdapter}
-     * @hide
      */
+    @Hide
     public UwbManager(@NonNull Context ctx, @NonNull IUwbAdapter adapter) {
         mContext = ctx;
         mUwbAdapter = adapter;
@@ -1016,9 +1009,7 @@ public final class UwbManager {
      */
     public static final int REMOVE_SERVICE_PROFILE_ERROR_INTERNAL = 2;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             REMOVE_SERVICE_PROFILE_SUCCESS,
@@ -1134,9 +1125,7 @@ public final class UwbManager {
      */
     public static final int REMOVE_PROFILE_ADF_ERROR_INTERNAL = 2;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             REMOVE_PROFILE_ADF_SUCCESS,
@@ -1186,9 +1175,7 @@ public final class UwbManager {
      */
     public static final int SEND_VENDOR_UCI_ERROR_INVALID_GID = 4;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             SEND_VENDOR_UCI_SUCCESS,
@@ -1215,9 +1202,7 @@ public final class UwbManager {
      */
     public static final int MESSAGE_TYPE_TEST_2 = 5;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             MESSAGE_TYPE_COMMAND,
@@ -1330,9 +1315,7 @@ public final class UwbManager {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(
             prefix = {"ADDRESS_TYPE_"},

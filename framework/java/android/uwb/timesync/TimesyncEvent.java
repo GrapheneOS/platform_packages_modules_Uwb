@@ -60,9 +60,8 @@ public final class TimesyncEvent implements Parcelable {
      * LMP event id to be monitored BLE_LMP_EVENT_CONNECT_IND indicator for initiating connection,
      * timestamp will be at the anchor point BLE_LMP_EVENT_LL_PHY_UPDATE_IND indicator for PHY
      * update.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({BLE_LMP_EVENT_CONNECT_IND, BLE_LMP_EVENT_LL_PHY_UPDATE_IND})
     private @interface BleLmpEvent {}

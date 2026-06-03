@@ -18,6 +18,7 @@ package android.ranging;
 
 import android.annotation.FlaggedApi;
 import android.annotation.FloatRange;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -61,7 +62,8 @@ public final class DlTdoaMeasurement implements Parcelable {
     public static final int MESSAGE_TYPE_RESPONSE_DTM = 0x01;
     /** DL-TDoA Message Type: Final DTM */
     public static final int MESSAGE_TYPE_FINAL_DTM = 0x02;
-    /** @hide */
+
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
         MESSAGE_TYPE_POLL_DTM,
@@ -79,7 +81,7 @@ public final class DlTdoaMeasurement implements Parcelable {
         private final double mLongitude;
         private final double mAltitude;
 
-        /** @hide */
+        @Hide
         public Wgs84Location(double latitude, double longitude, double altitude) {
             mLatitude = latitude;
             mLongitude = longitude;
@@ -179,7 +181,7 @@ public final class DlTdoaMeasurement implements Parcelable {
         private final int mY;
         private final int mZ;
 
-        /** @hide */
+        @Hide
         public RelativeLocation(int x, int y, int z) {
             mX = x;
             mY = y;
@@ -273,7 +275,8 @@ public final class DlTdoaMeasurement implements Parcelable {
         public static final int MOVEMENT_EXPECTATION_MOVABLE = 1;
         /** The anchor's movement patterns are unknown. */
         public static final int MOVEMENT_EXPECTATION_UNKNOWN = 2;
-        /** @hide */
+
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef({
                 MOVEMENT_EXPECTATION_STATIONARY,
@@ -291,7 +294,7 @@ public final class DlTdoaMeasurement implements Parcelable {
         private final double mAnchorHeightAboveFloorRangeLower;
         private final double mAnchorHeightAboveFloorRangeUpper;
 
-        /** @hide */
+        @Hide
         public ZElementExtension(
                 double anchorFloorNumber,
                 @MovementExpectation int expectedToMove,
@@ -511,7 +514,8 @@ public final class DlTdoaMeasurement implements Parcelable {
         public static final int COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED_PLUS_Z_ELEMENT = 0x05;
         /** Unknown coordinate type */
         public static final int COORDINATE_UNKNOWN = Integer.MAX_VALUE;
-        /** @hide */
+
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef({
             COORDINATE_WGS84,
@@ -530,7 +534,7 @@ public final class DlTdoaMeasurement implements Parcelable {
         private final @Nullable RelativeLocation mRelativeLocation;
         private final @Nullable ZElementExtension mZElementExtension;
 
-        /** @hide */
+        @Hide
         public AnchorLocation(
                 @CoordinateType int coordinateType,
                 @NonNull byte[] rawBytes,
@@ -1122,7 +1126,7 @@ public final class DlTdoaMeasurement implements Parcelable {
         return result;
     }
 
-    /** @hide */
+    @Hide
     public static final class Builder {
         // The extra indication for distinguishing between different measurement versions.
         private final @MeasurementVersion int mMeasurementVersion;

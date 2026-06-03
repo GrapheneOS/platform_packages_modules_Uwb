@@ -18,6 +18,7 @@ package android.ranging;
 
 import android.Manifest;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -78,9 +79,7 @@ public final class RangingSession implements AutoCloseable {
             new ConcurrentHashMap<>();
     private @Nullable Integer mDlTdoaSessionId = null;
 
-    /**
-     * @hide
-     */
+    @Hide
     public RangingSession(RangingSessionManager rangingSessionManager,
             AttributionSource attributionSource,
             SessionHandle sessionHandle, IRangingAdapter rangingAdapter,
@@ -389,70 +388,52 @@ public final class RangingSession implements AutoCloseable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onOpened() {
         mExecutor.execute(mCallback::onOpened);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onOpenFailed(@Callback.Reason int reason) {
         mExecutor.execute(() -> mCallback.onOpenFailed(reason));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onStarted(RangingDevice peer, @RangingManager.RangingTechnology int technology) {
         mExecutor.execute(() -> mCallback.onStarted(peer, technology));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onResults(RangingDevice peer, RangingData data) {
         mExecutor.execute(() -> mCallback.onResults(peer, data));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onDlTdoaResults(RangingDevice peer, DlTdoaMeasurement measurement) {
         mExecutor.execute(() -> mCallback.onDlTdoaResults(peer, measurement));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onMotionReceived(@NonNull RangingDevice peer, @NonNull MotionState motion) {
         mExecutor.execute(() -> mCallback.onMotionReceived(peer, motion));
     }
 
-    /** @hide */
+    @Hide
     public void onDtRangingRoundsUpdated(byte[] rangingRoundIndexes) {
         mExecutor.execute(() -> mCallback.onDlTdoaRangingRoundIndexesUpdated(rangingRoundIndexes));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onStopped(RangingDevice peer, @RangingManager.RangingTechnology int technology) {
         mExecutor.execute(() -> mCallback.onStopped(peer, technology));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onClosed(@Callback.Reason int reason) {
         mExecutor.execute(() -> mCallback.onClosed(reason));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     void sendOobData(RangingDevice toDevice, byte[] data) {
         android.ranging.oob.TransportHandle handle = mTransportHandles.get(toDevice);
         if (handle != null) {
@@ -481,9 +462,8 @@ public final class RangingSession implements AutoCloseable {
      * Callback interface for receiving ranging session events.
      */
     public interface Callback {
-        /**
-         * @hide
-         */
+
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @Target({ElementType.TYPE_USE})
         @IntDef(value = {

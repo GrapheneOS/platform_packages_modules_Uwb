@@ -17,6 +17,7 @@
 package android.ranging.uwb;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -122,9 +123,7 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
                 }
             };
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public @RangingManager.RangingTechnology int getTechnology() {
         return RangingManager.UWB;
@@ -256,9 +255,8 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
 
     /**
      * Get the 2-letter ISO 3166 country code.
-     *
-     * @hide
      */
+    @Hide
     @NonNull
     public String getCountryCode() {
         return mCountryCode;
@@ -299,9 +297,7 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
         return mSupportsDlTdoaRangingIndexesUpdate;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int describeContents() {
         return 0;
@@ -329,9 +325,8 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
 
     /**
      * Builder for {@link UwbRangingCapabilities}
-     *
-     * @hide
      */
+    @Hide
     public static class Builder {
         private boolean mSupportsDistance;
         private boolean mSupportsAzimuthalAngle;

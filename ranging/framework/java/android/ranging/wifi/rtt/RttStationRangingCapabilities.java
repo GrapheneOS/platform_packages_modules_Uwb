@@ -17,6 +17,7 @@
 package android.ranging.wifi.rtt;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -66,33 +67,26 @@ public final class RttStationRangingCapabilities implements Parcelable, Technolo
                 }
             };
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public @RangingManager.RangingTechnology int getTechnology() {
         return RangingManager.WIFI_STA_RTT;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public int getNumSupportedBands() {
         return mNumSupportedBands;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public int getSupportedSecurity() {
         return mSupportedSecurity;
     }
 
     /**
      * Builder for {@link RttStationRangingCapabilities}
-     *
-     * @hide
      */
+    @Hide
     public static class Builder {
         private int mNumSupportedBands = 2;
         private int mSupportedSecurity = 0;

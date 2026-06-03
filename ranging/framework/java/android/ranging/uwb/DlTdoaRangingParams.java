@@ -17,6 +17,7 @@
 package android.ranging.uwb;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -52,7 +53,7 @@ public final class DlTdoaRangingParams implements Parcelable {
     /** DL-TDoA Ranging Measurement version unknown */
     public static final int MEASUREMENT_VERSION_UNKNOWN = Integer.MAX_VALUE;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             MEASUREMENT_VERSION_1,

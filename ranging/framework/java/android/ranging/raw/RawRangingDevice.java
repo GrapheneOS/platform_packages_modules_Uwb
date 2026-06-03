@@ -17,6 +17,7 @@
 package android.ranging.raw;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -63,9 +64,8 @@ public final class RawRangingDevice implements Parcelable {
 
     /**
      * Defines the configuration IDs for different ranging scenarios.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef({

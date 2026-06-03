@@ -17,6 +17,7 @@
 package android.ranging.wifi.pd;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.net.MacAddress;
@@ -55,9 +56,8 @@ public final class WifiPdRangingCapabilities
 
     /**
      * Defines the possible PASN modes.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             UNAUTHENTICATED_PASN_MODE,
@@ -250,9 +250,8 @@ public final class WifiPdRangingCapabilities
 
     /**
      * A builder for creating {@link WifiPdRangingCapabilities}.
-     *
-     * @hide
      */
+    @Hide
     public static final class Builder {
         private List<Integer> mSupportedPasnModes = new ArrayList<>();
 
@@ -393,9 +392,7 @@ public final class WifiPdRangingCapabilities
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public String toString() {
         return "WifiPdRangingCapabilities{" +

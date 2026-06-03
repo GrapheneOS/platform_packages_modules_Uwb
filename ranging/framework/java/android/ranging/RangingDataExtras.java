@@ -17,6 +17,7 @@
 package android.ranging;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.os.Parcel;
@@ -121,9 +122,8 @@ public final class RangingDataExtras implements Parcelable {
 
     /**
      * Builder class for creating instances of {@link RangingDataExtras}.
-     *
-     * @hide
      */
+    @Hide
     public static final class Builder {
         private BleSpecificData mBleSpecificData;
         private WifiRttSpecificData mRttSpecificData;

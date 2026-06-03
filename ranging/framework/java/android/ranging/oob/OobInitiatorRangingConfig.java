@@ -17,6 +17,7 @@
 package android.ranging.oob;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.os.Parcel;
@@ -44,9 +45,7 @@ import java.util.Set;
 @FlaggedApi(Flags.FLAG_RANGING_STACK_ENABLED)
 public final class OobInitiatorRangingConfig extends RangingConfig implements Parcelable {
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             SECURITY_LEVEL_BASIC,
@@ -71,9 +70,7 @@ public final class OobInitiatorRangingConfig extends RangingConfig implements Pa
      */
     public static final int SECURITY_LEVEL_SECURE = 1;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             RANGING_MODE_AUTO,

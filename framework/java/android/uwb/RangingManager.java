@@ -16,6 +16,7 @@
 
 package android.uwb;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.content.AttributionSource;
@@ -29,9 +30,7 @@ import java.util.Hashtable;
 import java.util.List;
 import java.util.concurrent.Executor;
 
-/**
- * @hide
- */
+@Hide
 public class RangingManager extends android.uwb.IUwbRangingCallbacks.Stub {
     private final String mTag = "Uwb.RangingManager[" + this + "]";
 

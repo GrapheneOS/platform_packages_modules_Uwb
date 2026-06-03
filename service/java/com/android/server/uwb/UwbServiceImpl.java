@@ -19,6 +19,7 @@ package com.android.server.uwb;
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 import static android.uwb.UwbManager.AdapterStateCallback.STATE_ENABLED_HW_IDLE;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.bluetooth.BluetoothDevice.BluetoothAddress;
 import android.content.AttributionSource;
@@ -78,20 +79,25 @@ public class UwbServiceImpl extends IUwbAdapter.Stub {
     private static final String TAG = "UwbServiceImpl";
 
     /**
-     * @hide constant copied from {@link Settings.Global}
+     * constant copied from {@link Settings.Global}
      * TODO(b/274636414): Migrate to official API in Android V.
      */
+    @Hide
     private static final String SETTINGS_RADIO_UWB = "uwb";
+
     /**
-     * @hide constant copied from {@link Settings.Global}
+     * constant copied from {@link Settings.Global}
      * TODO(b/274636414): Migrate to official API in Android V.
      */
+    @Hide
     @VisibleForTesting
     public static final String SETTINGS_SATELLITE_MODE_RADIOS = "satellite_mode_radios";
+
     /**
-     * @hide constant copied from {@link Settings.Global}
+     * constant copied from {@link Settings.Global}
      * TODO(b/274636414): Migrate to official API in Android V.
      */
+    @Hide
     @VisibleForTesting
     public static final String SETTINGS_SATELLITE_MODE_ENABLED = "satellite_mode_enabled";
     @VisibleForTesting

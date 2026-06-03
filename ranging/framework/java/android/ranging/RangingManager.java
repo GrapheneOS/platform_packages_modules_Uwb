@@ -20,6 +20,7 @@ import static android.annotation.RestrictedForEnvironment.ENVIRONMENT_SDK_RUNTIM
 
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -65,9 +66,8 @@ public final class RangingManager {
 
     /**
      * The interface Ranging technology.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef({
@@ -123,9 +123,7 @@ public final class RangingManager {
     @FlaggedApi(Flags.FLAG_RANGING_LOCATION_ENABLED)
     public static final int LOCATION = 6;
 
-    /**
-     * @hide
-     */
+    @Hide
     public RangingManager(@NonNull Context context, @NonNull IRangingAdapter adapter) {
         mContext = context;
         mRangingAdapter = adapter;

@@ -19,6 +19,7 @@ package android.ranging.uwb;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_NORMAL;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -92,9 +93,8 @@ public final class UwbRangingParams implements Parcelable {
 
     /**
      * Defines the roles that a device can assume within a UWB ranging session.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef({
@@ -150,9 +150,8 @@ public final class UwbRangingParams implements Parcelable {
 
     /**
      * Defines slot supported slot durations.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             DURATION_1_MS,
@@ -447,9 +446,7 @@ public final class UwbRangingParams implements Parcelable {
                 + " }";
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -463,9 +460,7 @@ public final class UwbRangingParams implements Parcelable {
                 that.mComplexChannel) && Objects.equals(mPeerAddress, that.mPeerAddress);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mSessionId, mSubSessionId, mConfigId, mDeviceAddress,
@@ -474,9 +469,7 @@ public final class UwbRangingParams implements Parcelable {
                 mPeerAddress, mRangingUpdateRate, mSlotDurationMillis);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public int peerIgnoringHashCode() {
         return Objects.hash(
                 this.getSessionId(),
@@ -490,9 +483,7 @@ public final class UwbRangingParams implements Parcelable {
                 this.getSlotDuration());
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public boolean peerIgnoringEquals(Object o) {
         if (this == o) return true;
         if (!(o instanceof UwbRangingParams that)) return false;

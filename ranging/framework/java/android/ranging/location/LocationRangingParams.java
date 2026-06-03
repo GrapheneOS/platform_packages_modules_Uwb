@@ -17,6 +17,7 @@
 package android.ranging.location;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.os.Parcel;
@@ -59,7 +60,7 @@ import java.util.Objects;
 @FlaggedApi(Flags.FLAG_RANGING_LOCATION_ENABLED)
 public final class LocationRangingParams implements Parcelable {
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             LOCATION_QUALITY_HIGH_ACCURACY,

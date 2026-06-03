@@ -16,6 +16,7 @@
 
 package com.android.server.ranging.common;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 
 import java.lang.Math;
@@ -23,9 +24,8 @@ import java.util.Objects;
 
 /**
  * Parse a chunk of bits from a byte, or from bytes across byte boundaries.
- *
- * @hide
  */
+@Hide
 public class BitChunk {
     /**
      * Parse a chunk of bits from a byte.

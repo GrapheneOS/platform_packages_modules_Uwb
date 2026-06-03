@@ -16,6 +16,7 @@
 
 package android.ranging.uwb;
 
+import android.annotation.Hide;
 import android.util.ArrayMap;
 
 import androidx.annotation.IntDef;
@@ -24,9 +25,8 @@ import java.util.Map;
 
 /**
  * Uwb ranging constants
- *
- * @hide
  */
+@Hide
 public final class UwbConstants {
 
     /**

@@ -17,6 +17,7 @@
 package android.uwb;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -43,9 +44,8 @@ public final class LogicalLinkConnectionParams implements Parcelable {
 
     /**
      * Control field parameter for the given logical link connection.
-     *
-     * @hide
      */
+    @Hide
     @IntDef(prefix = "CONTROL_FIELD_", value = {
             CONTROL_FIELD_MAX_LL_SDU_SIZE,
             CONTROL_FIELD_MAX_LL_PDU_SIZE,

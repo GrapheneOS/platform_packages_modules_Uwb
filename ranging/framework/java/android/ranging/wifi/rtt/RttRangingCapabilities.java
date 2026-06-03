@@ -19,6 +19,7 @@ package android.ranging.wifi.rtt;
 import static android.net.wifi.rtt.ResponderConfig.CHANNEL_WIDTH_20MHZ;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -79,9 +80,7 @@ public final class RttRangingCapabilities implements Parcelable, TechnologyCapab
                 }
             };
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public @RangingManager.RangingTechnology int getTechnology() {
         return RangingManager.WIFI_NAN_RTT;
@@ -96,25 +95,20 @@ public final class RttRangingCapabilities implements Parcelable, TechnologyCapab
         return mHasPeriodicRangingHardwareFeature;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public int getMaxSupportedBandwidth() {
         return mMaxSupportedBandwidth;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public int getMaxSupportedRxChain() {
         return mMaxSupportedRxChain;
     }
 
     /**
      * Builder for {@link RttRangingCapabilities}
-     *
-     * @hide
      */
+    @Hide
     public static class Builder {
         private boolean mHasPeriodicRangingHardwareFeature = false;
         private int mMaxSupportedBandwidth = CHANNEL_WIDTH_20MHZ;

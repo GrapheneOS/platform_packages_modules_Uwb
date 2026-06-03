@@ -16,6 +16,7 @@
 
 package android.uwb;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -67,9 +68,7 @@ public final class RangingReport implements Parcelable {
         return mRangingReportMetadata;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(@Nullable Object obj) {
         if (this == obj) {
@@ -85,9 +84,7 @@ public final class RangingReport implements Parcelable {
         return false;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mRangingMeasurements, PersistableBundleUtils
@@ -123,7 +120,7 @@ public final class RangingReport implements Parcelable {
                 }
     };
 
-    /** @hide **/
+    @Hide
     @Override
     public String toString() {
         return "RangingReport["

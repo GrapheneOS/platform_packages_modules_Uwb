@@ -17,6 +17,7 @@
 package android.ranging;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -127,8 +128,8 @@ public final class SessionConfig implements Parcelable {
 
     /**
      * Antenna Mode configuration.
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             ANTENNA_MODE_OMNI,
@@ -142,7 +143,11 @@ public final class SessionConfig implements Parcelable {
     /** The "patch" antenna is used for both Tx and Rx. **/
     @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
     public static final int ANTENNA_MODE_DIRECTIONAL = 1;
-    /** @hide The antenna mode is not set. **/
+
+    /**
+     * The antenna mode is not set.
+     */
+    @Hide
     public static final int ANTENNA_MODE_UNSET = 2;
 
     /**
@@ -293,9 +298,7 @@ public final class SessionConfig implements Parcelable {
                 + "}";
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -307,9 +310,7 @@ public final class SessionConfig implements Parcelable {
                 && Objects.equals(mDataNotificationConfig, that.mDataNotificationConfig);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mFusionParams, mDataNotificationConfig, mIsAngleOfArrivalNeeded,

@@ -16,6 +16,7 @@
 
 package android.uwb;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Binder;
 import android.os.RemoteException;
@@ -29,9 +30,7 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
-/**
- * @hide
- */
+@Hide
 public class ChannelUsageCallbackListener extends IChannelUsageCallback.Stub {
     private static final String TAG = "Uwb.ChannelUsageListener";
     private final IUwbAdapter mAdapter;

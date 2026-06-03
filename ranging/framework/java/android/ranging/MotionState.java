@@ -16,6 +16,7 @@
 package android.ranging;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.os.Parcel;
@@ -46,7 +47,7 @@ public final class MotionState implements Parcelable {
     /** Large motion was detected (orientation change >= 10°). */
     public static final int MOTION_LARGE = 3;
 
-    /** @hide */
+    @Hide
     @IntDef({
             MOTION_NOT_DETECTED,
             MOTION_SLIGHT,

@@ -17,6 +17,7 @@
 package android.uwb;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -46,9 +47,8 @@ public final class LogicalLinkCreationParams implements Parcelable {
     private int mMaxSduSizeValue;
 
     // Table 39: Link Layer Mode Selector values
-    /**
-     * @hide
-     */
+
+    @Hide
     @IntDef(
         value = {
             LINK_LAYER_MODE_CONNECTIONLESS_NON_SECURE,
@@ -93,9 +93,7 @@ public final class LogicalLinkCreationParams implements Parcelable {
 
     @LinkLayerMode private final int mLinkLayerModeSelector;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             LOGICAL_LINK_STATUS_OK,
@@ -113,9 +111,7 @@ public final class LogicalLinkCreationParams implements Parcelable {
      */
     public static final int LOGICAL_LINK_STATUS_FAILED = 1;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             SDU_SIZE_64_BYTES,
@@ -193,9 +189,8 @@ public final class LogicalLinkCreationParams implements Parcelable {
 
     /**
      * Reason for a Logical Link closure as indicated in Table 47.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
         LOGICAL_LINK_CLOSE_REASON_REMOTE,
@@ -304,9 +299,7 @@ public final class LogicalLinkCreationParams implements Parcelable {
         return mMaxSduSizeValue;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(@Nullable Object obj) {
         if (this == obj) {
@@ -322,9 +315,7 @@ public final class LogicalLinkCreationParams implements Parcelable {
         return false;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mLinkLayerModeSelector, Arrays.hashCode(mDestinationAddress),
@@ -336,9 +327,7 @@ public final class LogicalLinkCreationParams implements Parcelable {
         return 0;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public String toString() {
         return "LogicalLinkCreationParams{"

@@ -16,6 +16,7 @@
 
 package android.ranging;
 
+import android.annotation.Hide;
 import android.content.AttributionSource;
 import android.os.Process;
 import android.os.RemoteException;
@@ -27,9 +28,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
-/**
- * @hide
- */
+@Hide
 public final class RangingSessionManager extends IRangingCallbacks.Stub {
 
     private static final String TAG = "RangingSessionManager";

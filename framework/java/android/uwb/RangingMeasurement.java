@@ -17,6 +17,7 @@
 package android.uwb;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -90,9 +91,7 @@ public final class RangingMeasurement implements Parcelable {
         return mRemoteDeviceAddress;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             RANGING_STATUS_SUCCESS,
@@ -174,9 +173,7 @@ public final class RangingMeasurement implements Parcelable {
         return mDestinationAngleOfArrivalMeasurement;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             LOS,
@@ -234,9 +231,7 @@ public final class RangingMeasurement implements Parcelable {
         return mHusPrimarySessionId;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             MEASUREMENT_FOCUS_NONE,
@@ -287,9 +282,7 @@ public final class RangingMeasurement implements Parcelable {
         return mRangingMeasurementMetadata;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(@Nullable Object obj) {
         if (this == obj) {
@@ -320,9 +313,7 @@ public final class RangingMeasurement implements Parcelable {
         return false;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mRemoteDeviceAddress, mStatus, mElapsedRealtimeNanos,
@@ -383,7 +374,7 @@ public final class RangingMeasurement implements Parcelable {
                 }
     };
 
-    /** @hide **/
+    @Hide
     @Override
     public String toString() {
         return "RangingMeasurement["

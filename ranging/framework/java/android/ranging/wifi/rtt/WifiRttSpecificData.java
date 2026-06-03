@@ -17,6 +17,7 @@
 package android.ranging.wifi.rtt;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.net.wifi.WifiAnnotations;
 import android.os.Parcel;
@@ -266,9 +267,8 @@ public final class WifiRttSpecificData implements Parcelable {
 
     /**
      * Builder class for creating instances of {@link WifiRttSpecificData}.
-     *
-     * @hide
      */
+    @Hide
     public static final class Builder {
         private int mNumAttemptedMeasurements = Integer.MIN_VALUE;
         private int mNumSuccessfulMeasurements = Integer.MIN_VALUE;

@@ -24,6 +24,7 @@ import static android.ranging.uwb.UwbConstants.DLTDOA_RANGING_INTERVAL_200_MS;
 import static android.ranging.uwb.UwbConstants.SLOT_DURATION_1MS_RSTU;
 import static android.ranging.uwb.UwbConstants.SLOT_DURATION_2MS_RSTU;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 
 import java.io.ByteArrayOutputStream;
@@ -38,9 +39,8 @@ import java.util.Set;
 
 /**
  * Utility class to parse FiRa compliant OOB packets for DL-TDoA.
- *
- * @hide
  */
+@Hide
 public final class DlTdoaPacketParser {
 
     // Vendor Specific Element

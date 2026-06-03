@@ -17,6 +17,7 @@
 package android.ranging.uwb;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.os.Parcel;
@@ -38,9 +39,8 @@ public final class UwbSpecificData implements Parcelable {
 
     /**
      * The interface for Line of sight values
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             LOS,
@@ -129,9 +129,8 @@ public final class UwbSpecificData implements Parcelable {
 
     /**
      * Builder class for creating instances of {@link UwbSpecificData}.
-     *
-     * @hide
      */
+    @Hide
     public static final class Builder {
         private @LineOfSight int mNonLineOfSight = LOS_UNDETERMINED;
 

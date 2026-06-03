@@ -17,6 +17,7 @@
 package android.ranging;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -73,9 +74,7 @@ public final class DataNotificationConfig implements Parcelable {
         dest.writeInt(mProximityFarCm);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             NOTIFICATION_CONFIG_DISABLE,
@@ -208,9 +207,7 @@ public final class DataNotificationConfig implements Parcelable {
                 + " }";
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -220,9 +217,7 @@ public final class DataNotificationConfig implements Parcelable {
                 && mProximityFarCm == that.mProximityFarCm;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mNotificationConfigType, mProximityNearCm, mProximityFarCm);

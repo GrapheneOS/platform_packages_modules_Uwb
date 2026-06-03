@@ -16,14 +16,15 @@
 
 package android.ranging.ble.cs;
 
+import android.annotation.Hide;
+
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_FREQUENT;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_INFREQUENT;
 
 /**
  * Constants for CS ranging.
- *
- * @hide
  */
+@Hide
 public final class BleCsConstants {
 
     private static final int FREQUENT_INTERVAL_MS = 200;
