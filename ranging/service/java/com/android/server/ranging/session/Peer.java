@@ -155,7 +155,7 @@ public class Peer implements AutoCloseable {
         StreakCounter counter = new StreakCounter(config, mExecutor, mInjector);
 
         RangeHeuristicEvent disconnectEvent = mEventFactory.when(
-                counter.count().threshold(streak -> streak >= PEER_DISCONNECT_STREAK));
+                counter.count().threshold(streak -> streak <= PEER_DISCONNECT_STREAK));
         disconnectEvent.onNextOccurrence(unused -> onDisconnect(config.getTechnology()));
 
         mTechnologies.put(
