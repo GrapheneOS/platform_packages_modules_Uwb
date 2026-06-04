@@ -31,6 +31,7 @@ import android.uwb.IOnUwbActivityEnergyInfoListener;
 import android.uwb.LogicalLinkCreationParams;
 import android.uwb.LogicalLinkConnectionParams;
 import android.uwb.timesync.ITimesyncCallbackListener;
+import android.uwb.timesync.TimesyncConfig;
 
 /**
  * @hide
@@ -515,6 +516,8 @@ interface IUwbAdapter {
    * @return timestamp in microseconds
    */
    long queryUwbsTimestampMicros();
+
+   TimesyncConfig getTimesyncConfig();
 
   /**
    * Retrieves the Logical Link parameters associated with the given Logical Link Connection ID

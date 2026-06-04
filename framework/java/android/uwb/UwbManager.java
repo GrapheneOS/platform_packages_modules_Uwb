@@ -39,6 +39,7 @@ import android.os.PersistableBundle;
 import android.os.RemoteException;
 import android.util.Log;
 import android.uwb.timesync.TimesyncCallbackListener;
+import android.uwb.timesync.TimesyncConfig;
 import android.uwb.timesync.TimesyncEvent;
 
 import androidx.annotation.RequiresApi;
@@ -1372,6 +1373,22 @@ public final class UwbManager {
     @RequiresPermission(permission.UWB_PRIVILEGED)
     public void unregisterTimesyncCallback(@NonNull TimesyncCallback callback) {
         mTimesyncCallbackListener.unregister(callback);
+    }
+
+    /**
+     * Get the timesync configuration.
+     *
+     * @return {@link TimesyncConfig} object containing timesync configuration.
+     */
+    @FlaggedApi(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @RequiresPermission(permission.UWB_PRIVILEGED)
+    @NonNull
+    public TimesyncConfig getTimesyncConfig() {
+        try {
+            return mUwbAdapter.getTimesyncConfig();
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
     }
 
     /**

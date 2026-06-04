@@ -44,6 +44,7 @@ import static com.google.uwb.support.radar.RadarParams.SWEEP_OFFSET_DEFAULT;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -79,6 +80,7 @@ import android.uwb.RangingSession;
 import android.uwb.UwbActivityEnergyInfo;
 import android.uwb.UwbAddress;
 import android.uwb.UwbManager;
+import android.uwb.timesync.TimesyncConfig;
 import android.uwb.timesync.TimesyncEvent;
 
 import androidx.test.InstrumentationRegistry;
@@ -3182,6 +3184,21 @@ public class UwbManagerTest {
 
         } catch (Exception e) {
             fail("Test failed due to exception: " + e.getMessage());
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public void testGetTimesyncConfig() {
+        UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
+        try {
+            uiAutomation.adoptShellPermissionIdentity();
+            TimesyncConfig config = mUwbManager.getTimesyncConfig();
+            assertNotNull(config);
+            boolean unused1 = config.isTimesyncAccuracyVerified();
+            boolean unused2 = config.isTimesyncSupported();
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
         }
     }
 

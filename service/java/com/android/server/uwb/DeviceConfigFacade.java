@@ -115,6 +115,7 @@ public class DeviceConfigFacade {
     private int mTimesyncBleTimeUncertainty;
     private boolean mTimesyncAccuracyVerified;
     private boolean mTimesyncBleTimeUncertaintyIncluded;
+    private boolean mClockSkewMeasurementAvailability;
     private boolean mIsDlTdoaRangingIndexesUpdateSupported;
 
     public DeviceConfigFacade(Handler handler, Context context) {
@@ -403,6 +404,12 @@ public class DeviceConfigFacade {
                     mContext.getResources().getBoolean(R.bool.timesync_ble_uncertainty_included)
             );
 
+            mClockSkewMeasurementAvailability = DeviceConfig.getBoolean(
+                    DeviceConfig.NAMESPACE_UWB,
+                    "clock_skew_measurement_availability",
+                    mContext.getResources().getBoolean(R.bool.clock_skew_measurement_availability)
+            );
+
             // A little parsing and cleanup:
             mFrontAzimuthRadiansPerSecond = (float) Math.toRadians(frontAzimuthDegreesPerSecond);
             mBackAzimuthRadiansPerSecond = (float) Math.toRadians(backAzimuthDegreesPerSecond);
@@ -475,6 +482,7 @@ public class DeviceConfigFacade {
             mTimesyncBleTimeUncertainty = 1000;
             mTimesyncAccuracyVerified = false;
             mTimesyncBleTimeUncertaintyIncluded = true;
+            mClockSkewMeasurementAvailability = false;
 
             // A little parsing and cleanup:
             mFrontAzimuthRadiansPerSecond = (float) Math.toRadians(frontAzimuthDegreesPerSecond);
@@ -866,6 +874,10 @@ public class DeviceConfigFacade {
 
     public boolean getBletimeUncertaintyIncluded() {
         return mTimesyncBleTimeUncertaintyIncluded;
+    }
+
+    public boolean isClockSkewMeasurementAvailable() {
+        return mClockSkewMeasurementAvailability;
     }
 
     /**

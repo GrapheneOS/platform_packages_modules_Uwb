@@ -271,6 +271,9 @@
     <!-- Whether AOSP timesync implementation is supported -->
     <bool name = "aosp_timesync_supported">true</bool>
 
+    <!-- Whether clock skew measurement is available for timesync -->
+    <bool name="clock_skew_measurement_availability">false</bool>
+
     <!-- Device with high uncertainty for timesync. 255 is max, set it to 0 if timesync is reliable.
     Value [µsec] = 2^(timesync_uncertainty_override/8)
     -->

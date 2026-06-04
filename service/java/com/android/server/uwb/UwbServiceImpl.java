@@ -53,6 +53,7 @@ import android.uwb.UwbAddress;
 import android.uwb.UwbManager;
 import android.uwb.UwbManager.AddressType;
 import android.uwb.timesync.ITimesyncCallbackListener;
+import android.uwb.timesync.TimesyncConfig;
 
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.build.SdkLevel;
@@ -323,6 +324,12 @@ public class UwbServiceImpl extends IUwbAdapter.Stub {
         enforceUwbPrivilegedPermission();
         mUwbServiceCore.unregisterTimesyncCallback(callback,
                 new BluetoothAddress(address, addressType));
+    }
+
+    @Override
+    public TimesyncConfig getTimesyncConfig() throws RemoteException {
+        enforceUwbPrivilegedPermission();
+        return mUwbServiceCore.getTimesyncConfig();
     }
 
     @Override

@@ -44,6 +44,8 @@ public final class TimesyncEvent implements Parcelable {
     private long mDeviceTimeUncertainty;
     private int mMaxClockSkewPpm;
     private int mEventCounter;
+    @TimesyncStatus private int mEventStatus;
+    private boolean mIsClockSkewMeasurementAvailable;
 
     private TimesyncEvent(Builder builder) {
         mMacAddress = builder.mMacAddress;
@@ -54,6 +56,8 @@ public final class TimesyncEvent implements Parcelable {
         mDeviceTimeUncertainty = builder.mDeviceTimeUncertainty;
         mMaxClockSkewPpm = builder.mMaxClockSkewPpm;
         mEventCounter = builder.mEventCounter;
+        mEventStatus = builder.mEventStatus;
+        mIsClockSkewMeasurementAvailable = builder.mIsClockSkewMeasurementAvailable;
     }
 
     /**
@@ -74,6 +78,18 @@ public final class TimesyncEvent implements Parcelable {
     private @interface Direction {}
     public static final int DIRECTION_RX = 0;
     public static final int DIRECTION_TX = 1;
+
+    /** @hide */
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef({STATUS_SUCCESS, STATUS_UWB_DISABLED, STATUS_INTERNAL_ERROR})
+    public @interface TimesyncStatus {}
+
+    @FlaggedApi(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public static final int STATUS_SUCCESS = 0;
+    @FlaggedApi(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public static final int STATUS_UWB_DISABLED = 1;
+    @FlaggedApi(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public static final int STATUS_INTERNAL_ERROR = 2;
 
     /**
      * Returns the {@link BluetoothAddress#getAddress()} from the client device.
@@ -151,6 +167,30 @@ public final class TimesyncEvent implements Parcelable {
         return mEventCounter;
     }
 
+    /**
+     * Returns the status of the timesync event.
+     *
+     * @return timesync status {@link TimesyncStatus}
+     */
+    @TimesyncStatus
+    @FlaggedApi(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public int getEventStatus() {
+        return mEventStatus;
+    }
+
+    /**
+     * Indicates whether the User Device's clock system supports dynamic UWB clock skew measurement.
+     * <p>
+     * Under the Aliro and CCC Digital Key specifications (Supplementary Service Attribute ID 3),
+     * this flag informs the Reader or Vehicle whether it can dynamically estimate and correct for
+     * relative UWB clock drift over time rather than relying on static worst-case bounds.
+     * </p>
+     */
+    @FlaggedApi(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public boolean isClockSkewMeasurementAvailable() {
+        return mIsClockSkewMeasurementAvailable;
+    }
+
     @NonNull
     public static final Creator<TimesyncEvent> CREATOR =
             new Creator<TimesyncEvent>() {
@@ -165,6 +205,8 @@ public final class TimesyncEvent implements Parcelable {
                             in.readLong(),
                             in.readInt(),
                             in.readInt());
+                    builder.setEventStatus(in.readInt());
+                    builder.setClockSkewMeasurementAvailable(in.readBoolean());
 
                     return builder.build();
                 }
@@ -185,6 +227,8 @@ public final class TimesyncEvent implements Parcelable {
         dest.writeLong(mDeviceTimeUncertainty);
         dest.writeInt(mMaxClockSkewPpm);
         dest.writeInt(mEventCounter);
+        dest.writeInt(mEventStatus);
+        dest.writeBoolean(mIsClockSkewMeasurementAvailable);
     }
 
     public int describeContents() {
@@ -201,6 +245,8 @@ public final class TimesyncEvent implements Parcelable {
         private long mDeviceTimeUncertainty;
         private int mMaxClockSkewPpm;
         private int mEventCounter;
+        @TimesyncStatus private int mEventStatus = STATUS_SUCCESS;
+        private boolean mIsClockSkewMeasurementAvailable = false;
 
         public Builder(
                 String macAddress,
@@ -221,9 +267,39 @@ public final class TimesyncEvent implements Parcelable {
             mEventCounter = eventCounter;
         }
 
+        /** Set event status */
+        @NonNull
+        public Builder setEventStatus(@TimesyncStatus int eventStatus) {
+            mEventStatus = eventStatus;
+            return this;
+        }
+
+        /** Set clock skew measurement availability */
+        @NonNull
+        public Builder setClockSkewMeasurementAvailable(boolean isAvailable) {
+            mIsClockSkewMeasurementAvailable = isAvailable;
+            return this;
+        }
+
         @NonNull
         public TimesyncEvent build() {
             return new TimesyncEvent(this);
         }
+    }
+
+    @Override
+    public String toString() {
+        return "TimesyncEvent{" +
+                "mMacAddress='" + mMacAddress + '\'' +
+                ", mAddressType=" + mAddressType +
+                ", mEvent=" + mEvent +
+                ", mDirection=" + mDirection +
+                ", mUwbTimestamp=" + mUwbTimestamp +
+                ", mDeviceTimeUncertainty=" + mDeviceTimeUncertainty +
+                ", mMaxClockSkewPpm=" + mMaxClockSkewPpm +
+                ", mEventCounter=" + mEventCounter +
+                ", mEventStatus=" + mEventStatus +
+                ", mIsClockSkewMeasurementAvailable=" + mIsClockSkewMeasurementAvailable +
+                '}';
     }
 }

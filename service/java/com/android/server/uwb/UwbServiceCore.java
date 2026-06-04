@@ -55,6 +55,7 @@ import android.uwb.UwbActivityEnergyInfo;
 import android.uwb.UwbAddress;
 import android.uwb.UwbManager.AdapterStateCallback;
 import android.uwb.timesync.ITimesyncCallbackListener;
+import android.uwb.timesync.TimesyncConfig;
 
 import androidx.annotation.Nullable;
 
@@ -622,6 +623,13 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
             BluetoothAddress address)
             throws RemoteException {
         mUwbInjector.getUwbTimesyncManager().unregisterEventCallback(callback, address);
+    }
+
+    public TimesyncConfig getTimesyncConfig() {
+        return new TimesyncConfig(
+                mUwbInjector.getDeviceConfigFacade().isAospTimesyncSupported(),
+                mUwbInjector.getDeviceConfigFacade().isTimesyncAccuracyVerified()
+        );
     }
 
     public void updateChannelStateIfNeeded() {

@@ -570,10 +570,16 @@ public class UwbManagerSnippet implements Snippet {
 
         @Override
         public void onTimesyncEvent(TimesyncEvent event) {
+            int status = event.getEventStatus();
             Log.d(TAG + "onTimesyncEvent: mac=" + event.getMacAddress() + " type="
                     + event.getAddressType()
                     + " event=" + event.getEvent() + " direction=" + event.getDirection()
-                    + " uwbTimestampUs=" + event.getUwbTimestampUs());
+                    + " uwbTimestampUs=" + event.getUwbTimestampUs()
+                    + " status=" + status);
+            if (status != TimesyncEvent.STATUS_SUCCESS) {
+                Log.d(TAG + "Skipping post event due to failure status: " + status);
+                return;
+            }
             SnippetEvent snippetEvent = new SnippetEvent(mId, "TimesyncCallback");
             snippetEvent.getData().putString("timesyncEvent", "onTimesyncEvent");
             snippetEvent.getData().putString("macAddress", event.getMacAddress());
