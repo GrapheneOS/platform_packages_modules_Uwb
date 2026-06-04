@@ -23,7 +23,6 @@ import static com.android.server.ranging.common.RangingUtils.macAddressToBytes;
 import static com.android.server.ranging.common.RangingUtils.macAddressToString;
 import static com.android.server.ranging.oob.OobUtils.fromOobMotion;
 
-import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.AttributionSource;
@@ -47,6 +46,8 @@ import com.android.server.ranging.RangingAdapter;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingServiceManager;
 import com.android.server.ranging.RangingTechnology;
+import com.android.server.ranging.blegatt.BleGattClientHelper;
+import com.android.server.ranging.blegatt.BleGattUtils;
 import com.android.server.ranging.blerssi.BleRssiConfigSelector;
 import com.android.server.ranging.common.RangingUtils;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
@@ -62,6 +63,7 @@ import com.android.server.ranging.oob.OobController.OobConnection;
 import com.android.server.ranging.oob.OobInitiatorProtocol;
 import com.android.server.ranging.oob.OobInitiatorProtocol.PeerCapabilities;
 import com.android.server.ranging.oob.packets.BleCsCapabilitiesV1;
+import com.android.server.ranging.oob.packets.BleCsCapabilitiesV4;
 import com.android.server.ranging.oob.packets.Capabilities;
 import com.android.server.ranging.oob.packets.Configuration;
 import com.android.server.ranging.oob.packets.LocationUpdate;
@@ -124,11 +126,17 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
         PeerInfo mInfo;
         private boolean mContinuousListenerStarted = false;
 
+        final BleGattClientHelper mBleGattClientHelper;
+        boolean mGattConnectedByRangingService;
+        BluetoothDevice mConnectedBluetoothDevice;
+
         OobPeer(OobConnection connection) {
             mDevice = connection.getHandle().getRangingDevice();
             mConnection = connection;
             mOobCompleted = SettableFuture.create();
             mConnection.registerAsyncMessageListener(this::onOobMessageReceived);
+            mBleGattClientHelper = new BleGattClientHelper(mInjector.getContext());
+            mGattConnectedByRangingService = false;
         }
 
         private boolean onOobMessageReceived(byte[] data) {
@@ -233,6 +241,9 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
 
         @Override
         public void close() {
+            if (mGattConnectedByRangingService) {
+                mBleGattClientHelper.disconnect();
+            }
             mConnection.close();
             mOobCompleted.setException(new ConnectionClosedException(
                     ConnectionClosedException.Reason.REQUESTED));
@@ -275,6 +286,7 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
         mProtocol = new OobInitiatorProtocol(mInjector);
 
         sendCapabilityRequest()
+                .transformAsync(this::connectBleGattIfNeeded, mOobExecutor)
                 .transformAsync(this::sendConfigurationRequest, mOobExecutor)
                 .addCallback(new FutureCallback<>() {
                     @Override
@@ -359,6 +371,60 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
                         .call(() -> handleFailedFutures(pendingResponses), mOobExecutor));
     }
 
+    // Function is a NoOp if 26Q4 flag is off
+    private FluentFuture<Map<RangingDevice, byte[]>> connectBleGattIfNeeded(
+            Map<RangingDevice, byte[]> responses) {
+        if (!RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+            return FluentFuture.from(Futures.immediateFuture(responses));
+        }
+
+        EnumSet<RangingTechnology> requestedTechnologies = getTechnologiesToRequest();
+        boolean isCsRequested = requestedTechnologies.contains(RangingTechnology.CS);
+        boolean isRssiRequested = requestedTechnologies.contains(RangingTechnology.RSSI);
+
+        if (!isCsRequested && !isRssiRequested) {
+            Log.i(
+                    TAG,
+                    "Neither BLE CS nor BLE RSSI is requested. Skipping dynamic GATT connection.");
+            return FluentFuture.from(Futures.immediateFuture(responses));
+        }
+
+        Map<RangingDevice, FluentFuture<byte[]>> processedResponses = new HashMap<>();
+
+        responses.forEach(
+                (device, responseData) -> {
+                    OobPeer peer = mPeers.get(device);
+                    if (peer == null) {
+                        processedResponses.put(
+                                device, FluentFuture.from(Futures.immediateFuture(responseData)));
+                        return;
+                    }
+
+                    PeerCapabilities capabilities =
+                            mProtocol.getCapabilitiesFromResponse(device, responseData);
+
+                    FluentFuture<byte[]> connectionFuture =
+                            BleGattClientHelper.connectBleGattIfNeeded(
+                                    device,
+                                    responseData,
+                                    capabilities,
+                                    mConfig,
+                                    mInjector,
+                                    peer.mBleGattClientHelper,
+                                    mOobExecutor,
+                                    (isConnected) ->
+                                            peer.mGattConnectedByRangingService = isConnected,
+                                    (connectedDevice) ->
+                                            peer.mConnectedBluetoothDevice = connectedDevice);
+
+                    processedResponses.put(device, connectionFuture);
+                });
+
+        return FluentFuture.from(
+                Futures.whenAllComplete(processedResponses.values())
+                        .call(() -> handleFailedFutures(processedResponses), mOobExecutor));
+    }
+
     private FluentFuture<ImmutableSet<TechnologyConfig>> sendConfigurationRequest(
             Map<RangingDevice, byte[]> responses
     ) throws ConfigSelectionException {
@@ -410,79 +476,92 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
                         }, mOobExecutor));
     }
 
-    // Remove BleCsCapabilitiesV1 for devices that are not bonded.
+    // Remove BleCsCapabilities for devices that are not bonded or connected.
     private PeerCapabilities filterPeerBtCapabilities(
             RangingDevice peer, PeerCapabilities capabilities) {
         Map<Technology, Capabilities> filteredCapabilities = new HashMap<>(
                 capabilities.byTechnology());
         if (filteredCapabilities.containsKey(Technology.BleCs)) {
+            OobPeer oobPeer = mPeers.get(peer);
 
             BluetoothManager bluetoothManager = (BluetoothManager) mInjector.getContext()
                     .getSystemService(Context.BLUETOOTH_SERVICE);
-            BluetoothAdapter bluetoothAdapter = bluetoothManager != null
-                    ? bluetoothManager.getAdapter() : null;
-            ImmutableSet<BluetoothDevice> bondedDevices = bluetoothAdapter != null
-                    ? ImmutableSet.copyOf(bluetoothAdapter.getBondedDevices()) : ImmutableSet.of();
 
-            BluetoothDevice peerBluetoothDevice = null;
-            if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q2")) {
-                peerBluetoothDevice = mConfig.getDeviceHandles().stream().filter(dh -> {
-                    return dh.getRangingDevice().equals(peer);
-                }).findFirst().map(DeviceHandle::getBluetoothDevice).orElse(null);
-            }
-            if (peerBluetoothDevice != null) {
-                Log.v(TAG, "Checking BLE bond based on the provided BluetoothDevice");
-            }
-            BleCsCapabilitiesV1 bleCsCapabilities = (BleCsCapabilitiesV1) filteredCapabilities.get(
-                    Technology.BleCs);
+            BluetoothDevice userBluetoothDevice = mConfig.getDeviceHandles().stream().filter(dh -> {
+                return dh.getRangingDevice().equals(peer);
+            }).findFirst().map(DeviceHandle::getBluetoothDevice).orElse(null);
 
-            boolean usingUserProvidedAddress = false;
-            String userProvidedAddress = peerBluetoothDevice != null
-                    ? peerBluetoothDevice.getAddress() : null;
-            String peripheralProvidedAddress = macAddressToString(bleCsCapabilities.getAddress());
-            BluetoothDevice matchedBluetoothDevice = null;
-            for (BluetoothDevice device : bondedDevices) {
-                String address = device.getAddress();
-                String identityAddress = device.getIdentityAddress();
-                // Prioritize using user provided address
-                if (address.equals(userProvidedAddress)
-                        || (identityAddress != null
-                                && identityAddress.equals(userProvidedAddress))) {
-                    matchedBluetoothDevice = device;
-                    break;
-                }
-                if (matchedBluetoothDevice == null) {
-                    if (address.equals(peripheralProvidedAddress)
-                            || (identityAddress != null
-                                    && identityAddress.equals(peripheralProvidedAddress))) {
-                        matchedBluetoothDevice = device;
-                    }
+            Capabilities csCapabilities = filteredCapabilities.get(Technology.BleCs);
+
+            String peripheralAddress = null;
+            if (csCapabilities instanceof BleCsCapabilitiesV4 v4) {
+                peripheralAddress = macAddressToString(v4.getAddress());
+            } else if (csCapabilities instanceof BleCsCapabilitiesV1 v1) {
+                peripheralAddress = macAddressToString(v1.getAddress());
+            }
+
+            // With 26Q4 flag on, we now have three ways of getting peer's BluetoothDevice info
+            // 1. From DeviceHandle
+            // 2. From Peripheral address
+            // 3. From dynamic BLE GATT connection
+            // (1) & (2) can be not GATT connected.
+            // All of them can be not bonded.
+            BluetoothDevice bondedBluetoothDevice =
+                    BleGattUtils.getBondedBluetoothDevice(
+                            userBluetoothDevice != null ? userBluetoothDevice.getAddress() : null,
+                            peripheralAddress,
+                            mInjector);
+
+            if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+                if (bondedBluetoothDevice == null
+                        && oobPeer != null
+                        && oobPeer.mConnectedBluetoothDevice != null
+                        && oobPeer.mConnectedBluetoothDevice.getBondState()
+                                == BluetoothDevice.BOND_BONDED) {
+                    bondedBluetoothDevice = oobPeer.mConnectedBluetoothDevice;
                 }
             }
 
-            if (matchedBluetoothDevice == null) {
+            boolean isConnected = false;
+            if (bondedBluetoothDevice != null && bluetoothManager != null) {
+                isConnected =
+                        bluetoothManager.getConnectionState(
+                                        bondedBluetoothDevice,
+                                        android.bluetooth.BluetoothProfile.GATT)
+                                == android.bluetooth.BluetoothProfile.STATE_CONNECTED;
+            }
+
+            if (bondedBluetoothDevice == null) {
                 Log.v(TAG, "Skipping " + Technology.BleCs
                         + " because no Bluetooth bond exists with peer " + peer);
                 filteredCapabilities.remove(Technology.BleCs);
+            } else if (!isConnected) {
+                Log.v(TAG, "Skipping " + Technology.BleCs
+                        + " because peer is not GATT connected " + peer);
+                filteredCapabilities.remove(Technology.BleCs);
             } else {
-                if (usingUserProvidedAddress) {
-                    Log.v(TAG, "Bonded device matched using user provided address for "
-                            + Technology.BleCs);
-                } else {
-                    Log.v(TAG, "Bonded device matched using peripheral provided address for "
-                            + Technology.BleCs);
-                }
                 Log.v(TAG, "Pseudo address: "
-                        + RangingUtils.toAnonymizedMacAddress(matchedBluetoothDevice.getAddress()));
+                        + RangingUtils.toAnonymizedMacAddress(bondedBluetoothDevice.getAddress()));
                 Log.v(TAG, "Identity address: "
                         + RangingUtils.toAnonymizedMacAddress(
-                                matchedBluetoothDevice.getIdentityAddress()));
-                bleCsCapabilities =
-                        new BleCsCapabilitiesV1.Builder()
-                            .setSecurityLevels(bleCsCapabilities.getSecurityLevels())
-                            .setAddress(macAddressToBytes(matchedBluetoothDevice.getAddress()))
-                            .build();
-                filteredCapabilities.put(Technology.BleCs, bleCsCapabilities);
+                                bondedBluetoothDevice.getIdentityAddress()));
+
+                String address = bondedBluetoothDevice.getAddress();
+                if (csCapabilities instanceof BleCsCapabilitiesV4 v4) {
+                    csCapabilities =
+                            new BleCsCapabilitiesV4.Builder()
+                                    .setSecurityLevels(v4.getSecurityLevels())
+                                    .setAddress(macAddressToBytes(address))
+                                    .setGattServiceUuid(v4.getGattServiceUuid())
+                                    .build();
+                } else if (csCapabilities instanceof BleCsCapabilitiesV1 v1) {
+                    csCapabilities =
+                            new BleCsCapabilitiesV1.Builder()
+                                    .setSecurityLevels(v1.getSecurityLevels())
+                                    .setAddress(macAddressToBytes(address))
+                                    .build();
+                }
+                filteredCapabilities.put(Technology.BleCs, csCapabilities);
                 // If BleCs is present, remove BleRssi
                 filteredCapabilities.remove(Technology.BleRssi);
             }

@@ -1,0 +1,110 @@
+/*
+ * Copyright 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.server.ranging.blegatt;
+
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
+
+import com.android.server.ranging.RangingInjector;
+
+import java.nio.ByteBuffer;
+import java.util.UUID;
+
+/** Utilities for BLE GATT. */
+public class BleGattUtils {
+    public static final byte TAK_UNSUPPORTED = 0;
+    public static final byte TAK_SUPPORTED = 1;
+
+    /**
+     * Checks if there is a bond with the user provided Bluetooth address or the peripheral provided
+     * Bluetooth address.
+     *
+     * @param userProvidedAddress the address provided by the user, can be null.
+     * @param peripheralProvidedAddress the address provided by the peripheral, can be null.
+     * @param injector the ranging injector used to retrieve bonded devices.
+     * @return the matched bonded BluetoothDevice, or null if no bond is found.
+     */
+    public static BluetoothDevice getBondedBluetoothDevice(
+            String userProvidedAddress,
+            String peripheralProvidedAddress,
+            RangingInjector injector) {
+        if (injector == null) {
+            return null;
+        }
+        BluetoothManager bluetoothManager =
+                injector.getContext().getSystemService(BluetoothManager.class);
+        android.bluetooth.BluetoothAdapter bluetoothAdapter =
+                bluetoothManager != null ? bluetoothManager.getAdapter() : null;
+        if (bluetoothAdapter == null) {
+            return null;
+        }
+        java.util.Set<BluetoothDevice> bondedDevices = bluetoothAdapter.getBondedDevices();
+        if (bondedDevices == null || bondedDevices.isEmpty()) {
+            return null;
+        }
+
+        // 1. Prioritize user provided address
+        if (userProvidedAddress != null) {
+            for (BluetoothDevice device : bondedDevices) {
+                String address = device.getAddress();
+                String identityAddress = device.getIdentityAddress();
+                if (address.equalsIgnoreCase(userProvidedAddress)
+                        || (identityAddress != null
+                                && identityAddress.equalsIgnoreCase(userProvidedAddress))) {
+                    return device;
+                }
+            }
+        }
+
+        // 2. Check peripheral provided address
+        if (peripheralProvidedAddress != null) {
+            for (BluetoothDevice device : bondedDevices) {
+                String address = device.getAddress();
+                String identityAddress = device.getIdentityAddress();
+                if (address.equalsIgnoreCase(peripheralProvidedAddress)
+                        || (identityAddress != null
+                                && identityAddress.equalsIgnoreCase(peripheralProvidedAddress))) {
+                    return device;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Converts a {@link UUID} to a 16-byte array. */
+    public static byte[] uuidToBytes(UUID uuid) {
+        if (uuid == null) {
+            return new byte[16];
+        }
+        ByteBuffer bb = ByteBuffer.wrap(new byte[16]);
+        bb.putLong(uuid.getMostSignificantBits());
+        bb.putLong(uuid.getLeastSignificantBits());
+        return bb.array();
+    }
+
+    /** Converts a 16-byte array to a {@link UUID}. */
+    public static UUID bytesToUuid(byte[] bytes) {
+        if (bytes == null || bytes.length != 16) {
+            return new UUID(0, 0);
+        }
+        ByteBuffer byteBuffer = ByteBuffer.wrap(bytes);
+        long high = byteBuffer.getLong();
+        long low = byteBuffer.getLong();
+        return new UUID(high, low);
+    }
+}
