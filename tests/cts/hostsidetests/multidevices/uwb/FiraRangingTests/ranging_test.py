@@ -54,6 +54,8 @@ _TEST_CASES = (
     "test_bypass_mode_dedicated_data_transfer_session",
     "test_logical_link_mode_dedicated_connection_less_data_transfer_session",
     "test_logical_link_mode_dedicated_connection_oriented_data_transfer_session",
+    "test_timesync_event",
+    "test_contention_based_ranging_ss_twr_session",
     # Enable below test to check data transfer bandwidth.
     #"test_data_bandwidth",
 )
