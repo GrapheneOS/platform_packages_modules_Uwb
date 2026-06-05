@@ -22,13 +22,18 @@ import static android.ranging.RangingCapabilities.NOT_SUPPORTED;
 
 import static junit.framework.Assert.assertEquals;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 
 import androidx.test.filters.SmallTest;
@@ -41,6 +46,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -50,7 +56,6 @@ public class BleRssiCapabilitiesAdapterTest {
 
     @Mock
     private Context mMockContext;
-
     @Mock
     private CapabilitiesProvider.TechnologyAvailabilityListener mMockListener;
     @Mock
@@ -59,6 +64,8 @@ public class BleRssiCapabilitiesAdapterTest {
     private RangingInjector mMockRangingInjector;
     @Mock
     private BluetoothManager mMockBluetoothManager;
+    @Mock
+    private BluetoothAdapter mMockBluetoothAdapter;
     private BleRssiCapabilitiesAdapter mAdapter;
 
     @Before
@@ -73,6 +80,8 @@ public class BleRssiCapabilitiesAdapterTest {
                 true);
         when(mMockContext.getSystemService(BluetoothManager.class)).thenReturn(
                 mMockBluetoothManager);
+        when(mMockBluetoothManager.getAdapter()).thenReturn(mMockBluetoothAdapter);
+        when(mMockBluetoothAdapter.getState()).thenReturn(BluetoothAdapter.STATE_ON);
         mAdapter = new BleRssiCapabilitiesAdapter(mMockContext, mMockListener,
                 mMockRangingInjector);
     }
@@ -105,5 +114,26 @@ public class BleRssiCapabilitiesAdapterTest {
 
         int availability = adapter.getAvailability();
         assertEquals(availability, NOT_SUPPORTED);
+    }
+
+    @Test
+    public void testBluetoothStateChangeTriggersAvailabilityCallback() {
+        ArgumentCaptor<BroadcastReceiver> receiverCaptor =
+                ArgumentCaptor.forClass(BroadcastReceiver.class);
+
+        verify(mMockContext)
+                .registerReceiver(
+                        receiverCaptor.capture(),
+                        any(IntentFilter.class),
+                        eq(Context.RECEIVER_NOT_EXPORTED));
+
+        BroadcastReceiver receiver = receiverCaptor.getValue();
+        Intent intent = new Intent(BluetoothAdapter.ACTION_STATE_CHANGED);
+        receiver.onReceive(mMockContext, intent);
+
+        verify(mMockListener)
+                .onAvailabilityChange(
+                        eq(ENABLED),
+                        eq(CapabilitiesProvider.AvailabilityChangedReason.SYSTEM_POLICY));
     }
 }

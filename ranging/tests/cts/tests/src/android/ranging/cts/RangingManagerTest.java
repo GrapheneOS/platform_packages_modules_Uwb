@@ -316,10 +316,40 @@ public class RangingManagerTest {
         }
     }
 
-    public void enableBluetooth() {
+    public void enableBluetooth() throws InterruptedException {
         BluetoothAdapter adapter = BlockingBluetoothAdapter.getAdapter();
         assertThat(adapter).isNotNull();
         assertThat(BlockingBluetoothAdapter.enable()).isTrue();
+        if (mSupportedTechnologies.contains(RangingManager.BLE_RSSI)) {
+            waitTechEnabled(RangingManager.BLE_RSSI);
+        }
+        if (mSupportedTechnologies.contains(RangingManager.BLE_CS)) {
+            waitTechEnabled(RangingManager.BLE_CS);
+        }
+    }
+
+    private void waitTechEnabled(int technology) throws InterruptedException {
+        CountDownLatch latch = new CountDownLatch(1);
+        RangingCapabilitiesCallback callback =
+                new RangingCapabilitiesCallback() {
+                    @Override
+                    public void onRangingCapabilities(@NonNull RangingCapabilities capabilities) {
+                        if (capabilities
+                                        .getTechnologyAvailability()
+                                        .getOrDefault(technology, NOT_SUPPORTED)
+                                == ENABLED) {
+                            latch.countDown();
+                        }
+                    }
+                };
+        mRangingManager.registerCapabilitiesCallback(Executors.newSingleThreadExecutor(), callback);
+        try {
+            assertTrue(
+                    "Timeout waiting for technology " + technology + " to be enabled",
+                    latch.await(3, TimeUnit.SECONDS));
+        } finally {
+            mRangingManager.unregisterCapabilitiesCallback(callback);
+        }
     }
 
     private UwbRangingParams getUwbRangingParams(int sessionId, int deviceRole,
