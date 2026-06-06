@@ -1838,8 +1838,23 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
         }
 
         synchronized (uwbSession.getWaitObj()) {
-            return mNativeUwbManager.queryMaxDataSizeBytes(uwbSession.getSessionId(),
-                    uwbSession.getChipId());
+            int size =
+                    mNativeUwbManager.queryMaxDataSizeBytes(
+                            uwbSession.getSessionId(), uwbSession.getChipId());
+            if (size <= 0) {
+                Log.w(
+                        TAG,
+                        "queryMaxDataSizeBytes: native query failed, "
+                                + "trying fallback to SDU size");
+                LogicalLinkConnectionParams params =
+                        getLogicalLinkCreationParams(
+                                sessionHandle, LogicalLinkCreationParams.CONNECT_ID_UNSPECIFIED);
+                if (params != null && params.hasMaxLinkLayerSduSize()) {
+                    size = params.getMaxLinkLayerSduSize();
+                    Log.i(TAG, "queryMaxDataSizeBytes: fallback to SDU size: " + size);
+                }
+            }
+            return size;
         }
     }
 

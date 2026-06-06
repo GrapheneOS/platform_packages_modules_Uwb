@@ -335,7 +335,7 @@ public class RangingManager extends android.uwb.IUwbRangingCallbacks.Stub {
             }
 
             RangingSession session = mRangingSessionTable.get(sessionHandle);
-            session.onRangingPauseFailed(reason, parameters);
+            session.onRangingPauseFailed(convertToReason(reason), parameters);
         }
     }
 
@@ -364,7 +364,7 @@ public class RangingManager extends android.uwb.IUwbRangingCallbacks.Stub {
             }
 
             RangingSession session = mRangingSessionTable.get(sessionHandle);
-            session.onRangingResumeFailed(reason, parameters);
+            session.onRangingResumeFailed(convertToReason(reason), parameters);
         }
     }
 
@@ -393,7 +393,7 @@ public class RangingManager extends android.uwb.IUwbRangingCallbacks.Stub {
             }
 
             RangingSession session = mRangingSessionTable.get(sessionHandle);
-            session.onDataSendFailed(remoteDeviceAddress, reason, parameters);
+            session.onDataSendFailed(remoteDeviceAddress, convertToReason(reason), parameters);
         }
     }
 

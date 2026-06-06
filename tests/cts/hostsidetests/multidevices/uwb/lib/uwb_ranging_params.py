@@ -1,4 +1,5 @@
 """Class for UWB ranging parameters."""
+# pylint: skip-file
 
 import dataclasses
 from typing import Any, Dict, List, Optional
@@ -113,6 +114,7 @@ class FiraParamEnums:
   # Data transmission mode
   LINK_LAYER_MODE_BYPASS = 0x00
   LINK_LAYER_MODE_LOGICAL_LINK = 0x01
+  CONNECT_ID_UNSPECIFIED = -1
 
   # Max Sdu size value
   SDU_SIZE_64_BYTES = 0

@@ -1419,6 +1419,26 @@ public class UwbManagerSnippet implements Snippet {
         return maxDataSize;
     }
 
+    /**
+     * Get max SDU size from logical link params.
+     *
+     * @param key the ranging session callback key
+     * @param connectId the connection ID of the logical link
+     * @return the max SDU size, or negative value on error
+     * @throws Throwable if an error occurs
+     */
+    @Rpc(description = "Get max SDU size from logical link params")
+    public int getLogicalLinkMaxSduSize(String key, int connectId) throws Throwable {
+        RangingSessionCallback cb = sRangingSessionCallbackMap.get(key);
+        LogicalLinkConnectionParams params =
+                runWithShellPermission(
+                        () -> cb.rangingSession.getLogicalLinkCreationParams(connectId));
+        if (params == null) {
+            return -1;
+        }
+        return params.hasMaxLinkLayerSduSize() ? params.getMaxLinkLayerSduSize() : -2;
+    }
+
     @Rpc(description = "Query max data size of a UWB session")
     public int queryMaxDataSizeBytes(String key) throws Throwable {
         RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
