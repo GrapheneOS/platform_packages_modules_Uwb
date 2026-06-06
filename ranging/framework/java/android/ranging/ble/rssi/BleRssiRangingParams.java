@@ -20,6 +20,7 @@ package android.ranging.ble.rssi;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_NORMAL;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -110,12 +111,12 @@ public final class BleRssiRangingParams implements Parcelable {
          *
          * <p>Valid Bluetooth hardware addresses must be upper case, in big endian byte order, and
          * in a format such as "00:11:22:33:AA:BB". The helper
-         * {@see android.bluetooth.BluetoothAdapter#checkBluetoothAddress} is available to validate
+         * {@link android.bluetooth.BluetoothAdapter#checkBluetoothAddress} is available to validate
          * a Bluetooth address.
          *
          * @param peerBluetoothAddress The address of the peer device must be non-null
          *                             Bluetooth address.
-         *  {@see android.bluetooth.BluetoothDevice#getAddress()}
+         * @see android.bluetooth.BluetoothDevice#getAddress()
          * @throws IllegalArgumentException if {@code peerBluetoothAddress} is null or does not
          * conform to "00:11:22:33:AA:BB" format.
          */
@@ -152,9 +153,7 @@ public final class BleRssiRangingParams implements Parcelable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -163,9 +162,7 @@ public final class BleRssiRangingParams implements Parcelable {
                 mPeerBluetoothAddress, that.mPeerBluetoothAddress);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mPeerBluetoothAddress, mRangingUpdateRate);

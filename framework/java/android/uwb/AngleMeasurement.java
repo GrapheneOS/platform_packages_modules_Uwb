@@ -17,6 +17,7 @@
 package android.uwb;
 
 import android.annotation.FloatRange;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.SystemApi;
 import android.os.Parcel;
@@ -29,8 +30,6 @@ import java.util.Objects;
  *
  * <p>The actual angle is interpreted as:
  *   {@link #getRadians()} +/- {@link #getErrorRadians()} ()} at {@link #getConfidenceLevel()}
- *
- * @hide
  */
 @SystemApi
 public final class AngleMeasurement implements Parcelable {
@@ -104,9 +103,7 @@ public final class AngleMeasurement implements Parcelable {
         return mConfidenceLevel;
     }
 
-    /**
-     * @hide
-    */
+    @Hide
     @Override
     public boolean equals(Object obj) {
         if (this == obj) {
@@ -122,9 +119,7 @@ public final class AngleMeasurement implements Parcelable {
         return false;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mRadians, mErrorRadians, mConfidenceLevel);
@@ -155,7 +150,7 @@ public final class AngleMeasurement implements Parcelable {
                 }
     };
 
-    /** @hide **/
+    @Hide
     @Override
     public String toString() {
         return "AngleMeasurement["

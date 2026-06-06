@@ -21,6 +21,7 @@
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />
     <option name="config-descriptor:metadata" key="parameter" value="not_secondary_user" />
     <option name="config-descriptor:metadata" key="mainline-param" value="com.google.android.uwb.apex" />
+    <option name="config-descriptor:metadata" key="token" value="SIM_CARD" />
 
     <!-- Do not run the tests on automotive variant-->
     <object type="module_controller" class="com.android.tradefed.testtype.suite.module.DeviceFeatureModuleController">
@@ -29,12 +30,15 @@
 
     <device name="device1">
         <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
+            <option name="grant-permissions" value="true" />
             <option name="test-file-name" value="ranging_snippet.apk" />
         </target_preparer>
         <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
+            <option name="grant-permissions" value="true" />
             <option name="test-file-name" value="uwb_snippet.apk" />
         </target_preparer>
         <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
+            <option name="grant-permissions" value="true" />
             <option name="test-file-name" value="bluetooth_multi_devices_snippet.apk" />
         </target_preparer>
         <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
@@ -51,12 +55,15 @@
     </device>
     <device name="device2">
         <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
+            <option name="grant-permissions" value="true" />
             <option name="test-file-name" value="ranging_snippet.apk" />
         </target_preparer>
         <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
+            <option name="grant-permissions" value="true" />
             <option name="test-file-name" value="uwb_snippet.apk" />
         </target_preparer>
         <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
+            <option name="grant-permissions" value="true" />
             <option name="test-file-name" value="bluetooth_multi_devices_snippet.apk" />
         </target_preparer>
         <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">

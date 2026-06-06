@@ -27,6 +27,9 @@ public interface RangingSessionCallback {
     /** Callback when a ranging device's position is received. */
     void onRangingResult(UwbDevice device, RangingPosition position);
 
+    /** Callback when a DL-TDOA measurement is received. */
+    default void onDlTdoaRangingResult(UwbDevice device, DlTdoaMeasurement measurement){};
+
     /** Callback when a session has been suspended. */
     void onRangingSuspended(UwbDevice device, @RangingSuspendedReason int reason);
 
@@ -35,6 +38,10 @@ public interface RangingSessionCallback {
 
     /** Callback when a peer was added to the session. */
     void onPeerConnected(UwbDevice peer);
+
+    /** Callback when ranging rounds are updated for DT Tag. */
+    default void onRangingRoundsUpdateDtTagStatus(UwbDevice device, int status,
+            byte[] rangingRoundIndexes) {}
 
     /** Reason why ranging was stopped. */
     @IntDef({

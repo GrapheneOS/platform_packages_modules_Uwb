@@ -47,6 +47,8 @@ public abstract class FiraParams extends Params {
 
     public static final FiraProtocolVersion PROTOCOL_VERSION_1_1 = new FiraProtocolVersion(1, 1);
     public static final FiraProtocolVersion PROTOCOL_VERSION_2_0 = new FiraProtocolVersion(2, 0);
+    public static final FiraProtocolVersion PROTOCOL_VERSION_3_0 = new FiraProtocolVersion(3, 0);
+    public static final FiraProtocolVersion PROTOCOL_VERSION_4_0 = new FiraProtocolVersion(4, 0);
 
     /** Service ID for FiRa profile */
     @IntDef(
@@ -182,8 +184,10 @@ public abstract class FiraParams extends Params {
                 RANGING_ROUND_USAGE_DS_TWR_DEFERRED_MODE,
                 RANGING_ROUND_USAGE_SS_TWR_NON_DEFERRED_MODE,
                 RANGING_ROUND_USAGE_DS_TWR_NON_DEFERRED_MODE,
-                RANGING_ROUND_USAGE_OWR_AOA_MEASUREMENT,
                 RANGING_ROUND_USAGE_DL_TDOA,
+                RANGING_ROUND_USAGE_OWR_AOA_MEASUREMENT,
+                RANGING_ROUND_USAGE_ESS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED,
+                RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED,
                 RANGING_ROUND_USAGE_DATA_TRANSFER_MODE,
                 RANGING_ROUND_USAGE_HYBRID_RANGING_MODE,
             })
@@ -209,6 +213,12 @@ public abstract class FiraParams extends Params {
 
     /** OWR for AoA measurement */
     public static final int RANGING_ROUND_USAGE_OWR_AOA_MEASUREMENT = 6;
+
+    /** Enhanced single-sided two-way ranging, non-deferred, contention-based */
+    public static final int RANGING_ROUND_USAGE_ESS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED = 7;
+
+    /** Alternative double-sided two-way ranging, non-deferred, contention-based */
+    public static final int RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED = 8;
 
     /** Data transfer mode */
     public static final int RANGING_ROUND_USAGE_DATA_TRANSFER_MODE = 9;
@@ -605,6 +615,8 @@ public abstract class FiraParams extends Params {
                 STATUS_CODE_ERROR_ADDRESS_NOT_FOUND,
                 STATUS_CODE_ERROR_ADDRESS_ALREADY_PRESENT,
                 STATUS_CODE_OK_NEGATIVE_DISTANCE_REPORT,
+                STATUS_CODE_ERROR_CMT3_SEGMENTATION_NOT_POSSIBLE,
+                STATUS_CODE_ERROR_PHASE_DURATION_CHANGE_PROHIBITED,
                 STATUS_CODE_RANGING_TX_FAILED,
                 STATUS_CODE_RANGING_RX_TIMEOUT,
                 STATUS_CODE_RANGING_RX_PHY_DEC_FAILED,
@@ -642,6 +654,8 @@ public abstract class FiraParams extends Params {
     public static final int STATUS_CODE_ERROR_ADDRESS_NOT_FOUND = 0x18;
     public static final int STATUS_CODE_ERROR_ADDRESS_ALREADY_PRESENT = 0x19;
     public static final int STATUS_CODE_OK_NEGATIVE_DISTANCE_REPORT = 0x1B;
+    public static final int STATUS_CODE_ERROR_CMT3_SEGMENTATION_NOT_POSSIBLE = 0x1C;
+    public static final int STATUS_CODE_ERROR_PHASE_DURATION_CHANGE_PROHIBITED = 0x1E;
     public static final int STATUS_CODE_RANGING_TX_FAILED = 0x20;
     public static final int STATUS_CODE_RANGING_RX_TIMEOUT = 0x21;
     public static final int STATUS_CODE_RANGING_RX_PHY_DEC_FAILED = 0x22;
@@ -668,7 +682,10 @@ public abstract class FiraParams extends Params {
                     STATUS_CODE_DATA_TRANSFER_NTF_ERROR_REJECTED,
                     STATUS_CODE_DATA_TRANSFER_NTF_SESSION_TYPE_NOT_SUPPORTED,
                     STATUS_CODE_DATA_TRANSFER_NTF_ERROR_DATA_TRANSFER_IS_ONGOING,
-                    STATUS_CODE_DATA_TRANSFER_NTF_STATUS_INVALID_FORMAT
+                    STATUS_CODE_DATA_TRANSFER_NTF_STATUS_INVALID_FORMAT,
+                    STATUS_CODE_DATA_TRANSFER_NTF_STATUS_INVALID_LL_CONNECT_ID,
+                    STATUS_CODE_DATA_TRANSFER_NTF_STATUS_SDU_SIZE_ERROR,
+                    STATUS_CODE_DATA_TRANSFER_NTF_STATUS_ERROR_RANGING_ROUND_IS_SUSPENDED
             })
     public @interface DataTransferStatusNtfCode {}
 
@@ -680,6 +697,10 @@ public abstract class FiraParams extends Params {
     public static final int STATUS_CODE_DATA_TRANSFER_NTF_SESSION_TYPE_NOT_SUPPORTED = 5;
     public static final int STATUS_CODE_DATA_TRANSFER_NTF_ERROR_DATA_TRANSFER_IS_ONGOING = 6;
     public static final int STATUS_CODE_DATA_TRANSFER_NTF_STATUS_INVALID_FORMAT = 7;
+    public static final int STATUS_CODE_DATA_TRANSFER_NTF_STATUS_INVALID_LL_CONNECT_ID = 8;
+    public static final int STATUS_CODE_DATA_TRANSFER_NTF_STATUS_SDU_SIZE_ERROR = 9;
+    public static final int
+            STATUS_CODE_DATA_TRANSFER_NTF_STATUS_ERROR_RANGING_ROUND_IS_SUSPENDED = 0x0A;
 
     /**
      * Status codes for Data Transfer configuration as per Table 56 of the FiRa specification.
@@ -865,7 +886,8 @@ public abstract class FiraParams extends Params {
     public enum MultiNodeCapabilityFlag implements FlagEnum {
         HAS_UNICAST_SUPPORT(1),
         HAS_ONE_TO_MANY_SUPPORT(1 << 1),
-        HAS_MANY_TO_MANY_SUPPORT(1 << 2);
+        HAS_MANY_TO_MANY_SUPPORT(1 << 2),
+        HAS_ONE_TO_MANY_DATA_TRANSFER_SUPPORT(1 << 3);
 
         private final long mValue;
 
@@ -953,7 +975,10 @@ public abstract class FiraParams extends Params {
         HAS_OWR_AOA_SUPPORT(1 << 4),
         HAS_ESS_TWR_SUPPORT(1 << 5),
         HAS_ADS_TWR_SUPPORT(1 << 6),
-        HAS_DATA_TRANSFER_SUPPORT(1 << 7);
+        HAS_DATA_TRANSFER_SUPPORT(1 << 7),
+        HAS_ALIRO_DS_TWR_DEFERRED_SUPPORT(1 << 8),
+        HAS_SS_TWR_NON_DEFERRED_SUPPORT(1 << 9),
+        HAS_DS_TWR_NON_DEFERRED_SUPPORT(1 << 10);
 
         private final long mValue;
 
@@ -1139,12 +1164,16 @@ public abstract class FiraParams extends Params {
     @IntDef(
             value = {
                     KEY_LENGTH_256_BITS_NOT_SUPPORTED,
-                    KEY_LENGTH_256_BITS_SUPPORTED,
+                    KEY_LENGTH_256_BITS_DYNAMIC_STS,
+                    KEY_LENGTH_256_BITS_PROVISIONED_STS,
+                    KEY_LENGTH_256_BITS_DYNAMIC_PROVISIONED_STS,
             })
     public @interface SessionKeyLength {}
 
     public static final int KEY_LENGTH_256_BITS_NOT_SUPPORTED = 0;
-    public static final int KEY_LENGTH_256_BITS_SUPPORTED = 1;
+    public static final int KEY_LENGTH_256_BITS_DYNAMIC_STS = 1;
+    public static final int KEY_LENGTH_256_BITS_PROVISIONED_STS = 2;
+    public static final int KEY_LENGTH_256_BITS_DYNAMIC_PROVISIONED_STS = 3;
 
     /**
      * Session Type (for SESSION_INIT_CMD)
@@ -1208,13 +1237,16 @@ public abstract class FiraParams extends Params {
             value = {
                     ANTENNA_MODE_OMNI,
                     ANTENNA_MODE_DIRECTIONAL,
+                    ANTENNA_MODE_UNSET,
             })
     public @interface AntennaMode {}
 
-    /** (Default) The ranging antenna is used for both Tx and Rx. **/
+    /** The ranging antenna is used for both Tx and Rx. **/
     public static final int ANTENNA_MODE_OMNI = 0;
     /** The patch antenna is used for both Tx and Rx. **/
     public static final int ANTENNA_MODE_DIRECTIONAL = 1;
+    /** (Default) Antenna mode is unset */
+    public static final int ANTENNA_MODE_UNSET = 2;
 
     /**
      * Link Layer Mode
@@ -1232,6 +1264,23 @@ public abstract class FiraParams extends Params {
 
     /** Logical Link Mode. */
     public static final int LINK_LAYER_MODE_LOGICAL_LINK = 0x01;
+
+    /**
+     * Dl-TDoA measurement version
+     */
+    @IntDef(
+            value = {
+                    DL_TDOA_MEASUREMENT_VERSION_1,
+                    DL_TDOA_MEASUREMENT_VERSION_2,
+            })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface DlTdoaMeasurementVersion {}
+
+    /** (Default) Bypass Logical Link Mode. */
+    public static final int DL_TDOA_MEASUREMENT_VERSION_1 = 0x01;
+
+    /** Logical Link Mode. */
+    public static final int DL_TDOA_MEASUREMENT_VERSION_2 = 0x02;
 
     private static final byte[] sShortForbiddenUwbAddress = {(byte) 0xFF, (byte) 0xFF};
     private static final byte[] sExtendedForbiddenUwbAddress = {

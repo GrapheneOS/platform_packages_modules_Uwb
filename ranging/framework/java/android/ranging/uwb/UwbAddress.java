@@ -17,6 +17,7 @@
 package android.ranging.uwb;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.os.Parcel;
@@ -89,9 +90,8 @@ public final class UwbAddress implements Parcelable {
      * Generates a random 8 bytes {@link UwbAddress}.
      *
      * @return a randomly generated {@link UwbAddress}.
-     *
-     * @hide Intentionally hidden.
      */
+    @Hide
     @NonNull
     public static UwbAddress getRandomExtendedAddress() {
         SecureRandom secureRandom = new SecureRandom();

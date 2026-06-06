@@ -73,8 +73,18 @@ public class CapabilityParam {
     public static final int SUPPORTED_DT_TAG_MAX_ACTIVE_RR_2_0 = 0x18;
     public static final int SUPPORTED_DT_TAG_BLOCK_SKIPPING_2_0 = 0x19;
     public static final int SUPPORTED_PSDU_LENGTH_2_0 = 0x1A;
-    public static final int SUPPORTED_LL_CAPABILITY_2_0 = 0x1B;
-    public static final int SUPPORTED_BYPASS_MODE_2_0 = 0x1C;
+
+    /**
+     * Fira Version 3.0
+     */
+    public static final int SUPPORTED_LL_CAPABILITY_VER_3_0 = 0x1B;
+    public static final int SUPPORTED_BYPASS_MODE_VER_3_0 = 0x1C;
+    public static final int SUPPORTED_UCI_MIN_SLOT_DURATION_RSTU_VER_3_0 = 0x1D;
+
+    /**
+     * Fira Version 4.0
+     */
+    public static final int SUPPORTED_FIRA_LOGICAL_LINK_VER_4_0 = 0x1E;
 
     /**
      * CR 287 params common across versions
@@ -129,7 +139,6 @@ public class CapabilityParam {
     public static final int OBSERVER = 0X40;
     public static final int DT_ANCHOR = 0X80;
     public static final int DT_TAG = 0X01; // First bit of 2nd byte of Device Role
-    public static final int DATA_TRANSFER = 0x02;
 
     public static final int OWR_UL_TDOA = 0x01;
     public static final int SS_TWR_DEFERRED = 0x02;
@@ -140,6 +149,8 @@ public class CapabilityParam {
     public static final int OWR_AOA = 0x40;
     public static final int ESS_TWR_NON_DEFERRED = 0x80;
     public static final int ADS_TWR = 0x01; // First bit of 2nd byte of Ranging Method
+    public static final int DATA_TRANSFER = 0x02;
+    public static final int ALIRO_DS_TWR_DEFERRED = 0x08;
 
     public static final int STATIC_STS = 0x1;
     public static final int DYNAMIC_STS = 0x2;
@@ -149,7 +160,8 @@ public class CapabilityParam {
 
     public static final int UNICAST = 0x1;
     public static final int ONE_TO_MANY = 0x2;
-    public static final int MANY_TO_MANY = 0x4;
+    public static final int MANY_TO_MANY_V1 = 0x4;
+    public static final int ONE_TO_MANY_DATA_TRANSFER_V2 = 0x4;
 
     public static final int INTERVAL_BASED_SCHEDULING = 0x1;
     public static final int BLOCK_BASED_SCHEDULING = 0x2;
@@ -290,4 +302,5 @@ public class CapabilityParam {
 
     // Aliro specific
     public static final int ALIRO_SUPPORTED_MAC_MODES = 0xAC;
+    public static final int ALIRO_SUPPORTED_PROTOCOL_VERSION = 0xAD;
 }

@@ -33,8 +33,9 @@ android_test {
         "guava",
         "jsr330",
         "mobly-snippet-lib",
-        "ranging_flags_lib",
         "framework-ranging.impl",
+        "ranging_aconfig_flags_lib",
+        "compatibility-device-util-axt",
     ],
     min_sdk_version: "34",
 }

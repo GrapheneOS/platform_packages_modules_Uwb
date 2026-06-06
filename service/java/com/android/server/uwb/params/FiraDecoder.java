@@ -18,6 +18,7 @@ package com.android.server.uwb.params;
 
 import static com.android.server.uwb.config.CapabilityParam.ADS_TWR;
 import static com.android.server.uwb.config.CapabilityParam.ADVERTISER;
+import static com.android.server.uwb.config.CapabilityParam.ALIRO_DS_TWR_DEFERRED;
 import static com.android.server.uwb.config.CapabilityParam.AOA_AZIMUTH_180;
 import static com.android.server.uwb.config.CapabilityParam.AOA_AZIMUTH_90;
 import static com.android.server.uwb.config.CapabilityParam.AOA_ELEVATION;
@@ -55,13 +56,14 @@ import static com.android.server.uwb.config.CapabilityParam.INITIATOR;
 import static com.android.server.uwb.config.CapabilityParam.INTERVAL_BASED_SCHEDULING;
 import static com.android.server.uwb.config.CapabilityParam.LOGICAL_LINK_AGGREGATED_FRAME_SUPPORT;
 import static com.android.server.uwb.config.CapabilityParam.LOGICAL_LINK_SUPPORT;
-import static com.android.server.uwb.config.CapabilityParam.MANY_TO_MANY;
+import static com.android.server.uwb.config.CapabilityParam.MANY_TO_MANY_V1;
 import static com.android.server.uwb.config.CapabilityParam.MAX_LOGICAL_LINK_MASK;
 import static com.android.server.uwb.config.CapabilityParam.MAX_LOGICAL_LINK_PER_SESSION_SHIFT;
 import static com.android.server.uwb.config.CapabilityParam.MAX_LOGICAL_LINK_UWBS_SHIFT;
 import static com.android.server.uwb.config.CapabilityParam.NON_SECURE_ENDPOINT_SUPPORT;
 import static com.android.server.uwb.config.CapabilityParam.OBSERVER;
 import static com.android.server.uwb.config.CapabilityParam.ONE_TO_MANY;
+import static com.android.server.uwb.config.CapabilityParam.ONE_TO_MANY_DATA_TRANSFER_V2;
 import static com.android.server.uwb.config.CapabilityParam.OWR_AOA;
 import static com.android.server.uwb.config.CapabilityParam.OWR_DL_TDOA;
 import static com.android.server.uwb.config.CapabilityParam.OWR_UL_TDOA;
@@ -92,7 +94,7 @@ import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_BLOCK_STRI
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_BLOCK_STRIDING_VER_2_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_BPRF_PARAMETER_SETS_VER_1_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_BPRF_PARAMETER_SETS_VER_2_0;
-import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_BYPASS_MODE_2_0;
+import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_BYPASS_MODE_VER_3_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_CC_CONSTRAINT_LENGTH_VER_1_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_CC_CONSTRAINT_LENGTH_VER_2_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_CHANNELS_VER_1_0;
@@ -105,6 +107,7 @@ import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_DT_TAG_BLO
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_DT_TAG_MAX_ACTIVE_RR_2_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_EXTENDED_MAC_ADDRESS_VER_1_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_EXTENDED_MAC_ADDRESS_VER_2_0;
+import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_FIRA_LOGICAL_LINK_VER_4_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_FIRA_MAC_VERSION_RANGE_VER_1_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_FIRA_MAC_VERSION_RANGE_VER_2_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_FIRA_PHY_VERSION_RANGE_VER_1_0;
@@ -113,7 +116,7 @@ import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_HOPPING_MO
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_HOPPING_MODE_VER_2_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_HPRF_PARAMETER_SETS_VER_1_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_HPRF_PARAMETER_SETS_VER_2_0;
-import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_LL_CAPABILITY_2_0;
+import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_LL_CAPABILITY_VER_3_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_MAX_DATA_PACKET_PAYLOAD_SIZE_VER_1_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_MAX_DATA_PACKET_PAYLOAD_SIZE_VER_2_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_MAX_MESSAGE_SIZE_VER_1_0;
@@ -141,6 +144,7 @@ import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_SUSPEND_RA
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_UWB_INITIATION_TIME_VER_1_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_UWB_INITIATION_TIME_VER_2_0;
 import static com.android.server.uwb.config.CapabilityParam.TIME_SCHEDULED_RANGING;
+import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_UCI_MIN_SLOT_DURATION_RSTU_VER_3_0;
 import static com.android.server.uwb.config.CapabilityParam.UNICAST;
 import static com.android.server.uwb.config.CapabilityParam.UT_ANCHOR;
 import static com.android.server.uwb.config.CapabilityParam.UT_SYNCHRONIZATION_ANCHOR;
@@ -277,7 +281,7 @@ public class FiraDecoder extends TlvDecoder {
             if (isBitSet(multiNodeUci, ONE_TO_MANY)) {
                 multiNodeFlag.add(MultiNodeCapabilityFlag.HAS_ONE_TO_MANY_SUPPORT);
             }
-            if (isBitSet(multiNodeUci, MANY_TO_MANY)) {
+            if (isBitSet(multiNodeUci, MANY_TO_MANY_V1)) {
                 multiNodeFlag.add(MultiNodeCapabilityFlag.HAS_MANY_TO_MANY_SUPPORT);
             }
             builder.setMultiNodeCapabilities(multiNodeFlag);
@@ -513,8 +517,14 @@ public class FiraDecoder extends TlvDecoder {
             if (isBitSet(rangingMethodUci[0], DS_TWR_DEFERRED)) {
                 rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_DS_TWR_SUPPORT);
             }
+            if (isBitSet(rangingMethodUci[0], DS_TWR_NON_DEFERRED)) {
+                rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_DS_TWR_NON_DEFERRED_SUPPORT);
+            }
             if (isBitSet(rangingMethodUci[0], SS_TWR_DEFERRED)) {
                 rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_SS_TWR_SUPPORT);
+            }
+            if (isBitSet(rangingMethodUci[0], SS_TWR_NON_DEFERRED)) {
+                rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_SS_TWR_NON_DEFERRED_SUPPORT);
             }
             if (isBitSet(rangingMethodUci[0], OWR_UL_TDOA)) {
                 rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_OWR_UL_TDOA_SUPPORT);
@@ -533,6 +543,9 @@ public class FiraDecoder extends TlvDecoder {
             }
             if (isBitSet(rangingMethodUci[1], DATA_TRANSFER)) {
                 rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_DATA_TRANSFER_SUPPORT);
+            }
+            if (isBitSet(rangingMethodUci[1], ALIRO_DS_TWR_DEFERRED)) {
+                rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_ALIRO_DS_TWR_DEFERRED_SUPPORT);
             }
             builder.setRangingRoundCapabilities(rangingRoundFlag);
 
@@ -571,6 +584,9 @@ public class FiraDecoder extends TlvDecoder {
             }
             if (isBitSet(multiNodeUci, ONE_TO_MANY)) {
                 multiNodeFlag.add(MultiNodeCapabilityFlag.HAS_ONE_TO_MANY_SUPPORT);
+            }
+            if (isBitSet(multiNodeUci, ONE_TO_MANY_DATA_TRANSFER_V2)) {
+                multiNodeFlag.add(MultiNodeCapabilityFlag.HAS_ONE_TO_MANY_DATA_TRANSFER_SUPPORT);
             }
             builder.setMultiNodeCapabilities(multiNodeFlag);
 
@@ -789,7 +805,7 @@ public class FiraDecoder extends TlvDecoder {
             }
 
             try {
-                short logicalLinkCapParam = tlvs.getShort(SUPPORTED_LL_CAPABILITY_2_0);
+                short logicalLinkCapParam = tlvs.getShort(SUPPORTED_LL_CAPABILITY_VER_3_0);
                 if (isBitSet(logicalLinkCapParam, LOGICAL_LINK_SUPPORT)) {
                     builder.setLogicalLinkSupport(true);
 
@@ -813,14 +829,14 @@ public class FiraDecoder extends TlvDecoder {
                     builder.setMaxLogicalLinkSupportPerSession(maxLogicalLinksPerSession);
                 }
             } catch (IllegalArgumentException e) {
-                Log.w(TAG, "SUPPORTED_LL_CAPABILITY_2_0 not found.");
+                Log.w(TAG, "SUPPORTED_LL_CAPABILITY_VER_3_0 not found.");
             }
 
             try {
-                byte bypassModeSupport = tlvs.getByte(SUPPORTED_BYPASS_MODE_2_0);
+                byte bypassModeSupport = tlvs.getByte(SUPPORTED_BYPASS_MODE_VER_3_0);
                 builder.setLogicalLinkBypassModeSupport(bypassModeSupport == 1);
             } catch (IllegalArgumentException e) {
-                Log.w(TAG, "SUPPORTED_BYPASS_MODE_2_0 not found.");
+                Log.w(TAG, "SUPPORTED_BYPASS_MODE_VER_3_0 not found.");
             }
         } else {
             // This FiRa version is not supported yet.
@@ -834,10 +850,18 @@ public class FiraDecoder extends TlvDecoder {
         }
 
         try {
-            int minSlotDurationUs = TlvUtil.rstuToUs(tlvs.getInt(SUPPORTED_MIN_SLOT_DURATION_RSTU));
+            int minSlotDurationUs = TlvUtil.rstuToUs(
+                    tlvs.getShort(SUPPORTED_UCI_MIN_SLOT_DURATION_RSTU_VER_3_0));
             builder.setMinSlotDurationSupportedUs(minSlotDurationUs);
         } catch (IllegalArgumentException e) {
-            Log.w(TAG, "SUPPORTED_MIN_SLOT_DURATION not found.");
+            Log.w(TAG, "SUPPORTED_UCI_MIN_SLOT_DURATION_RSTU_VER_3_0 not found.");
+            try {
+                int minSlotDurationUs = TlvUtil.rstuToUs(
+                        tlvs.getInt(SUPPORTED_MIN_SLOT_DURATION_RSTU));
+                builder.setMinSlotDurationSupportedUs(minSlotDurationUs);
+            } catch (IllegalArgumentException e2) {
+                Log.w(TAG, "SUPPORTED_MIN_SLOT_DURATION_RSTU vendor tag not found.");
+            }
         }
 
         try {
@@ -854,6 +878,15 @@ public class FiraDecoder extends TlvDecoder {
             }
         } catch (IllegalArgumentException e) {
             Log.w(TAG, "SUPPORTED_RSSI_REPORTING not found.");
+        }
+
+        try {
+            byte version = tlvs.getByte(SUPPORTED_FIRA_LOGICAL_LINK_VER_4_0);
+            FiraProtocolVersion firaLogicalLinkVersion = new FiraProtocolVersion(
+                    (version & 0xF0) >> 4, version & 0x0F);
+            builder.setFiraLogicalLinkVersionSupported(firaLogicalLinkVersion);
+        } catch (IllegalArgumentException e) {
+            Log.w(TAG, "SUPPORTED_FIRA_LOGICAL_LINK_VERSION not found.");
         }
 
         try {

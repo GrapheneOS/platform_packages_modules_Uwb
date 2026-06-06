@@ -16,6 +16,7 @@
 
 package android.uwb;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Binder;
 import android.os.RemoteException;
@@ -28,9 +29,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.Executor;
 
-/**
- * @hide
- */
+@Hide
 public class AdapterStateListener extends IUwbAdapterStateCallbacks.Stub {
     private static final String TAG = "Uwb.StateListener";
 

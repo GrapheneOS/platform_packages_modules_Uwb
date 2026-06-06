@@ -44,19 +44,20 @@ public class RttStationCapabilitiesAdapter extends CapabilitiesAdapter {
     private final RttServiceImpl mRttService;
 
     /** @return true if WiFi RTT is supported in the provided context, false otherwise */
-    public static boolean isSupported(Context context) {
+    public static boolean isSupported(Context context, RangingInjector injector) {
         return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT)
-                && (RangingInjector.getInstance().isRangingTechnologyEnabled(
+                && (injector.isRangingTechnologyEnabled(
                 RangingTechnology.RTT_STATION));
     }
 
     public RttStationCapabilitiesAdapter(
             @NonNull Context context,
-            @NonNull TechnologyAvailabilityListener listener
+            @NonNull TechnologyAvailabilityListener listener,
+            @NonNull RangingInjector injector
     ) {
         super(listener);
         mContext = context;
-        if (isSupported(mContext)) {
+        if (isSupported(mContext, injector)) {
             mRttService = new RttServiceImpl(context, RangingManager.WIFI_STA_RTT);
         } else {
             mRttService = null;

@@ -16,14 +16,15 @@
 
 package android.ranging.ble.rssi;
 
+import android.annotation.Hide;
+
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_FREQUENT;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_INFREQUENT;
 
 /**
  * BLE RSSI constants.
- *
- * @hide
  */
+@Hide
 public final class BleRssiConstants {
 
     private static final int FREQUENT_INTERVAL_MS = 500;

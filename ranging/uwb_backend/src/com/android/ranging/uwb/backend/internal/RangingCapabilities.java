@@ -25,6 +25,7 @@ import androidx.annotation.IntRange;
 
 import com.google.common.collect.ImmutableList;
 
+import java.util.Collection;
 import java.util.List;
 
 /** Describes UWB ranging capabilities for the current device. */
@@ -46,6 +47,9 @@ public class RangingCapabilities {
     /** Default supported ranging interval if the system API doesn't provide it. */
     public static final ImmutableList<Integer> DEFAULT_SUPPORTED_RANGING_UPDATE_RATE =
             ImmutableList.of(Utils.NORMAL, Utils.INFREQUENT);
+    /** Default supported antenna modes if the system API doesn't provide it. */
+    public static final ImmutableList<Integer> DEFAULT_SUPPORTED_ANTENNA_MODES =
+            ImmutableList.of();
 
 
     private final boolean mSupportsDistance;
@@ -61,6 +65,9 @@ public class RangingCapabilities {
     private final List<Integer> mSupportedPreambleIndexes;
     private final boolean mHasBackgroundRangingSupport;
     private final String mCountryCode;
+    private final boolean mSupportsDlTdoa;
+    private final List<Integer> mSupportedAntennaModes;
+    private final boolean mSupportsDlTdoaRangingIndexesUpdate;
 
     public RangingCapabilities(
             boolean supportsDistance,
@@ -80,7 +87,10 @@ public class RangingCapabilities {
                 DEFAULT_SUPPORTED_RANGING_UPDATE_RATE,
                 SUPPORTED_BPRF_PREAMBLE_INDEX,
                 false,
-                countryCode);
+                countryCode,
+                false,
+                DEFAULT_SUPPORTED_ANTENNA_MODES,
+                false);
     }
 
     public RangingCapabilities(
@@ -96,7 +106,44 @@ public class RangingCapabilities {
             ImmutableList<Integer> supportedRangingUpdateRates,
             ImmutableList<Integer> supportedPreambleIndexes,
             boolean hasBackgroundRangingSupport,
-            String countryCode) {
+            String countryCode,
+            boolean supportsDlTdoa) {
+        this(
+                supportsDistance,
+                supportsAzimuthalAngle,
+                supportsElevationAngle,
+                supportsRangingIntervalReconfigure,
+                minRangingInterval,
+                supportedChannels,
+                supportedNtfConfigs,
+                supportedConfigIds,
+                supportedSlotDurations,
+                supportedRangingUpdateRates,
+                supportedPreambleIndexes,
+                hasBackgroundRangingSupport,
+                countryCode,
+                supportsDlTdoa,
+                DEFAULT_SUPPORTED_ANTENNA_MODES,
+                false);
+    }
+
+    public RangingCapabilities(
+            boolean supportsDistance,
+            boolean supportsAzimuthalAngle,
+            boolean supportsElevationAngle,
+            boolean supportsRangingIntervalReconfigure,
+            int minRangingInterval,
+            List<Integer> supportedChannels,
+            List<Integer> supportedNtfConfigs,
+            List<Integer> supportedConfigIds,
+            ImmutableList<Integer> supportedSlotDurations,
+            ImmutableList<Integer> supportedRangingUpdateRates,
+            ImmutableList<Integer> supportedPreambleIndexes,
+            boolean hasBackgroundRangingSupport,
+            String countryCode,
+            boolean supportsDlTdoa,
+            List<Integer> supportedAntennaModes,
+            boolean supportsDlTdoaRangingIndexesUpdate) {
         this.mSupportsDistance = supportsDistance;
         this.mSupportsAzimuthalAngle = supportsAzimuthalAngle;
         this.mSupportsElevationAngle = supportsElevationAngle;
@@ -110,6 +157,9 @@ public class RangingCapabilities {
         this.mSupportedPreambleIndexes = supportedPreambleIndexes;
         this.mHasBackgroundRangingSupport = hasBackgroundRangingSupport;
         this.mCountryCode = countryCode;
+        this.mSupportsDlTdoa = supportsDlTdoa;
+        this.mSupportedAntennaModes = supportedAntennaModes;
+        this.mSupportsDlTdoaRangingIndexesUpdate = supportsDlTdoaRangingIndexesUpdate;
     }
 
     /** Whether distance ranging is supported. */
@@ -145,8 +195,6 @@ public class RangingCapabilities {
 
     /**
      * Gets the supported range data notification configs.
-     *
-     * @hide
      */
     public List<Integer> getSupportedNtfConfigs() {
         return mSupportedNtfConfigs;
@@ -178,5 +226,20 @@ public class RangingCapabilities {
     /** 2-letter ISO 3166 country code currently being used */
     public String getCountryCode() {
         return mCountryCode;
+    }
+
+    /** Whether DL-TDOA is supported. */
+    public boolean supportsDlTdoa() {
+        return mSupportsDlTdoa;
+    }
+
+    /** Whether the antenna mode is supported. */
+    public Collection<Integer> getSupportedAntennaModes() {
+        return mSupportedAntennaModes;
+    }
+
+    /** Whether DL-TDOA dynamic ranging round indexes update is supported. */
+    public boolean supportsDlTdoaRangingIndexesUpdate() {
+        return mSupportsDlTdoaRangingIndexesUpdate;
     }
 }

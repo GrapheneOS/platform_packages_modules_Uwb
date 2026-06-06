@@ -16,6 +16,7 @@
 
 package android.uwb;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -26,8 +27,6 @@ import java.util.Objects;
 
 /**
  * Represents an angle of arrival measurement between two devices using Ultra Wideband
- *
- * @hide
  */
 @SystemApi
 public final class AngleOfArrivalMeasurement implements Parcelable {
@@ -76,9 +75,7 @@ public final class AngleOfArrivalMeasurement implements Parcelable {
         return mAltitudeAngleMeasurement;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(Object obj) {
         if (this == obj) {
@@ -93,9 +90,7 @@ public final class AngleOfArrivalMeasurement implements Parcelable {
         return false;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mAzimuthAngleMeasurement, mAltitudeAngleMeasurement);
@@ -130,7 +125,7 @@ public final class AngleOfArrivalMeasurement implements Parcelable {
                 }
             };
 
-    /** @hide **/
+    @Hide
     @Override
     public String toString() {
         return "AngleOfArrivalMeasurement["

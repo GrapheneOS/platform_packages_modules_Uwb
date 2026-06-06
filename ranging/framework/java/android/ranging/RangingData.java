@@ -16,10 +16,12 @@
 
 package android.ranging;
 
-import android.annotation.CurrentTimeMillisLong;
+import android.annotation.ElapsedRealtimeLong;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.TestApi;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.ranging.RangingManager.RangingTechnology;
@@ -47,6 +49,7 @@ public final class RangingData implements Parcelable {
     private final double mDelaySpreadMeters;
     private final /* @android.bluetooth.le.Nadm */ byte mDetectedAttackLevel;
     private final double mVelocityMetersPerSec;
+    private final RangingDataExtras mRangingDataExtras;
 
 
     private RangingData(Builder builder) {
@@ -69,6 +72,7 @@ public final class RangingData implements Parcelable {
         mDelaySpreadMeters = builder.mDelaySpreadMeters;
         mDetectedAttackLevel = builder.mDetectedAttackLevel;
         mVelocityMetersPerSec = builder.mVelocityMetersPerSec;
+        mRangingDataExtras = builder.mRangingDataExtras;
     }
 
     private RangingData(Parcel in) {
@@ -86,6 +90,8 @@ public final class RangingData implements Parcelable {
         mDelaySpreadMeters = in.readDouble();
         mDetectedAttackLevel = in.readByte();
         mVelocityMetersPerSec = in.readDouble();
+        mRangingDataExtras = in.readParcelable(RangingDataExtras.class.getClassLoader(),
+                RangingDataExtras.class);
     }
 
     public static final @NonNull Creator<RangingData> CREATOR = new Creator<>() {
@@ -191,8 +197,8 @@ public final class RangingData implements Parcelable {
      * Check if the delay spread was set.
      *
      * @return True if a delay spread value was set, false if it was not.
-     * @hide
      */
+    @Hide
     public boolean hasDelaySpread() {
         return !Double.isNaN(mDelaySpreadMeters);
     }
@@ -204,8 +210,8 @@ public final class RangingData implements Parcelable {
      * <p>Returned value will be positive if it exists</p>
      *
      * @return The delay spread in meters, or NaN if it was not set.
-     * @hide
      */
+    @Hide
     public double getDelaySpreadMeters() {
         return mDelaySpreadMeters;
     }
@@ -214,8 +220,8 @@ public final class RangingData implements Parcelable {
      * Check if the NADM value for the ranging data has been set.
      *
      * @return True if a NADM value was set, false if not.
-     * @hide
      */
+    @Hide
     public boolean hasDetectedAttackLevel() {
         return Byte.compareUnsigned(mDetectedAttackLevel, (byte) 0xff) != 0;
     }
@@ -225,8 +231,8 @@ public final class RangingData implements Parcelable {
      * represents the probability of a malicious attack being underway to the application layer.
      *
      * @return The NADM value, or 0xFF if the value is unknown.
-     * @hide
      */
+    @Hide
     public /* @android.bluetooth.le.Nadm */ byte getDetectedAttackLevel() {
         return mDetectedAttackLevel;
     }
@@ -235,8 +241,8 @@ public final class RangingData implements Parcelable {
      * Check if a velocity value is included in this ranging data.
      *
      * @return True if a velocity was set, false if not.
-     * @hide
      */
+    @Hide
     public boolean hasVelocity() {
         return !Double.isNaN(mVelocityMetersPerSec);
     }
@@ -246,8 +252,8 @@ public final class RangingData implements Parcelable {
      * devices in meters/second.
      *
      * @return the velocity in meters/second, or NaN if it was not set.
-     * @hide
      */
+    @Hide
     public double getVelocityMetersPerSec() {
         return mVelocityMetersPerSec;
     }
@@ -257,9 +263,20 @@ public final class RangingData implements Parcelable {
      *
      * @return The timestamp in milliseconds.
      */
-    @CurrentTimeMillisLong
+    @ElapsedRealtimeLong
     public long getTimestampMillis() {
         return mTimestamp;
+    }
+
+    /**
+     * Gets the extra ranging data associated with this ranging data.
+     *
+     * @return {@link RangingDataExtras}
+     */
+    @Nullable
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    public RangingDataExtras getRangingDataExtras() {
+        return mRangingDataExtras;
     }
 
     @Override
@@ -279,13 +296,55 @@ public final class RangingData implements Parcelable {
         dest.writeDouble(mDelaySpreadMeters);
         dest.writeByte(mDetectedAttackLevel);
         dest.writeDouble(mVelocityMetersPerSec);
+        dest.writeParcelable(mRangingDataExtras, flags);
+    }
+
+    @Override
+    public String toString() {
+        return "RangingData{"
+                + "mRangingTechnology=" + mRangingTechnology
+                + ", mDistance=" + mDistance
+                + ", mDistanceStdDevMeters=" + mDistanceStdDevMeters
+                + ", mAzimuth=" + mAzimuth
+                + ", mElevation=" + mElevation
+                + ", mRssi=" + mRssi
+                + ", mTimestamp=" + mTimestamp
+                + ", mDelaySpreadMeters=" + mDelaySpreadMeters
+                + ", mDetectedAttackLevel=" + mDetectedAttackLevel
+                + ", mVelocityMetersPerSec=" + mVelocityMetersPerSec
+                + ", mRangingDataExtras=" + mRangingDataExtras
+                + '}';
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        RangingData that = (RangingData) o;
+        return mRangingTechnology == that.mRangingTechnology
+                && Double.compare(that.mDistanceStdDevMeters, mDistanceStdDevMeters) == 0
+                && mRssi == that.mRssi
+                && mTimestamp == that.mTimestamp
+                && Double.compare(that.mDelaySpreadMeters, mDelaySpreadMeters) == 0
+                && mDetectedAttackLevel == that.mDetectedAttackLevel
+                && Double.compare(that.mVelocityMetersPerSec, mVelocityMetersPerSec) == 0
+                && Objects.equals(mDistance, that.mDistance)
+                && Objects.equals(mAzimuth, that.mAzimuth)
+                && Objects.equals(mElevation, that.mElevation)
+                && Objects.equals(mRangingDataExtras, that.mRangingDataExtras);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(mRangingTechnology, mDistance, mDistanceStdDevMeters, mAzimuth,
+                mElevation, mRssi, mTimestamp, mDelaySpreadMeters, mDetectedAttackLevel,
+                mVelocityMetersPerSec, mRangingDataExtras);
     }
 
     /**
      * Builder class for creating instances of {@link RangingData}.
-     *
-     * @hide
      */
+    @TestApi
     public static final class Builder {
         private int mRangingTechnology = Integer.MIN_VALUE;
         private RangingMeasurement mDistance = null;
@@ -297,6 +356,7 @@ public final class RangingData implements Parcelable {
         private double mDelaySpreadMeters = Double.NaN;
         private /* @android.bluetooth.le.Nadm */ byte mDetectedAttackLevel = (byte) 0xff;
         private double mVelocityMetersPerSec = Double.NaN;
+        private RangingDataExtras mRangingDataExtras = null;
 
         /**
          * Sets the ranging technology.
@@ -400,11 +460,11 @@ public final class RangingData implements Parcelable {
          *
          * <p>Must be positive.</p>
          *
-         * @param delaySpread The estinamted delay spread in meters.
+         * @param delaySpread The estimated delay spread in meters.
          * @return This {@link Builder} instance.
          * @throws IllegalArgumentException if the provided value is < 0.
-         * @hide
          */
+        @Hide
         @NonNull
         public Builder setDelaySpreadMeters(double delaySpread) {
             if (delaySpread < 0) {
@@ -421,8 +481,8 @@ public final class RangingData implements Parcelable {
          * @param detectedAttackLevel The NADM value for this measurement.
          * @return This {@link Builder} instance.
          * @throws IllegalArgumentException If the provided NADM value is invalid.
-         * @hide
          */
+        @Hide
         @NonNull
         public Builder setDetectedAttackLevel(
                 /* @android.bluetooth.le.Nadm */ byte detectedAttackLevel) {
@@ -436,11 +496,23 @@ public final class RangingData implements Parcelable {
          *
          * @param velocity The estimated velocity in meters.
          * @return This {@link Builder} instance.
-         * @hide
          */
+        @Hide
         @NonNull
         public Builder setVelocityMetersPerSec(double velocity) {
             mVelocityMetersPerSec = velocity;
+            return this;
+        }
+
+        /**
+         * Set additional ranging data.
+         *
+         * @param rangingDataExtras the additional ranging data
+         * @return the additional ranging data
+         */
+        @NonNull
+        public Builder setRangingDataExtras(RangingDataExtras rangingDataExtras) {
+            mRangingDataExtras = rangingDataExtras;
             return this;
         }
 

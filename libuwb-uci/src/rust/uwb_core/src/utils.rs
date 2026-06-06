@@ -39,7 +39,7 @@ impl Future for PinSleep {
 
 /// Generate the setter method for the field of the struct for the builder pattern.
 macro_rules! builder_field {
-    ($field:ident, $ty:ty, $wrap:expr) => {
+    ($field:ident, $ty:ty, $wrap:expr_2021) => {
         /// Set the $field field.
         pub fn $field(&mut self, value: $ty) -> &mut Self {
             self.$field = $wrap(value);
@@ -54,7 +54,7 @@ pub(crate) use builder_field;
 
 /// Generate the setter method for the field of the struct for the consuming builder pattern.
 macro_rules! consuming_builder_field {
-    ($field:ident, $ty:ty, $wrap:expr) => {
+    ($field:ident, $ty:ty, $wrap:expr_2021) => {
         /// Set the $field field.
         pub fn $field(mut self, value: $ty) -> Self {
             self.$field = $wrap(value);

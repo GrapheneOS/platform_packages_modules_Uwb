@@ -18,6 +18,7 @@ package com.android.server.uwb.params;
 
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.uwb.support.fira.FiraParams.ANTENNA_MODE_OMNI;
 import static com.google.uwb.support.fira.FiraParams.CONTENTION_BASED_RANGING;
 import static com.google.uwb.support.fira.FiraParams.MULTI_NODE_MODE_ONE_TO_MANY;
 import static com.google.uwb.support.fira.FiraParams.MULTI_NODE_MODE_UNICAST;
@@ -57,7 +58,6 @@ import com.android.modules.utils.build.SdkLevel;
 import com.android.server.uwb.DeviceConfigFacade;
 import com.android.server.uwb.UwbInjector;
 import com.android.server.uwb.util.UwbUtil;
-import com.android.uwb.flags.FeatureFlags;
 
 import com.google.uwb.support.fira.FiraOpenSessionParams;
 import com.google.uwb.support.fira.FiraParams;
@@ -98,7 +98,8 @@ public class FiraEncoderTest {
                     .setRangeDataNtfAoaAzimuthLower(-1.5)
                     .setRangeDataNtfAoaAzimuthUpper(2.5)
                     .setRangeDataNtfAoaElevationLower(-1.5)
-                    .setRangeDataNtfAoaElevationUpper(1.2);
+                    .setRangeDataNtfAoaElevationUpper(1.2)
+                    .setAntennaMode((byte) ANTENNA_MODE_OMNI);
 
     private static final FiraOpenSessionParams.Builder TEST_FIRA_OPEN_SESSION_PARAMS_V_1_1 =
             new FiraOpenSessionParams.Builder(TEST_FIRA_OPEN_SESSION_COMMON_PARAMS);
@@ -147,7 +148,8 @@ public class FiraEncoderTest {
                     .setUlTdoaRandomWindowMs(30)
                     .setUlTdoaDeviceIdType(UL_TDOA_DEVICE_ID_16_BIT)
                     .setUlTdoaDeviceId(new byte[]{0x0B, 0x0A})
-                    .setUlTdoaTxTimestampType(TX_TIMESTAMP_40_BIT);
+                    .setUlTdoaTxTimestampType(TX_TIMESTAMP_40_BIT)
+                    .setAntennaMode((byte) ANTENNA_MODE_OMNI);
 
     private static final String DEVICE_TYPE_CONTROLEE_TLV = "000100";
     private static final String DEVICE_TYPE_CONTROLLER_TLV = "000101";
@@ -227,7 +229,6 @@ public class FiraEncoderTest {
     private static final String SECURE_RANGING_CSW_LENGTH = "4B0104";
 
     @Mock private UwbInjector mUwbInjector;
-    @Mock private FeatureFlags mFeatureFlags;
 
     private FiraEncoder mFiraEncoder;
     private byte[] mFiraOpenSessionTlvUtTag;
@@ -240,12 +241,8 @@ public class FiraEncoderTest {
     public void setUp() {
         MockitoAnnotations.initMocks(this);
 
-        // Setup the unit tests to have the default behavior of using the UWBS UCI version.
-        when(mUwbInjector.getFeatureFlags()).thenReturn(mFeatureFlags);
-
         // Test antenna mode param.
         DeviceConfigFacade mockDeviceConfig = mock(DeviceConfigFacade.class);
-        when(mockDeviceConfig.isAntennaModeConfigSupported()).thenReturn(true);
         when(mUwbInjector.getDeviceConfigFacade()).thenReturn(mockDeviceConfig);
 
         mFiraEncoder = new FiraEncoder(mUwbInjector);
@@ -481,6 +478,7 @@ public class FiraEncoderTest {
                         .setRangeDataNtfAoaAzimuthUpper(2.5)
                         .setRangeDataNtfAoaElevationLower(-1.5)
                         .setRangeDataNtfAoaElevationUpper(1.2)
+                        .setAntennaMode((byte) ANTENNA_MODE_OMNI)
                         .build();
 
         byte[] expected_data;
@@ -539,6 +537,7 @@ public class FiraEncoderTest {
                         .setRangeDataNtfAoaAzimuthUpper(2.5)
                         .setRangeDataNtfAoaElevationLower(-1.5)
                         .setRangeDataNtfAoaElevationUpper(1.2)
+                        .setAntennaMode((byte) ANTENNA_MODE_OMNI)
                         .build();
 
         byte[] expected_data;
@@ -611,6 +610,7 @@ public class FiraEncoderTest {
                         .setRangeDataNtfAoaAzimuthUpper(2.5)
                         .setRangeDataNtfAoaElevationLower(-1.5)
                         .setRangeDataNtfAoaElevationUpper(1.2)
+                        .setAntennaMode((byte) ANTENNA_MODE_OMNI)
                         .build();
 
         String STS_CONFIG_DYNAMIC_FOR_CONTROLEE_INDIVIDUAL_KEY_TLV = "020102";
@@ -675,6 +675,7 @@ public class FiraEncoderTest {
                         .setRangeDataNtfAoaAzimuthUpper(2.5)
                         .setRangeDataNtfAoaElevationLower(-1.5)
                         .setRangeDataNtfAoaElevationUpper(1.2)
+                        .setAntennaMode((byte) ANTENNA_MODE_OMNI)
                         .build();
 
         String STS_CONFIG_PROVISIONED_FOR_CONTROLEE_INDIVIDUAL_KEY_TLV = "020104";
@@ -739,6 +740,7 @@ public class FiraEncoderTest {
                         .setRangeDataNtfAoaAzimuthUpper(2.5)
                         .setRangeDataNtfAoaElevationLower(-1.5)
                         .setRangeDataNtfAoaElevationUpper(1.2)
+                        .setAntennaMode((byte) ANTENNA_MODE_OMNI)
                         .build();
 
         String STS_CONFIG_PROVISIONED_FOR_CONTROLEE_INDIVIDUAL_KEY_TLV = "020104";
@@ -796,6 +798,7 @@ public class FiraEncoderTest {
                         .setRframeConfig(RFRAME_CONFIG_SP1)
                         .setVendorId(new byte[]{0x5, 0x78})
                         .setStaticStsIV(new byte[]{0x1a, 0x55, 0x77, 0x47, 0x7e, 0x7d})
+                        .setAntennaMode((byte) ANTENNA_MODE_OMNI)
                         .build();
 
         byte[] expected_data = UwbUtil.getByteArray(RANGING_ROUND_USAGE_Dl_TDOA_TLV
@@ -841,6 +844,7 @@ public class FiraEncoderTest {
                         .setVendorId(new byte[]{0x5, 0x78})
                         .setStaticStsIV(new byte[]{0x1a, 0x55, 0x77, 0x47, 0x7e, 0x7d})
                         .setDlTdoaBlockStriding(01)
+                        .setAntennaMode((byte) ANTENNA_MODE_OMNI)
                         .build();
 
         String DL_TDOA_BLOCK_STRIDING_TLV = "430101";
@@ -871,6 +875,58 @@ public class FiraEncoderTest {
     }
 
     @Test
+    public void testFira4_0DlTdoaOpenSessionParams() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        FiraOpenSessionParams params =
+                new FiraOpenSessionParams.Builder()
+                        .setProtocolVersion(FiraParams.PROTOCOL_VERSION_4_0)
+                        .setSessionId(1)
+                        .setSessionType(SESSION_TYPE_RANGING)
+                        .setStsConfig(STS_CONFIG_STATIC)
+                        .setDeviceType(RANGING_DEVICE_TYPE_DT_TAG)
+                        .setDeviceRole(RANGING_DEVICE_DT_TAG)
+                        .setDeviceAddress(UwbAddress.fromBytes(new byte[]{0x4, 0x6}))
+                        .setDestAddressList(Arrays.asList(UwbAddress.fromBytes(
+                                new byte[]{0x4, 0x6}))) // Should be ignored
+                        .setMultiNodeMode(MULTI_NODE_MODE_ONE_TO_MANY)
+                        .setRangingRoundUsage(RANGING_ROUND_USAGE_DL_TDOA)
+                        .setRframeConfig(RFRAME_CONFIG_SP1)
+                        .setVendorId(new byte[]{0x5, 0x78})
+                        .setStaticStsIV(new byte[]{0x1a, 0x55, 0x77, 0x47, 0x7e, 0x7d})
+                        .setDlTdoaBlockStriding(1)
+                        .setDlTdoaRrsPerBlock(5)
+                        .setAntennaMode((byte) ANTENNA_MODE_OMNI)
+                        .build();
+
+        String DL_TDOA_BLOCK_STRIDING_TLV = "430101";
+        String DL_TDOA_RRS_PER_BLOCK_TLV = "500105";
+        byte[] expected_data = UwbUtil.getByteArray(RANGING_ROUND_USAGE_Dl_TDOA_TLV
+                + STS_CONFIG_STATIC_TLV + MULTI_NODE_MODE_ONE_TO_MANY_TLV + CHANNEL_NUMBER_TLV
+                + DEVICE_MAC_ADDRESS_TLV + SLOT_DURATION_TLV + MAC_FCS_TYPE_TLV
+                + RANGING_ROUND_CONTROL_TLV + AOA_RESULT_REQ_TLV
+                + RANGE_DATA_NTF_CONFIG_ENABLE_TLV + RANGE_DATA_NTF_PROXIMITY_NEAR_TLV
+                + RANGE_DATA_NTF_PROXIMITY_FAR_TLV + DEVICE_ROLE_DT_TAG_TLV
+                + RFRAME_CONFIG_DL_TDOA_TLV + RSSI_REPORTING_TLV + PREAMBLE_CODE_INDEX_TLV
+                + SFD_ID_TLV + PSDU_DATA_RATE_TLV + PREAMBLE_DURATION_TLV + RANGING_TIME_STRUCT_TLV
+                + SLOTS_PER_RR_TLV + PRF_MODE_TLV
+                + SCHEDULED_MODE_TIME_SCHEDULED_TLV + KEY_ROTATION_TLV + KEY_ROTATION_RATE_TLV
+                + SESSION_PRIORITY_TLV + MAC_ADDRESS_MODE_TLV + NUMBER_OF_STS_SEGMENTS_TLV
+                + MAX_RR_RETRY_TLV + HOPPING_MODE_TLV + BLOCK_STRIDE_LENGTH_TLV
+                + RESULT_REPORT_CONFIG_TLV + IN_BAND_TERMINATION_ATTEMPT_COUNT_TLV
+                + MAX_NUMBER_OF_MEASUREMENTS_TLV + STS_LENGTH_TLV + BPRF_PHR_DATA_RATE_TLV
+                + RANGING_INTERVAL_TLV + DL_TDOA_BLOCK_STRIDING_TLV + DL_TDOA_RRS_PER_BLOCK_TLV
+                + LINK_LAYER_MODE_BYPASS_TLV + DATA_REPETITION_COUNT_TLV
+                + SESSION_DATA_TRANSFER_STATUS_NTF_CONFIG_TLV
+                + APPLICATION_DATA_ENDPOINT_HOST_TLV
+                + VENDOR_ID_TLV + STATIC_STS_IV_TLV + ANTENNA_MODE_TLV);
+
+        TlvBuffer tlvs = mFiraEncoder.getTlvBuffer(params, FiraParams.PROTOCOL_VERSION_4_0);
+
+        assertThat(tlvs.getNoOfParams()).isEqualTo(46);
+        assertThat(tlvs.getByteArray()).isEqualTo(expected_data);
+    }
+
+    @Test
     public void testFiraContentionbasedOpenSessionParams() throws Exception {
         assumeTrue(SdkLevel.isAtLeastU());
         FiraOpenSessionParams params =
@@ -896,6 +952,7 @@ public class FiraEncoderTest {
                     .setHasControlMessage(true)
                     .setHasRangingControlPhase(true)
                     .setMeasurementReportPhase(FiraParams.MEASUREMENT_REPORT_PHASE_SET)
+                    .setAntennaMode((byte) ANTENNA_MODE_OMNI)
                     .build();
         byte[] expected_data = UwbUtil.getByteArray(
                 RANGING_ROUND_USAGE_SS_TWR_TLV
@@ -978,6 +1035,7 @@ public class FiraEncoderTest {
                         .setRangeDataNtfAoaElevationUpper(1.2)
                         .setInitiationTime(1000)
                         .setSessionTimeBase(1, 1, 200)
+                        .setAntennaMode((byte) ANTENNA_MODE_OMNI)
                         .build();
 
         byte[] expected_data = UwbUtil.getByteArray(RANGING_ROUND_USAGE_SS_TWR_TLV

@@ -18,10 +18,13 @@ package android.ranging;
 
 import android.Manifest;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
+import android.annotation.Nullable;
 import android.annotation.RequiresPermission;
+import android.annotation.TestApi;
 import android.content.AttributionSource;
 import android.os.CancellationSignal;
 import android.os.RemoteException;
@@ -30,7 +33,12 @@ import android.ranging.oob.OobHandle;
 import android.ranging.oob.OobInitiatorRangingConfig;
 import android.ranging.oob.OobResponderRangingConfig;
 import android.ranging.oob.TransportHandle;
+import android.ranging.raw.RawDtTagRangingConfig;
+import android.ranging.raw.RawInitiatorRangingConfig;
+import android.ranging.raw.RawRangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
+import android.ranging.uwb.DlTdoaRangingParams;
+import java.util.concurrent.Executors;
 import android.util.Log;
 
 import com.android.ranging.flags.Flags;
@@ -42,10 +50,10 @@ import java.lang.annotation.Target;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
-
 
 /**
  * Represents a session for performing ranging operations. A {@link RangingSession} manages
@@ -69,11 +77,9 @@ public final class RangingSession implements AutoCloseable {
     private final Executor mExecutor;
     private final Map<RangingDevice, android.ranging.oob.TransportHandle> mTransportHandles =
             new ConcurrentHashMap<>();
+    private @Nullable Integer mDlTdoaSessionId = null;
 
-
-    /**
-     * @hide
-     */
+    @Hide
     public RangingSession(RangingSessionManager rangingSessionManager,
             AttributionSource attributionSource,
             SessionHandle sessionHandle, IRangingAdapter rangingAdapter,
@@ -104,8 +110,10 @@ public final class RangingSession implements AutoCloseable {
     public CancellationSignal start(@NonNull RangingPreference rangingPreference) {
         if (rangingPreference.getRangingParams().getRangingSessionType()
                 == RangingConfig.RANGING_SESSION_OOB) {
-            mRangingSessionManager.registerOobSendDataListener();
             setupTransportHandles(rangingPreference);
+        } else if (rangingPreference.getRangingParams().getRangingSessionType()
+                == RangingConfig.RANGING_SESSION_RAW) {
+            setupRawTransportHandles(rangingPreference);
         }
         Log.v(TAG, "Start ranging - " + mSessionHandle);
         try {
@@ -113,6 +121,11 @@ public final class RangingSession implements AutoCloseable {
                     mRangingSessionManager);
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
+        }
+        if (rangingPreference.getDeviceRole() == RangingPreference.DEVICE_ROLE_DT_TAG &&
+                rangingPreference.getRangingParams() instanceof RawDtTagRangingConfig config) {
+            assert config.getDtTag().getDlTdoaRangingParams() != null;
+            mDlTdoaSessionId = config.getDtTag().getDlTdoaRangingParams().getSessionId();
         }
         CancellationSignal cancellationSignal = new CancellationSignal();
         cancellationSignal.setOnCancelListener(this::close);
@@ -137,6 +150,42 @@ public final class RangingSession implements AutoCloseable {
             mTransportHandles.put(deviceHandle.getRangingDevice(),
                     deviceHandle.getTransportHandle());
         }
+        mRangingSessionManager.registerOobSendDataListener();
+    }
+
+    private void setupRawTransportHandles(RangingPreference preference) {
+        List<RawRangingDevice> rawDevices = new ArrayList<>();
+        if (preference.getRangingParams() instanceof RawInitiatorRangingConfig config) {
+            rawDevices.addAll(config.getRawRangingDevices());
+        } else if (preference.getRangingParams() instanceof RawResponderRangingConfig config) {
+            rawDevices.add(config.getRawRangingDevice());
+        }
+
+        boolean hasLocationRaw = false;
+        for (RawRangingDevice rawDevice : rawDevices) {
+            if (rawDevice.getLocationRangingParams() != null) {
+                hasLocationRaw = true;
+                setupLocationTransport(rawDevice);
+            }
+        }
+
+        if (hasLocationRaw) {
+            mRangingSessionManager.registerOobSendDataListener();
+        }
+    }
+
+    private void setupLocationTransport(RawRangingDevice rawDevice) {
+        if (rawDevice.getLocationRangingParams() == null) {
+            return;
+        }
+        TransportHandle transport = rawDevice.getLocationRangingParams().getTransportHandle();
+        if (transport != null) {
+            TransportHandleReceiveCallback receiveCallback =
+                    new TransportHandleReceiveCallback(rawDevice.getRangingDevice());
+            transport.registerReceiveCallback(
+                    Executors.newCachedThreadPool(), receiveCallback);
+            mTransportHandles.put(rawDevice.getRangingDevice(), transport);
+        }
     }
 
     /**
@@ -151,7 +200,6 @@ public final class RangingSession implements AutoCloseable {
      *
      * @param deviceRangingParams the ranging parameters for the device to be added,
      *                            which must be an instance of {@link RawResponderRangingConfig}
-     *
      * @apiNote If the underlying ranging technology cannot support this dynamic addition, failure
      * will be indicated via {@code Callback#onStartFailed(REASON_UNSUPPORTED, RangingDevice)}
      *
@@ -161,8 +209,11 @@ public final class RangingSession implements AutoCloseable {
         Log.v(TAG, " Add device - " + mSessionHandle);
         try {
             if (deviceRangingParams instanceof RawResponderRangingConfig) {
-                mRangingAdapter.addRawDevice(mSessionHandle,
-                        (RawResponderRangingConfig) deviceRangingParams);
+                RawResponderRangingConfig rawConfig =
+                        (RawResponderRangingConfig) deviceRangingParams;
+                RawRangingDevice rawDevice = rawConfig.getRawRangingDevice();
+                setupLocationTransport(rawDevice);
+                mRangingAdapter.addRawDevice(mSessionHandle, rawConfig);
             } else {
                 mCallback.onOpenFailed(Callback.REASON_UNSUPPORTED);
             }
@@ -213,6 +264,70 @@ public final class RangingSession implements AutoCloseable {
     }
 
     /**
+     * Configures the active ranging round indexes of DT-Tag using FiRa Out-of-Band (OOB) packets.
+     *
+     * <p><b>Preferred Over {@link #updateDlTdoaRangingRounds(byte[])}:</b> This method is the
+     * preferred way to update ranging rounds. It accepts the list of all DT-Anchor OOB packets the
+     * app sends, automatically parses them to extract the active ranging round indexes, and applies
+     * the configuration.
+     *
+     * <p>Upon completion, the result of the update will be notified via {@link
+     * Callback#onDlTdoaRangingRoundIndexesUpdated(byte[])} with the list of successfully activated
+     * ranging round indexes.
+     *
+     * @param firaOobDtPackets The list of raw FiRa OOB packets containing the ranging round
+     *     configuration.
+     * @apiNote This overrides all the existing active ranging rounds, the app needs to send OOB
+     *     packets from all DT-Anchors required for the DL-TDoA measurement.
+     * @see #updateDlTdoaRangingRounds(byte[])
+     * @see <a href="https://groups.firaconsortium.org/wg/FPSG/document/5944">FiRa Specific OOB
+     * Profile Advertisement Message</a> for the configuration packet format.
+     */
+    @RequiresPermission(Manifest.permission.RANGING)
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public void updateDlTdoaRangingRoundsFiraPacket(@NonNull List<byte[]> firaOobDtPackets) {
+        Objects.requireNonNull(firaOobDtPackets);
+        if (mDlTdoaSessionId == null) {
+            throw new IllegalStateException(TAG + " Dl TDoA sessionId is not set");
+        }
+        byte[] rangingRoundIndexes = DlTdoaRangingParams.getDlTdoaRangingRoundsFiraPacket(
+                        firaOobDtPackets, mDlTdoaSessionId);
+        updateDlTdoaRangingRounds(rangingRoundIndexes);
+    }
+
+    /**
+     * Configures the active ranging round indexes of DT-Tag.
+     *
+     * <p>The UWB subsystem (UWBS) of the DT-Tag will turn on its receiver during the configured
+     * active ranging rounds to listen for DT-Anchor messages. This allows the DT-Tag to selectively
+     * choose which rounds to listen to. The app needs to monitor and update the DT-Tag ranging
+     * rounds for multi-cluster setups
+     *
+     * <p>Upon completion, the result of the update will be notified via {@link
+     * Callback#onDlTdoaRangingRoundIndexesUpdated(byte[])} with the list of successfully activated
+     * ranging round indexes.
+     *
+     * @param rangingRoundIndexes The active ranging round indexes to configure.
+     * @apiNote This overrides all the existing active ranging rounds, so app needs to set all
+     *     ranging round indexes including the ones that were previously enabled.
+     * @see #updateDlTdoaRangingRoundsFiraPacket(List)
+     */
+    @RequiresPermission(Manifest.permission.RANGING)
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public void updateDlTdoaRangingRounds(@NonNull byte[] rangingRoundIndexes) {
+        Objects.requireNonNull(rangingRoundIndexes);
+        if (rangingRoundIndexes.length == 0) {
+            throw new IllegalArgumentException(TAG + " No ranging round indexes found");
+        }
+        Log.v(TAG, "updateDTRangingRounds - " + mSessionHandle);
+        try {
+            mRangingAdapter.updateRangingRoundsDtTag(mSessionHandle, rangingRoundIndexes);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
      * Stops the ranging session.
      *
      * <p>This method releases any ongoing ranging operations. If the operation fails,
@@ -229,71 +344,126 @@ public final class RangingSession implements AutoCloseable {
     }
 
     /**
-     * @hide
+     * Updates the simulated foreground state of the application for this ranging session.
+     *
+     * <p>This method allows testing environments to simulate the application transitioning between
+     * foreground and background states, enabling verification of the ranging stack's behavior
+     * during app lifecycle changes. If the operation fails, it will propagate a
+     * {@link RemoteException} from the system server.
+     *
+     * @param appInForeground {@code true} to simulate the application moving to the foreground,
+     *                        {@code false} to simulate it moving to the background.
      */
+    @TestApi
+    @RequiresPermission(Manifest.permission.RANGING)
+    public void updateForegroundStateForTesting(boolean appInForeground) {
+        Log.v(TAG, "Update foreground state - " + mSessionHandle + " appInForeground: "
+                + appInForeground);
+        try {
+            mRangingAdapter.updateForegroundStateForTesting(mSessionHandle, appInForeground);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
+     * Injects simulated ranging data for testing.
+     *
+     * <p>Once any data has been injected for a device, the session goes into test mode
+     * permanently for that device, and real ranging data will no longer be reported.
+     *
+     * @param device The device for which to inject data.
+     * @param data The list of simulated ranging data.
+     */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_ENABLED)
+    @TestApi
+    @RequiresPermission(Manifest.permission.RANGING)
+    public void injectDataForTesting(
+            @NonNull RangingDevice device, @NonNull List<RangingData> data) {
+        Log.v(TAG, "Inject ranging data - " + mSessionHandle);
+        try {
+            mRangingAdapter.injectDataForTesting(mSessionHandle, device, data);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    @Hide
     public void onOpened() {
         mExecutor.execute(mCallback::onOpened);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onOpenFailed(@Callback.Reason int reason) {
         mExecutor.execute(() -> mCallback.onOpenFailed(reason));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onStarted(RangingDevice peer, @RangingManager.RangingTechnology int technology) {
         mExecutor.execute(() -> mCallback.onStarted(peer, technology));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onResults(RangingDevice peer, RangingData data) {
         mExecutor.execute(() -> mCallback.onResults(peer, data));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
+    public void onDlTdoaResults(RangingDevice peer, DlTdoaMeasurement measurement) {
+        mExecutor.execute(() -> mCallback.onDlTdoaResults(peer, measurement));
+    }
+
+    @Hide
+    public void onMotionReceived(@NonNull RangingDevice peer, @NonNull MotionState motion) {
+        mExecutor.execute(() -> mCallback.onMotionReceived(peer, motion));
+    }
+
+    @Hide
+    public void onDtRangingRoundsUpdated(byte[] rangingRoundIndexes) {
+        mExecutor.execute(() -> mCallback.onDlTdoaRangingRoundIndexesUpdated(rangingRoundIndexes));
+    }
+
+    @Hide
     public void onStopped(RangingDevice peer, @RangingManager.RangingTechnology int technology) {
         mExecutor.execute(() -> mCallback.onStopped(peer, technology));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onClosed(@Callback.Reason int reason) {
         mExecutor.execute(() -> mCallback.onClosed(reason));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     void sendOobData(RangingDevice toDevice, byte[] data) {
-        if (!mTransportHandles.containsKey(toDevice)) {
+        android.ranging.oob.TransportHandle handle = mTransportHandles.get(toDevice);
+        if (handle != null) {
+            handle.sendData(data);
+        } else {
             Log.e(TAG, "TransportHandle not found for session: " + mSessionHandle + ", device: "
                     + toDevice);
         }
-        mTransportHandles.get(toDevice).sendData(data);
     }
 
     @RequiresPermission(Manifest.permission.RANGING)
     @Override
     public void close() {
         stop();
+        mTransportHandles.values().forEach(transportHandle -> {
+            try {
+                transportHandle.close();
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to close transport handle", e);
+            }
+        });
+        mTransportHandles.clear();
     }
 
     /**
      * Callback interface for receiving ranging session events.
      */
     public interface Callback {
-        /**
-         * @hide
-         */
+
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @Target({ElementType.TYPE_USE})
         @IntDef(value = {
@@ -368,9 +538,40 @@ public final class RangingSession implements AutoCloseable {
          * Called when ranging data has been received from a peer.
          *
          * @param peer {@link RangingDevice} the peer from which ranging data was received.
-         * @param data {@link RangingData} the received.
+         * @param data {@link RangingData} the received data.
          */
         void onResults(@NonNull RangingDevice peer, @NonNull RangingData data);
+
+        /**
+         * Called when DL-TDOA measurement data has been received from a peer.
+         *
+         * <p>Only invoked when a DL-TDOA session has been started (i.e., {@link
+         * RangingPreference#getDeviceRole()} returns {@link RangingPreference#DEVICE_ROLE_DT_TAG}).
+         *
+         * @param peer {@link RangingDevice} the peer from which ranging data was received.
+         * @param measurement {@link DlTdoaMeasurement} the received measurement.
+         */
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+        default void onDlTdoaResults(
+                @NonNull RangingDevice peer, @NonNull DlTdoaMeasurement measurement) {}
+
+        /**
+         * Called when the peer's motion state is received when a motion is detected from the
+         * previous reported motion change.
+         *
+         * @param peer The peer device whose movement state has reported.
+         * @param motion The new motion state of the peer.
+         */
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+        default void onMotionReceived(@NonNull RangingDevice peer, @NonNull MotionState motion) {}
+
+        /**
+         * Called when the ranging round indexes for DT-Tag are updated.
+         *
+         * @param rangingRoundIndexes the updated ranging round indexes.
+         */
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        default void onDlTdoaRangingRoundIndexesUpdated(@NonNull byte[] rangingRoundIndexes) {}
 
         /**
          * Called when ranging has stopped with a particular peer using a particular technology

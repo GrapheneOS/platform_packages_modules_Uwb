@@ -16,15 +16,14 @@
 
 package android.ranging;
 
+import android.annotation.Hide;
 import android.content.AttributionSource;
 import android.os.Parcel;
 import android.os.Parcelable;
 
 import java.util.Objects;
 
-/**
- * @hide
- */
+@Hide
 public final class SessionHandle implements Parcelable  {
     private final long mId;
     private final String mPackageName;

@@ -16,12 +16,19 @@
 
 package com.android.server.ranging.session;
 
+import static android.ranging.RangingCapabilities.ENABLED;
+import static android.ranging.RangingCapabilities.NOT_SUPPORTED;
+
 import android.app.AlarmManager;
 import android.content.AttributionSource;
+import android.location.Location;
 import android.os.Binder;
 import android.os.SystemClock;
+import android.ranging.MotionState;
+import android.ranging.RangingConfig;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
+import android.ranging.SessionConfig;
 import android.ranging.SessionHandle;
 import android.ranging.raw.RawResponderRangingConfig;
 import android.util.Log;
@@ -33,14 +40,17 @@ import com.android.server.ranging.RangingAdapter;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingServiceManager.SessionListener;
 import com.android.server.ranging.RangingTechnology;
-import com.android.server.ranging.RangingUtils.InternalReason;
-import com.android.server.ranging.RangingUtils.StateMachine;
-import com.android.server.ranging.fusion.DataFusers;
-import com.android.server.ranging.fusion.FilteringFusionEngine;
+import com.android.server.ranging.common.RangingUtils.InternalReason;
+import com.android.server.ranging.common.StateMachine;
+import android.ranging.oob.IOobSendDataListener;
+import android.ranging.oob.OobHandle;
+import com.android.server.ranging.oob.packets.LocationUpdate;
+import com.android.server.ranging.oob.packets.OobMessage;
+import com.android.server.ranging.location.LocationAdapter;
 import com.android.server.ranging.fusion.FusionEngine;
-import com.android.server.ranging.session.RangingSessionConfig.MulticastTechnologyConfig;
-import com.android.server.ranging.session.RangingSessionConfig.TechnologyConfig;
-import com.android.server.ranging.session.RangingSessionConfig.UnicastTechnologyConfig;
+import com.android.server.ranging.heuristic.RangeHeuristicEventFactory;
+import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
+import com.android.server.ranging.session.Peer.PeerInfo;
 
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Sets;
@@ -48,8 +58,11 @@ import com.google.common.util.concurrent.ListeningExecutorService;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
+import java.util.ArrayDeque;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -67,215 +80,190 @@ public class BaseRangingSession {
 
     protected final RangingInjector mInjector;
     protected final SessionHandle mSessionHandle;
-    protected final RangingSessionConfig mSessionConfig;
+    protected final SessionConfig mSessionConfig;
+    protected final RangingConfig mRangingConfig;
+    protected final RangeHeuristicEventFactory mEventFactory;
     protected final SessionListener mSessionListener;
 
     private final AlarmManager mAlarmManager;
     private AlarmManager.OnAlarmListener mNonPrivilegedBgAppTimerListener;
 
-    /* Lock for internal state. */
-    private final Object mLock = new Object();
+    private boolean mKeepAliveUntilClosedExplicitly = false;
 
     /**
      * Keeps track of state of the ranging session.
      */
-    @GuardedBy("mLock")
     private final StateMachine<State> mStateMachine;
 
     /**
      * Ranging adapters used for this session.
      * <ul>
-     *    <li /> Each {@link TechnologyConfig} provided in the {@link RangingSessionConfig}
-     *    configures a unique adapter.
+     *    <li /> Each {@link TechnologyConfig} provided to {@link
+     *    BaseRangingSession#start(ImmutableSet)} configures a unique adapter.
      *    <li /> One adapter handles ranging for one technology.
      *    <li /> One adapter may handle ranging for multiple peers if the technology supports
      *    multicasting
      *    <li /> A session may contain multiple adapters for a single technology.
      * </ul>
      */
-    @GuardedBy("mLock")
-    private final ConcurrentMap<TechnologyConfig, RangingAdapter> mAdapters;
-    @GuardedBy("mLock")
-    private final ConcurrentMap<TechnologyConfig, @InternalReason Integer>
-            mStopReasonOverride;
+    @GuardedBy("this")
+    protected final ConcurrentMap<TechnologyConfig, RangingAdapter> mAdapters;
+    @GuardedBy("this")
+    private final ConcurrentMap<TechnologyConfig, @InternalReason Integer> mStopReasonOverride;
 
     /** State of all peers in the session */
-    @GuardedBy("mLock")
+    @GuardedBy("this")
     private final ConcurrentMap<RangingDevice, Peer> mPeers;
 
-    /** The state of a peer that is ranging with the local device. */
-    private class Peer {
-        /** Technologies that this peer is ranging with. */
-        public final Set<RangingTechnology> technologies;
-        /** Fusion engine to use for this device. */
-        public final FusionEngine fusionEngine;
-
-        Peer(@NonNull RangingDevice device, @NonNull RangingTechnology initialTechnology) {
-            technologies = Sets.newConcurrentHashSet(Set.of(initialTechnology));
-            if (mSessionConfig.getSessionConfig().getSensorFusionParams().isSensorFusionEnabled()) {
-                fusionEngine = new FilteringFusionEngine(
-                        new DataFusers.PreferentialDataFuser(RangingTechnology.UWB),
-                        mSessionConfig.getSessionConfig().isAngleOfArrivalNeeded(), mInjector);
-            } else {
-                fusionEngine = new NoOpFusionEngine(device);
-            }
-            fusionEngine.start(new FusionEngineListener(device));
-        }
-
-        public void setUsingTechnology(@NonNull RangingTechnology technology) {
-            technologies.add(technology);
-            fusionEngine.addDataSource(technology);
-        }
-
-        public void setNotUsingTechnology(@NonNull RangingTechnology technology) {
-            technologies.remove(technology);
-            fusionEngine.removeDataSource(technology);
-        }
-    }
+    @GuardedBy("this")
+    private final ConcurrentMap<TechnologyConfig, AdapterListener> mAdapterListeners;
 
     public BaseRangingSession(
             @NonNull AttributionSource attributionSource,
             @NonNull SessionHandle sessionHandle,
             @NonNull RangingInjector injector,
-            @NonNull RangingSessionConfig config,
+            @NonNull SessionConfig sesstionConfig,
+            @NonNull RangingConfig rangingConfig,
             @NonNull SessionListener listener,
             @NonNull ListeningExecutorService adapterExecutor
     ) {
         mInjector = injector;
         mAttributionSource = attributionSource;
         mSessionHandle = sessionHandle;
-        mSessionConfig = config;
+        mSessionConfig = sesstionConfig;
+        mRangingConfig = rangingConfig;
         mSessionListener = listener;
         mAdapterExecutor = adapterExecutor;
-        mStateMachine = new StateMachine<>(State.STOPPED);
+        mStateMachine = new StateMachine<>(State.STOPPED, this);
         mPeers = new ConcurrentHashMap<>();
+        mAdapterListeners = new ConcurrentHashMap<>();
         mAdapters = new ConcurrentHashMap<>();
         mStopReasonOverride = new ConcurrentHashMap<>();
         mAlarmManager = mInjector.getContext().getSystemService(AlarmManager.class);
+        mEventFactory = new RangeHeuristicEventFactory(mAdapterExecutor);
     }
 
-    /**
-     * Start ranging in this session.
-     * Send {@code onSessionClosed(INTERNAL_ERROR)} if this session is already active.
-     */
-    public void start(ImmutableSet<TechnologyConfig> technologyConfigs) {
-        Log.v(TAG, "Starting session");
-        synchronized (mLock) {
+    public RangingConfig getRangingConfig() {
+        return mRangingConfig;
+    }
+
+    public synchronized void startAndKeepAliveUntilClosedExplicitly(
+            ImmutableSet<TechnologyConfig> technologyConfigs
+    ) {
+        mKeepAliveUntilClosedExplicitly = true;
+        start(technologyConfigs);
+    }
+
+    /** Start ranging in this session with the provided configs. */
+    public synchronized void start(ImmutableSet<TechnologyConfig> technologyConfigs) {
+        if (mStateMachine.transition(State.STOPPED, State.STARTING)) {
+            Log.i(TAG, "Starting session");
             mSessionListener.onConfigurationComplete(technologyConfigs);
+        }
 
-            if (!mStateMachine.transition(State.STOPPED, State.STARTING)) {
-                Log.w(TAG, "Failed transition STOPPED -> STARTING");
-                onSessionClosed(InternalReason.INTERNAL_ERROR);
-                return;
+        AttributionSource nonPrivilegedAttributionSource =
+                mInjector.getAnyNonPrivilegedAppInAttributionSource(mAttributionSource);
+
+        for (TechnologyConfig config : Sets.difference(technologyConfigs, mAdapters.keySet())) {
+            if (mInjector.getCapabilitiesProvider()
+                    .getCapabilities()
+                    .getTechnologyAvailability()
+                    .getOrDefault(config.getTechnology().getValue(), NOT_SUPPORTED) != ENABLED) {
+                Log.e(TAG, "Cannot start ranging with tech " +  config.getTechnology());
+                continue;
             }
-            AttributionSource nonPrivilegedAttributionSource =
-                    mInjector.getAnyNonPrivilegedAppInAttributionSource(mAttributionSource);
+            ImmutableSet<RangingDevice> peerDevices = config.getPeerDevices();
 
-            for (TechnologyConfig config : technologyConfigs) {
-                ImmutableSet<RangingDevice> peerDevices;
+            peerDevices.forEach(device ->
+                    mPeers.computeIfAbsent(device, unused -> createPeer(device))
+                            .setUsingTechnology(config));
 
-                if (config instanceof UnicastTechnologyConfig unicastConfig) {
-                    peerDevices = ImmutableSet.of(unicastConfig.getPeerDevice());
-                } else if (config instanceof MulticastTechnologyConfig multicastConfig) {
-                    peerDevices = multicastConfig.getPeerDevices();
-                } else {
-                    Log.e(TAG, "Received unknown RangingTechnology subclass "
-                            + config.getClass());
-                    onSessionClosed(InternalReason.INTERNAL_ERROR);
-                    return;
-                }
+            // Any calls to the corresponding technology stacks must be
+            // done with a clear calling identity.
+            long token = Binder.clearCallingIdentity();
 
-                for (RangingDevice peerDevice : peerDevices) {
-                    if (mPeers.containsKey(peerDevice)) {
-                        mPeers.get(peerDevice).setUsingTechnology(config.getTechnology());
-                    } else {
-                        mPeers.put(peerDevice, new Peer(peerDevice, config.getTechnology()));
+            RangingAdapter adapter = mInjector.createAdapter(
+                    mAttributionSource, config, mAdapterExecutor, this);
+            mAdapters.put(config, adapter);
+            AdapterListener listener = new AdapterListener(config);
+            mAdapterListeners.put(config, listener);
+            Log.v(TAG, "Starting ranging with technology : " + config.getTechnology());
+            adapter.start(config, nonPrivilegedAttributionSource, listener);
+            Binder.restoreCallingIdentity(token);
+        }
+    }
+
+    public synchronized void addPeer(RawResponderRangingConfig params) {
+        for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
+            if (entry.getValue().isDynamicUpdatePeersSupported()) {
+                RangingDevice peerDevice = params.getRawRangingDevice().getRangingDevice();
+                mPeers.computeIfAbsent(peerDevice, unused -> createPeer(peerDevice))
+                        .setUsingTechnology(entry.getKey());
+                entry.getValue().addPeer(params);
+            }
+        }
+    }
+
+    private Peer createPeer(RangingDevice device) {
+        return new Peer(device, getPeerInfo(device), mSessionHandle, mSessionConfig,
+                new FusionEngineListener(device), mEventFactory, mAdapterExecutor,
+                mInjector);
+    }
+
+    public synchronized void removePeer(RangingDevice device) {
+        for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
+            if (entry.getValue().isDynamicUpdatePeersSupported()) {
+                entry.getValue().removePeer(device);
+            }
+        }
+    }
+
+    public synchronized void reconfigureInterval(int intervalSkipCount) {
+        for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
+            entry.getValue().reconfigureRangingInterval(intervalSkipCount);
+        }
+    }
+
+    public synchronized void updateRangingRoundsDtTag(byte[] rangingRoundIndexes) {
+        for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
+            entry.getValue().updateRangingRoundsDtTag(rangingRoundIndexes);
+        }
+    }
+
+    public synchronized void appForegroundStateUpdated(boolean appInForeground) {
+        for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
+            entry.getValue().appForegroundStateUpdated(appInForeground);
+            if (!appInForeground) {
+                startNonPrivilegedBgAppTimerIfNotSet();
+            } else {
+                stopNonPrivilegedBgAppTimerIfSet();
+            }
+        }
+    }
+
+    public synchronized void appInBackgroundTimeout() {
+        for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
+            entry.getValue().appInBackgroundTimeout();
+        }
+    }
+
+    public synchronized void injectDataForTesting(
+            RangingDevice device, List<RangingData> dataList) {
+        Peer peer = mPeers.get(device);
+        if (peer != null) {
+            for (RangingData data : dataList) {
+                RangingTechnology tech = RangingTechnology.fromValue(data.getRangingTechnology());
+                if (tech != null) {
+                    for (Map.Entry<TechnologyConfig, AdapterListener> entry :
+                            mAdapterListeners.entrySet()) {
+                        if (entry.getKey().getTechnology() == tech) {
+                            entry.getValue().injectDataForTesting(device, data);
+                        }
                     }
                 }
-
-                // Any calls to the corresponding technology stacks must be
-                // done with a clear calling identity.
-                long token = Binder.clearCallingIdentity();
-                RangingAdapter adapter = mInjector.createAdapter(
-                        mAttributionSource, config, mAdapterExecutor);
-                mAdapters.put(config, adapter);
-                Log.v(TAG, "Starting ranging with technology : " + config.getTechnology());
-                adapter.start(config, nonPrivilegedAttributionSource, new AdapterListener(config));
-                Binder.restoreCallingIdentity(token);
             }
-        }
-    }
-
-    /**
-     * <ul>
-     *     <li>If this session currently active with a different configuration from the one
-     *     provided, return false.</li>
-     *     <li>If this session is currently active with the same configuration as the one provided,
-     *     return true.</li>
-     *     <li>If this session is not currently active, start it with the provided configuration and
-     *     return true.</li>
-     * </ul>
-     */
-    protected boolean startOrReAttach(ImmutableSet<TechnologyConfig> technologyConfigs) {
-        synchronized (mLock) {
-            if (mStateMachine.getState() == State.STARTING
-                    || mStateMachine.getState() == State.STARTED) {
-                return Sets.difference(technologyConfigs, mAdapters.keySet()).isEmpty();
-            } else {
-                start(technologyConfigs);
-                return true;
-            }
-        }
-    }
-
-    public void addPeer(RawResponderRangingConfig params) {
-        synchronized (mLock) {
-            for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
-                if (entry.getValue().isDynamicUpdatePeersSupported()) {
-                    RangingDevice peerDevice = params.getRawRangingDevice().getRangingDevice();
-                    mPeers.put(peerDevice, new Peer(peerDevice, entry.getKey().getTechnology()));
-                    entry.getValue().addPeer(params);
-                }
-            }
-        }
-    }
-
-    public void removePeer(RangingDevice device) {
-        synchronized (mLock) {
-            for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
-                if (entry.getValue().isDynamicUpdatePeersSupported()) {
-                    entry.getValue().removePeer(device);
-                }
-            }
-        }
-    }
-
-    public void reconfigureInterval(int intervalSkipCount) {
-        synchronized (mLock) {
-            for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
-                entry.getValue().reconfigureRangingInterval(intervalSkipCount);
-            }
-        }
-    }
-
-    public void appForegroundStateUpdated(boolean appInForeground) {
-        synchronized (mLock) {
-            for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
-                entry.getValue().appForegroundStateUpdated(appInForeground);
-                if (!appInForeground) {
-                    startNonPrivilegedBgAppTimerIfNotSet();
-                } else {
-                    stopNonPrivilegedBgAppTimerIfSet();
-                }
-            }
-        }
-    }
-
-    public void appInBackgroundTimeout() {
-        synchronized (mLock) {
-            for (Map.Entry<TechnologyConfig, RangingAdapter> entry : mAdapters.entrySet()) {
-                entry.getValue().appInBackgroundTimeout();
-            }
+        } else {
+            Log.w(TAG, "injectDataForTesting: Peer not found");
         }
     }
 
@@ -318,27 +306,30 @@ public class BaseRangingSession {
      * adapters, override the reason code provided in the callback with this one.
      * @return true if there are currently any active adapters in the session.
      */
-    protected boolean stop(@InternalReason int reason) {
+    protected synchronized void stop(@InternalReason int reason) {
         Log.v(TAG, "Stop ranging, stopping all adapters");
-        synchronized (mLock) {
-            if (mStateMachine.getState() == State.STOPPING
-                    || mStateMachine.getState() == State.STOPPED) {
-                Log.v(TAG, "Ranging already stopping or stopped, skipping");
-                return false;
-            }
-            stopNonPrivilegedBgAppTimerIfSet();
-            mStateMachine.setState(State.STOPPING);
+        if (mStateMachine.getState() == State.STOPPING
+                || mStateMachine.getState() == State.STOPPED) {
+            Log.v(TAG, "Ranging already stopping or stopped, skipping");
+            return;
+        }
+        stopNonPrivilegedBgAppTimerIfSet();
+        mStateMachine.setState(State.STOPPING);
 
-            // Any calls to the corresponding technology stacks must be
-            // done with a clear calling identity.
-            long token = Binder.clearCallingIdentity();
-            boolean existsAdaptersWithActiveRanging = !mAdapters.isEmpty();
-            for (TechnologyConfig config : mAdapters.keySet()) {
-                if (reason != InternalReason.LOCAL_REQUEST) mStopReasonOverride.put(config, reason);
-                mAdapters.get(config).stop();
-            }
-            Binder.restoreCallingIdentity(token);
-            return existsAdaptersWithActiveRanging;
+        // Any calls to the corresponding technology stacks must be
+        // done with a clear calling identity.
+        long token = Binder.clearCallingIdentity();
+        boolean existsAdaptersWithActiveRanging = !mAdapters.isEmpty();
+        for (TechnologyConfig config : mAdapters.keySet()) {
+            if (reason != InternalReason.LOCAL_REQUEST) mStopReasonOverride.put(config, reason);
+            mAdapters.get(config).stop();
+        }
+        Binder.restoreCallingIdentity(token);
+        if (mKeepAliveUntilClosedExplicitly && !existsAdaptersWithActiveRanging) {
+            // If there are no adapters actively ranging we can send the notification synchronously.
+            mSessionListener.onSessionClosed(reason);
+            // Otherwise, we need to wait for the active adapters to stop, and the notification
+            // will be delivered asynchronously from within the adapter callback below.
         }
     }
 
@@ -348,32 +339,37 @@ public class BaseRangingSession {
      * adapters, override the reason code provided in the callback with the {@code reason} given
      * here.
      */
-    protected void stopTechnologies(
+    protected synchronized void stopTechnologies(
             Set<RangingTechnology> technologies, @InternalReason int reason) {
         Log.v(TAG, "Stop ranging with technologies " + technologies);
-        synchronized (mLock) {
-            long token = Binder.clearCallingIdentity();
-            for (TechnologyConfig config : mAdapters.keySet()) {
-                if (technologies.contains(config.getTechnology())) {
-                    if (reason != InternalReason.LOCAL_REQUEST) {
-                        mStopReasonOverride.put(config, reason);
-                    }
-                    mAdapters.get(config).stop();
+        long token = Binder.clearCallingIdentity();
+        for (TechnologyConfig config : mAdapters.keySet()) {
+            if (technologies.contains(config.getTechnology())) {
+                if (reason != InternalReason.LOCAL_REQUEST) {
+                    mStopReasonOverride.put(config, reason);
                 }
+                mAdapters.get(config).stop();
             }
-            Binder.restoreCallingIdentity(token);
+        }
+        Binder.restoreCallingIdentity(token);
+    }
+
+    protected synchronized ImmutableSet<RangingTechnology> getTechnologiesUsedByPeer(
+            RangingDevice device
+    ) {
+        Peer peer = mPeers.get(device);
+        if (peer == null) {
+            return ImmutableSet.of();
+        } else {
+            return ImmutableSet.copyOf(peer.getActiveTechnologies());
         }
     }
 
-    protected ImmutableSet<RangingTechnology> getTechnologiesUsedByPeer(RangingDevice device) {
-        synchronized (mLock) {
-            Peer peer = mPeers.get(device);
-            if (peer == null) {
-                return ImmutableSet.of();
-            } else {
-                return ImmutableSet.copyOf(peer.technologies);
-            }
-        }
+    /** Let subclasses override how onTechnologyStarted gets called. */
+    protected void onTechnologyStarted(
+            @NonNull RangingTechnology technology, @NonNull Set<RangingDevice> peers
+    ) {
+        mSessionListener.onTechnologyStarted(technology, peers);
     }
 
     /** Let subclasses override how onTechnologyStopped gets called. */
@@ -384,30 +380,66 @@ public class BaseRangingSession {
         mSessionListener.onTechnologyStopped(technology, peers, reason);
     }
 
+    /** Let subclasses override to inspect ranging data. */
+    protected void onResults(@NonNull RangingDevice peer, @NonNull RangingData data) {
+        mSessionListener.onResults(peer, data);
+    }
+
+    protected void reportPeerMotion(
+            @NonNull RangingDevice peer, @NonNull MotionState motion) {
+        Log.w(TAG, "reportPeerMotion is not implemented. Skip.");
+    }
+
+    protected void reportLocalLocationChanged(
+            @NonNull RangingDevice peer, @NonNull LocationUpdate update) {
+    }
+
     /** Let subclasses override how onSessionClosed gets called. */
     protected void onSessionClosed(@InternalReason int reason) {
         mSessionListener.onSessionClosed(reason);
     }
 
+    /**
+     * Let subclasses provide info for a peer.
+     * {@link OobInitiatorRangingSession} can provide info it receives over the oob protocol.
+     */
+    protected PeerInfo getPeerInfo(RangingDevice peer) {
+        return new PeerInfo.Builder().build();
+    }
+
     private class AdapterListener implements RangingAdapter.Callback {
         private final TechnologyConfig mConfig;
 
+        @GuardedBy("BaseRangingSession.this")
+        private final ConcurrentMap<RangingDevice, Queue<RangingData>> mInjectedDataForTesting;
+        @GuardedBy("BaseRangingSession.this")
+        private boolean mIsTestingMode = false;
+
+
         AdapterListener(@NonNull TechnologyConfig config) {
             mConfig = config;
+            mInjectedDataForTesting = new ConcurrentHashMap<>();
+        }
+
+        public void injectDataForTesting(RangingDevice device, RangingData data) {
+            synchronized (BaseRangingSession.this) {
+                mIsTestingMode = true;
+                mInjectedDataForTesting.computeIfAbsent(device, k -> new ArrayDeque<>()).add(data);
+            }
         }
 
         @Override
         public void onStarted(@NonNull ImmutableSet<RangingDevice> peerDevices) {
-            synchronized (mLock) {
+            synchronized (BaseRangingSession.this) {
                 for (RangingDevice peerDevice : peerDevices) {
                     if (!mPeers.containsKey(peerDevice)) {
                         Log.w(TAG, "onStarted peer not found");
                         continue;
                     }
                     mStateMachine.transition(State.STARTING, State.STARTED);
-                    mPeers.get(peerDevice).setUsingTechnology(mConfig.getTechnology());
+                    mPeers.get(peerDevice).setUsingTechnology(mConfig);
                 }
-                mSessionListener.onTechnologyStarted(mConfig.getTechnology(), peerDevices);
+                onTechnologyStarted(mConfig.getTechnology(), peerDevices);
             }
         }
 
@@ -415,7 +447,7 @@ public class BaseRangingSession {
         public void onStopped(
                 @NonNull ImmutableSet<RangingDevice> peerDevices, @InternalReason int reason
         ) {
-            synchronized (mLock) {
+            synchronized (BaseRangingSession.this) {
                 for (RangingDevice peerDevice : peerDevices) {
                     Peer peer = mPeers.get(peerDevice);
                     if (peer == null) {
@@ -423,9 +455,8 @@ public class BaseRangingSession {
                         continue;
                     }
                     peer.setNotUsingTechnology(mConfig.getTechnology());
-                    if (peer.technologies.isEmpty()) {
-                        peer.fusionEngine.stop();
-                        mPeers.remove(peerDevice);
+                    if (peer.getActiveTechnologies().isEmpty()) {
+                        mPeers.remove(peerDevice).close();
                     }
                 }
                 onTechnologyStopped(mConfig.getTechnology(), peerDevices, maybeOverridden(reason));
@@ -434,29 +465,72 @@ public class BaseRangingSession {
 
         @Override
         public void onRangingData(@NonNull RangingDevice peerDevice, @NonNull RangingData data) {
-            synchronized (mLock) {
+            synchronized (BaseRangingSession.this) {
                 if (mStateMachine.getState() != State.STOPPING
                         && mStateMachine.getState() != State.STOPPED
                 ) {
-                    mPeers.get(peerDevice).fusionEngine.feed(data);
+                    if (mIsTestingMode) {
+                        Queue<RangingData> queue = mInjectedDataForTesting.get(peerDevice);
+                        if (queue != null && !queue.isEmpty()) {
+                            mPeers.get(peerDevice).feedToFusionEngine(queue.poll());
+                        }
+                    } else {
+                        mPeers.get(peerDevice).feedToFusionEngine(data);
+                    }
+                }
+            }
+        }
+
+        @Override
+        public void onDlTdoaRangingResult(@NonNull RangingDevice anchor,
+                @NonNull android.ranging.DlTdoaMeasurement measurement) {
+            synchronized (BaseRangingSession.this) {
+                if (mStateMachine.getState() != State.STOPPING
+                        && mStateMachine.getState() != State.STOPPED
+                ) {
+                    mSessionListener.onDlTdoaResults(anchor, measurement);
                 }
             }
         }
 
         @Override
         public void onClosed(@InternalReason int reason) {
-            synchronized (mLock) {
+            synchronized (BaseRangingSession.this) {
                 mAdapters.remove(mConfig);
-                if (mAdapters.isEmpty()) {
+                mAdapterListeners.remove(mConfig);
+                boolean shouldClose = !mKeepAliveUntilClosedExplicitly
+                        || mStateMachine.getState() == State.STOPPING;
+                if (mAdapters.isEmpty() && shouldClose) {
                     mStateMachine.setState(State.STOPPED);
-                    onSessionClosed(maybeOverridden(reason));
+                    mSessionListener.onSessionClosed(maybeOverridden(reason));
                 }
                 mStopReasonOverride.remove(mConfig);
             }
         }
 
+        @Override
+        public void onRangingRoundsUpdateDtTagStatus(@NonNull byte[] rangingRoundIndexes) {
+            synchronized (BaseRangingSession.this) {
+                if (mStateMachine.getState() != State.STOPPING
+                        && mStateMachine.getState() != State.STOPPED
+                ) {
+                    mSessionListener.onRangingRoundsUpdateDtTagStatus(rangingRoundIndexes);
+                }
+            }
+        }
+
+        @Override
+        public void onLocalLocationUpdate(@NonNull RangingDevice peer, @NonNull LocationUpdate update) {
+            synchronized (BaseRangingSession.this) {
+                if (mStateMachine.getState() != State.STOPPING
+                        && mStateMachine.getState() != State.STOPPED) {
+                    reportLocalLocationChanged(peer, update);
+                }
+            }
+        }
+
         /** @return the (possibly overriding) reason code for the last state change. */
-        @GuardedBy("mLock")
+        @GuardedBy("BaseRangingSession.this")
         private @InternalReason int maybeOverridden(@InternalReason int reason) {
             if (reason == InternalReason.LOCAL_REQUEST) {
                 return Optional.ofNullable(mStopReasonOverride.get(mConfig)).orElse(reason);
@@ -476,32 +550,13 @@ public class BaseRangingSession {
 
         @Override
         public void onData(@NonNull RangingData data) {
-            synchronized (mLock) {
+            synchronized (BaseRangingSession.this) {
                 if (mStateMachine.getState() != State.STOPPING
                         && mStateMachine.getState() != State.STOPPED
                 ) {
-                    mSessionListener.onResults(mPeer, data);
+                    onResults(mPeer, data);
                 }
             }
-        }
-    }
-
-    private class NoOpFusionEngine extends FusionEngine {
-        private final RangingDevice mPeer;
-
-        NoOpFusionEngine(@NonNull RangingDevice peer) {
-            super(new DataFusers.PassthroughDataFuser());
-            mPeer = peer;
-        }
-
-        protected @NonNull Set<RangingTechnology> getDataSources() {
-            return mPeers.get(mPeer).technologies;
-        }
-
-        public void addDataSource(@NonNull RangingTechnology technology) {
-        }
-
-        public void removeDataSource(@NonNull RangingTechnology technology) {
         }
     }
 
@@ -516,7 +571,9 @@ public class BaseRangingSession {
         pw.println("---- Dump of RangingSession ----");
         pw.println("Session handle: " + mSessionHandle);
         pw.println("Attribution source: " + mAttributionSource);
-        pw.println("Config: " + mSessionConfig);
+        pw.println("Session Config: " + mSessionConfig);
+        pw.println("Ranging Config: " + mRangingConfig);
+        pw.println("KeepAliveUntilClosedExplicitly: " + mKeepAliveUntilClosedExplicitly);
         pw.println("Adapters:");
         for (RangingAdapter adapter : mAdapters.values()) {
             pw.println(adapter);

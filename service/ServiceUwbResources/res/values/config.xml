@@ -230,9 +230,8 @@
      If enabled, the response will be parsed into version 2 if uci major version is 2.0. -->
     <bool name = "is_multicast_list_update_rsp_v2_supported">false</bool>
 
-    <!-- Whether or not the antenna operation mode shall be configured by the ANTENNA_MODE vendor
-    config param. If false, the FiRa-specified AOA_RESULT_REQ param is used instead. -->
-    <bool name = "is_antenna_mode_config_supported">false</bool>
+    <!-- Whether dynamic ranging round indexes update for DL-TDoA is supported. -->
+    <bool name="config_isDlTdoaRangingIndexesUpdateSupported">true</bool>
 
     <!-- List of MCC/MNC where OEM default country code is used as an override.
     This is a array of MCC/MNC values, where each value is a 3-digit string (only MCC)
@@ -247,9 +246,52 @@
     If false, never sets hopmodekey randomly-->
     <bool name = "enable_random_hopmodekey">false</bool>
 
+    <!-- Whether hopmodekey should be 4-byte or 16-byte. Random hopmodekey must also
+    be enabled. If true, 16-byte. -->
+    <bool name = "enable_16_byte_hopmodekey">false</bool>
+
     <!-- Whether FIRa CCC capability UCI Specification applied or not.
     If enabled, FIRa CCC capability UCI Specification used -->
     <bool name = "fira_supported_extension_ccc">false</bool>
+
+    <!-- In order to ensure UWB ranging performance and best possible user experience for use cases
+    such as Passive Entry as defined in the CCC specification, devices must implement accurate
+    timesync. Based on the UWB_Device_Time and UWB_Device_Time_Uncertainty sent within the latest
+    Time_Sync message to the vehicle, the UWB_Time0 sent with the Ranging Session Setup Response
+    (RSS-RS) or RR-RS or CRR-RS should correspond to the actual moment in time the first UWB
+    pre-poll packet is received by the vehicle ± UWB_Device_Time_Uncertainty everytime.
+
+    It is highly recommended to keep the uncertainty as low as possible, preferably under 10ms. -->
+    <bool name="timesync_accuracy_verified">false</bool>
+
+    <!-- Whether android proprietary timesync is supported,
+     ANDROID_GID (0x0c) and ANDROID_TIMESTAMP_ANCHOR_TO_UWBS(0x03)-->
+    <bool name = "android_specific_timesync_supported">false</bool>
+
+    <!-- Whether AOSP timesync implementation is supported -->
+    <bool name = "aosp_timesync_supported">true</bool>
+
+    <!-- Whether clock skew measurement is available for timesync -->
+    <bool name="clock_skew_measurement_availability">false</bool>
+
+    <!-- Device with high uncertainty for timesync. 255 is max, set it to 0 if timesync is reliable.
+    Value [µsec] = 2^(timesync_uncertainty_override/8)
+    -->
+    <integer name = "timesync_uncertainty_override">255</integer>
+
+    <!-- Static offset between system time and uwb time if they are in different time domain.
+    This value will be used in case there was an error getting or for fira 1.0 devices which does
+    not support uci query uwb timestamp -->
+    <integer name = "timesync_static_device_offset_us">-36000</integer>
+
+    <!-- Max clock skew ppm -->
+    <integer name = "timesync_clock_skew_ppm">100</integer>
+
+    <!-- Uncertainty in Bluetooth HAL's system time calculation in microseconds -->
+    <integer name= "timesync_ble_time_uncertainty_us">1000</integer>
+    <!-- Whether Uncertainty in Bluetooth HAL's system time calculation in microseconds is
+    included for android specific timesync -->
+    <bool name= "timesync_ble_uncertainty_included">true</bool>
     <!-- ===== End of UWB stack overlay definitions ===== -->
 
     <!-- ===== Start of ranging stack overlay definitions ===== -->
@@ -257,9 +299,11 @@
      of technology in device specific overlay.-->
     <string-array name="technology_preference_list">
         <item>UWB</item>
+        <item>WIFI_PD</item>
         <item>CS</item>
         <item>RTT</item>
         <item>RSSI</item>
+        <item>LOCATION</item>
         <!--item>RTT_STATION</item-->
     </string-array>
 

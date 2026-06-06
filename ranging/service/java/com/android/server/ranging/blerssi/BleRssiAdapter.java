@@ -19,7 +19,8 @@ package com.android.server.ranging.blerssi;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_FREQUENT;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_INFREQUENT;
 
-import static com.android.server.ranging.RangingUtils.convertBluetoothReasonCode;
+import static com.android.server.ranging.common.RangingUtils.InternalReason.INTERNAL_ERROR;
+import static com.android.server.ranging.common.RangingUtils.convertBluetoothReasonCode;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -48,13 +49,14 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.ranging.RangingAdapter;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
-import com.android.server.ranging.RangingUtils;
-import com.android.server.ranging.RangingUtils.InternalReason;
-import com.android.server.ranging.RangingUtils.StateMachine;
-import com.android.server.ranging.session.RangingSessionConfig;
-import com.android.server.ranging.util.DataNotificationManager;
+import com.android.server.ranging.common.DataNotificationManager;
+import com.android.server.ranging.common.RangingUtils;
+import com.android.server.ranging.common.RangingUtils.InternalReason;
+import com.android.server.ranging.common.StateMachine;
+import com.android.server.ranging.session.ConfigurationManager;
 
 import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.Iterables;
 
 import java.util.concurrent.Executors;
 
@@ -66,8 +68,9 @@ public class BleRssiAdapter implements RangingAdapter {
     private final RangingInjector mRangingInjector;
     private final BluetoothAdapter mBluetoothAdapter;
     private final StateMachine<State> mStateMachine;
+    private final Object mLock;
     private Callback mCallbacks;
-    private BluetoothDevice mDeviceFromPeerBluetoothAddress;
+    private BluetoothDevice mPeerBluetoothDevice;
     private RangingDevice mRangingDevice;
     private DistanceMeasurementSession mSession;
     private BleRssiConfig mConfig;
@@ -80,14 +83,15 @@ public class BleRssiAdapter implements RangingAdapter {
 
     private final AlarmManager.OnAlarmListener mMeasurementLimitListener;
 
-    public BleRssiAdapter(@NonNull Context context, RangingInjector rangingInjector) {
-        if (!RangingTechnology.RSSI.isSupported(context)) {
+    public BleRssiAdapter(@NonNull Context context, RangingInjector rangingInjector, Object lock) {
+        if (!RangingTechnology.RSSI.isSupported(context, rangingInjector)) {
             throw new IllegalArgumentException("BT_RSSI system feature not found.");
         }
         mContext = context;
         mRangingInjector = rangingInjector;
         mBluetoothAdapter = context.getSystemService(BluetoothManager.class).getAdapter();
-        mStateMachine = new StateMachine<>(State.STOPPED);
+        mStateMachine = new StateMachine<>(State.STOPPED, lock);
+        mLock = lock;
         mCallbacks = null;
         mSession = null;
         mConfig = null;
@@ -118,7 +122,7 @@ public class BleRssiAdapter implements RangingAdapter {
 
     @Override
     public void start(
-            @NonNull RangingSessionConfig.TechnologyConfig config,
+            @NonNull ConfigurationManager.TechnologyConfig config,
             @Nullable AttributionSource nonPrivilegedAttributionSource,
             @NonNull Callback callback
     ) {
@@ -129,41 +133,44 @@ public class BleRssiAdapter implements RangingAdapter {
                 mNonPrivilegedAttributionSource.getUid(),
                 mNonPrivilegedAttributionSource.getPackageName())) {
             Log.w(TAG, "Background ranging is not supported");
-            closeForReason(InternalReason.BACKGROUND_RANGING_POLICY);
+            mCallbacks.onClosed(InternalReason.BACKGROUND_RANGING_POLICY);
             return;
         }
         if (!(config instanceof BleRssiConfig bleRssiConfig)) {
             Log.w(TAG, "Tried to start adapter with invalid ranging parameters");
-            closeForReason(InternalReason.INTERNAL_ERROR);
+            mCallbacks.onClosed(INTERNAL_ERROR);
             return;
         }
+        RangingDevice peerDevice = Iterables.getOnlyElement(bleRssiConfig.getPeerDevices());
         BleRssiRangingParams bleRssiRangingParams = bleRssiConfig.getRangingParams();
-        if ((bleRssiConfig.getPeerDevice() == null)
-                || (bleRssiRangingParams.getPeerBluetoothAddress() == null)) {
-            Log.e(TAG, "Peer device is null");
-            closeForReason(InternalReason.INTERNAL_ERROR);
-            return;
-        }
         if (mBluetoothAdapter.getState() == BluetoothAdapter.STATE_OFF) {
             Log.e(TAG, "Failed to start ranging, Bluetooth is turned off!");
-            closeForReason(InternalReason.UNSUPPORTED);
+            mCallbacks.onClosed(InternalReason.UNSUPPORTED);
             return;
         }
         if (!mStateMachine.transition(State.STOPPED, State.STARTED)) {
             Log.v(TAG, "Attempted to start adapter when it was already started");
-            closeForReason(InternalReason.INTERNAL_ERROR);
+            mCallbacks.onClosed(InternalReason.INTERNAL_ERROR);
             return;
         }
 
         mConfig = bleRssiConfig;
-        mRangingDevice = bleRssiConfig.getPeerDevice();
-        mDeviceFromPeerBluetoothAddress =
-                mBluetoothAdapter.getRemoteDevice(bleRssiRangingParams.getPeerBluetoothAddress());
+        mRangingDevice = peerDevice;
+        if (bleRssiConfig.getPeerBluetoothDevice() != null) {
+            mPeerBluetoothDevice = bleRssiConfig.getPeerBluetoothDevice();
+            Log.v(TAG,
+                    "BluetoothDevice is provided. Using it instead of the address.");
+        } else {
+            mPeerBluetoothDevice =
+                    mBluetoothAdapter.getRemoteDevice(
+                            bleRssiRangingParams.getPeerBluetoothAddress());
+            Log.v(TAG, "BluetoothDevice not provided, using provided BLE address");
+        }
         DistanceMeasurementManager distanceMeasurementManager =
                 mBluetoothAdapter.getDistanceMeasurementManager();
 
         DistanceMeasurementParams params =
-                new DistanceMeasurementParams.Builder(mDeviceFromPeerBluetoothAddress)
+                new DistanceMeasurementParams.Builder(mPeerBluetoothDevice)
                         .setDurationSeconds(DistanceMeasurementParams.getDefaultDurationSeconds())
                         .setFrequency(getBleRssiFrequency(
                                 bleRssiConfig.getRangingParams().getRangingUpdateRate()))
@@ -182,7 +189,7 @@ public class BleRssiAdapter implements RangingAdapter {
             return;
         }
         // Added callback here to be consistent with other ranging technology.
-        mCallbacks.onStarted(ImmutableSet.of(bleRssiConfig.getPeerDevice()));
+        mCallbacks.onStarted(bleRssiConfig.getPeerDevices());
         if (mConfig.getSessionConfig().getRangingMeasurementsLimit() > 0) {
             RangingUtils.setMeasurementsLimitTimeout(
                     mAlarmManager,
@@ -312,7 +319,7 @@ public class BleRssiAdapter implements RangingAdapter {
                                 .build());
                     }
 
-                    synchronized (mStateMachine) {
+                    synchronized (mLock) {
                         if (mStateMachine.getState() == State.STARTED) {
                             mCallbacks.onRangingData(mRangingDevice, dataBuilder.build());
                         }

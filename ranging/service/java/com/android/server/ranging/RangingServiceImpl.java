@@ -27,6 +27,7 @@ import android.os.RemoteException;
 import android.ranging.IRangingAdapter;
 import android.ranging.IRangingCallbacks;
 import android.ranging.IRangingCapabilitiesCallback;
+import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.RangingPreference;
 import android.ranging.SessionHandle;
@@ -37,6 +38,7 @@ import android.ranging.raw.RawResponderRangingConfig;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
+import java.util.List;
 
 public class RangingServiceImpl extends IRangingAdapter.Stub {
 
@@ -88,6 +90,13 @@ public class RangingServiceImpl extends IRangingAdapter.Stub {
     }
 
     @Override
+    public void updateRangingRoundsDtTag(SessionHandle sessionHandle, byte[] rangingRoundIndexes) {
+        enforceRangingPermission();
+        mRangingInjector.getRangingServiceManager().updateRangingRoundsDtTag(sessionHandle,
+                rangingRoundIndexes);
+    }
+
+    @Override
     public void addRawDevice(SessionHandle sessionHandle, RawResponderRangingConfig rangingParams) {
         enforceRangingPermission();
         mRangingInjector.getRangingServiceManager().addRawPeer(sessionHandle, rangingParams);
@@ -113,28 +122,55 @@ public class RangingServiceImpl extends IRangingAdapter.Stub {
 
     @Override
     public void oobDataReceived(OobHandle oobHandle, byte[] data) {
-        mRangingInjector.getRangingServiceManager().oobDataReceived(oobHandle, data);
+        enforceRangingPermission();
+        final long identity = Binder.clearCallingIdentity();
+        try {
+            mRangingInjector.getRangingServiceManager().oobDataReceived(oobHandle, data);
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
     }
 
     @Override
     public void deviceOobDisconnected(OobHandle oobHandle) {
+        enforceRangingPermission();
         mRangingInjector.getRangingServiceManager().deviceOobDisconnected(oobHandle);
     }
 
     @Override
     public void deviceOobReconnected(OobHandle oobHandle) {
+        enforceRangingPermission();
         mRangingInjector.getRangingServiceManager().deviceOobReconnected(oobHandle);
     }
 
     @Override
     public void deviceOobClosed(OobHandle oobHandle) {
+        enforceRangingPermission();
         mRangingInjector.getRangingServiceManager().deviceOobClosed(oobHandle);
     }
 
     @Override
     public void registerOobSendDataListener(IOobSendDataListener oobSendDataListener) {
+        enforceRangingPermission();
         mRangingInjector.getRangingServiceManager().registerOobSendDataListener(
                 oobSendDataListener);
+    }
+
+    @Override
+    public void updateForegroundStateForTesting(SessionHandle sessionHandle,
+            boolean appInForeground) {
+        enforceRangingPermission();
+        mRangingInjector
+                .getRangingServiceManager()
+                .updateForegroundStateForTesting(sessionHandle, appInForeground);
+    }
+
+    @Override
+    public void injectDataForTesting(SessionHandle sessionHandle, RangingDevice rangingDevice,
+            List<RangingData> rangingData) {
+        enforceRangingPermission();
+        mRangingInjector.getRangingServiceManager().injectDataForTesting(
+                sessionHandle, rangingDevice, rangingData);
     }
 
     private void enforceRangingPermission() {

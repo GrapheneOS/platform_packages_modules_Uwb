@@ -42,9 +42,11 @@ public class OobBleServer implements TransportHandle {
     private final BluetoothAdapter mBluetoothAdapter;
     private final OobBleServerThread mOobBleServerThread;
     private CountDownLatch mSocketCountDownLatch = new CountDownLatch(1);
+    private final CountDownLatch mCallbackRegisteredLatch = new CountDownLatch(1);
     private BluetoothSocket mSocket;
     private ReceiveCallback mReceiveCallback;
     private Executor mReceiveExecutor;
+    private OobBleServerConnectionThread mConnectionThread;
 
     public OobBleServer(
             Context context, BleConnection bleConnection,
@@ -62,6 +64,7 @@ public class OobBleServer implements TransportHandle {
     public void sendData(byte[] data) {
         try {
             mSocket.getOutputStream().write(data);
+            mSocket.getOutputStream().flush();
         } catch (IOException e) {
             printLog("Failed to send data " + e);
             mReceiveExecutor.execute(() -> {
@@ -74,6 +77,7 @@ public class OobBleServer implements TransportHandle {
     public void registerReceiveCallback(Executor executor, ReceiveCallback callback) {
         mReceiveExecutor = executor;
         mReceiveCallback = callback;
+        mCallbackRegisteredLatch.countDown();
     }
 
     public boolean waitForSocketCreation() {
@@ -90,14 +94,18 @@ public class OobBleServer implements TransportHandle {
 
     public class OobBleServerThread extends Thread {
         private BluetoothServerSocket mServerSocket;
-        private OobBleServerConnectionThread mOobBleServerConnectionThread;
 
         @Override
         public void run() {
             while (!isInterrupted()) {
                 try {
-                    mServerSocket =
-                        OobBleServer.this.mBluetoothAdapter.listenUsingInsecureL2capChannel();
+                    if (mBleConnection instanceof BleConnectionPeripheralViewModel) {
+                        mServerSocket = ((BleConnectionPeripheralViewModel) mBleConnection).getServerSocket();
+                    }
+                    if (mServerSocket == null) {
+                        mServerSocket =
+                            OobBleServer.this.mBluetoothAdapter.listenUsingInsecureL2capChannel();
+                    }
                     printLog("Listening on l2cap socket for "
                             + OobBleServer.this.mBluetoothDevice.getAddress()
                             + " on "
@@ -105,18 +113,21 @@ public class OobBleServer implements TransportHandle {
                     mBleConnection.notifyPsm(mServerSocket.getPsm());
                     BluetoothSocket socket = mServerSocket.accept();
                     printLog("Accepted connection from " + socket.getRemoteDevice().getAddress());
-                    if (OobBleServer.this.mBluetoothDevice.equals(socket.getRemoteDevice())) {
-                        mOobBleServerConnectionThread = new OobBleServerConnectionThread(socket);
-                        mOobBleServerConnectionThread.start();
-                        mSocketCountDownLatch.countDown();
-                    }
+                    // Bypassed BluetoothDevice address check to support LE randomized addresses alignment
+                    mConnectionThread = new OobBleServerConnectionThread(socket);
+                    mConnectionThread.start();
+                    mSocketCountDownLatch.countDown();
+                    break;
                 } catch (IOException e) {
                     printLog("Failed to accept connection " + e);
                     return;
                 }
             }
-            printLog("Server thread interrupted");
-            if (mOobBleServerConnectionThread != null) mOobBleServerConnectionThread.interrupt();
+            if (isInterrupted()) {
+                printLog("Server thread interrupted before connection");
+            } else {
+                printLog("Server thread finished listening (peer connected)");
+            }
         }
     }
 
@@ -129,6 +140,12 @@ public class OobBleServer implements TransportHandle {
 
         @Override
         public void run() {
+            try {
+                mCallbackRegisteredLatch.await();
+            } catch (InterruptedException e) {
+                printLog("Interrupted waiting for callback registration " + e);
+                return;
+            }
             while (!isInterrupted()) {
                 try {
                     byte[] data = new byte[MAX_DATA_SIZE];
@@ -141,6 +158,7 @@ public class OobBleServer implements TransportHandle {
                     }
                 } catch (IOException e) {
                     printLog("Failed to read data " + e);
+                    break;
                 }
             }
             printLog("Server connection thread interrupted");
@@ -158,6 +176,9 @@ public class OobBleServer implements TransportHandle {
     @Override
     public void close() {
         mOobBleServerThread.interrupt();
+        if (mConnectionThread != null) {
+            mConnectionThread.interrupt();
+        }
     }
 
     private void printLog(String log) {

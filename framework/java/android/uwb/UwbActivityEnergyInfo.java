@@ -17,6 +17,7 @@
 package android.uwb;
 
 import android.annotation.ElapsedRealtimeLong;
+import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -31,7 +32,6 @@ import java.util.Objects;
  * Record of energy and activity information from controller and
  * underlying Uwb stack state. Timestamp the record with elapsed
  * real-time.
- * @hide
  */
 @SystemApi
 public final class UwbActivityEnergyInfo implements Parcelable {
@@ -57,9 +57,7 @@ public final class UwbActivityEnergyInfo implements Parcelable {
         mControllerWakeCount = wakeCount;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(@Nullable Object obj) {
         if (this == obj) {
@@ -78,9 +76,7 @@ public final class UwbActivityEnergyInfo implements Parcelable {
         return false;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mTimeSinceBootMillis, mStackState, mControllerTxDurationMillis,

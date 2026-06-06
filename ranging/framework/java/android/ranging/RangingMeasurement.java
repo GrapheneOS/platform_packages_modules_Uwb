@@ -18,8 +18,10 @@ package android.ranging;
 
 import android.annotation.FlaggedApi;
 import android.annotation.FloatRange;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
+import android.annotation.TestApi;
 import android.os.Parcel;
 import android.os.Parcelable;
 
@@ -37,9 +39,7 @@ import java.lang.annotation.RetentionPolicy;
 @FlaggedApi(Flags.FLAG_RANGING_STACK_ENABLED)
 public final class RangingMeasurement implements Parcelable {
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             CONFIDENCE_LOW,
@@ -119,8 +119,8 @@ public final class RangingMeasurement implements Parcelable {
      * Check if the measurement has a reported raw confidence value.
      *
      * @return True if a floating-point confidence is part of this measurement, false if it is not.
-     * @hide
      */
+    @Hide
     public boolean hasRawConfidence() {
         return !Double.isNaN(mRawConfidence);
     }
@@ -129,8 +129,8 @@ public final class RangingMeasurement implements Parcelable {
      * Get the raw confidence value of this measurement.
      *
      * @return The confidence as a floating-point value in [0, 1], or NaN if it was not set.
-     * @hide
      */
+    @Hide
     public double getRawConfidence() {
         return mRawConfidence;
     }
@@ -139,8 +139,8 @@ public final class RangingMeasurement implements Parcelable {
      * Check if the measurement has a reported error value.
 
      * @return True if an error value was record as part of this measurement, false if it was not.
-     * @hide
      */
+    @Hide
     public boolean hasError() {
         return !Double.isNaN(mError);
     }
@@ -153,8 +153,8 @@ public final class RangingMeasurement implements Parcelable {
      *     <li>Returned value will be positive if it exists</li>
      * </ul>
      * @return The error, or NaN if it was not set.
-     * @hide
      */
+    @Hide
     public double getError() {
         return mError;
     }
@@ -174,9 +174,8 @@ public final class RangingMeasurement implements Parcelable {
 
     /**
      * A builder class for creating instances of {@link RangingMeasurement}.
-     *
-     * @hide
      */
+    @TestApi
     public static final class Builder {
         private double mMeasurement = Double.NaN;
         @Confidence private int mConfidence = CONFIDENCE_MEDIUM;
@@ -215,8 +214,8 @@ public final class RangingMeasurement implements Parcelable {
          * @return This {@link Builder} instance.
          * @throws IllegalArgumentException if the provided {@param confidence} is not in
          *                                  [0.0, 1.0].
-         * @hide
          */
+        @Hide
         @NonNull
         public Builder setRawConfidence(@FloatRange(from = 0.0, to = 1.0) double confidence) {
             if (confidence < 0.0 || confidence > 1.0) {
@@ -237,8 +236,8 @@ public final class RangingMeasurement implements Parcelable {
          * @param error The error.
          * @return This {@link Builder} instance.
          * @throws IllegalArgumentException if the provided value is not positive.
-         * @hide
          */
+        @Hide
         @NonNull
         public Builder setError(double error) {
             if (error < 0) {

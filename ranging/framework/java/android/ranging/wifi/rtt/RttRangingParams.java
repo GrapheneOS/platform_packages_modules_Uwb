@@ -17,6 +17,7 @@
 package android.ranging.wifi.rtt;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.os.Parcel;
@@ -227,9 +228,7 @@ public final class RttRangingParams implements Parcelable {
                 + " }";
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -240,9 +239,7 @@ public final class RttRangingParams implements Parcelable {
                 && Objects.deepEquals(mMatchFilter, that.mMatchFilter);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mServiceName, Arrays.hashCode(mMatchFilter), mRangingUpdateRate,

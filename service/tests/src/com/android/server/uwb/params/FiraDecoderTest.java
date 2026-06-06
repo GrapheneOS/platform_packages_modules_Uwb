@@ -27,7 +27,8 @@ import static com.google.uwb.support.fira.FiraParams.DeviceRoleCapabilityFlag.HA
 import static com.google.uwb.support.fira.FiraParams.DeviceRoleCapabilityFlag.HAS_CONTROLLER_INITIATOR_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.DeviceRoleCapabilityFlag.HAS_CONTROLLER_RESPONDER_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.DeviceRoleCapabilityFlag.HAS_DT_TAG_SUPPORT;
-import static com.google.uwb.support.fira.FiraParams.KEY_LENGTH_256_BITS_SUPPORTED;
+import static com.google.uwb.support.fira.FiraParams.KEY_LENGTH_256_BITS_DYNAMIC_STS;
+import static com.google.uwb.support.fira.FiraParams.MultiNodeCapabilityFlag.HAS_ONE_TO_MANY_DATA_TRANSFER_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.MultiNodeCapabilityFlag.HAS_ONE_TO_MANY_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.MultiNodeCapabilityFlag.HAS_UNICAST_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.PROTOCOL_VERSION_1_1;
@@ -39,12 +40,16 @@ import static com.google.uwb.support.fira.FiraParams.PsduDataRateCapabilityFlag.
 import static com.google.uwb.support.fira.FiraParams.PsduDataRateCapabilityFlag.HAS_6M81_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.PsduDataRateCapabilityFlag.HAS_7M80_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.RANGING_DEVICE_TYPE_CONTROLLER;
+import static com.google.uwb.support.fira.FiraParams.RangingRoundCapabilityFlag.HAS_ADS_TWR_SUPPORT;
+import static com.google.uwb.support.fira.FiraParams.RangingRoundCapabilityFlag.HAS_ALIRO_DS_TWR_DEFERRED_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.RangingRoundCapabilityFlag.HAS_DATA_TRANSFER_SUPPORT;
+import static com.google.uwb.support.fira.FiraParams.RangingRoundCapabilityFlag.HAS_DS_TWR_NON_DEFERRED_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.RangingRoundCapabilityFlag.HAS_DS_TWR_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.RangingRoundCapabilityFlag.HAS_ESS_TWR_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.RangingRoundCapabilityFlag.HAS_OWR_AOA_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.RangingRoundCapabilityFlag.HAS_OWR_DL_TDOA_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.RangingRoundCapabilityFlag.HAS_OWR_UL_TDOA_SUPPORT;
+import static com.google.uwb.support.fira.FiraParams.RangingRoundCapabilityFlag.HAS_SS_TWR_NON_DEFERRED_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.RangingRoundCapabilityFlag.HAS_SS_TWR_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.RframeCapabilityFlag.HAS_SP0_RFRAME_SUPPORT;
 import static com.google.uwb.support.fira.FiraParams.RframeCapabilityFlag.HAS_SP1_RFRAME_SUPPORT;
@@ -54,7 +59,6 @@ import static com.google.uwb.support.fira.FiraParams.StsCapabilityFlag.HAS_STATI
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.mockito.Mockito.when;
 
 import android.platform.test.annotations.Presubmit;
 
@@ -63,7 +67,6 @@ import androidx.test.runner.AndroidJUnit4;
 
 import com.android.server.uwb.UwbInjector;
 import com.android.server.uwb.util.UwbUtil;
-import com.android.uwb.flags.FeatureFlags;
 
 import com.google.uwb.support.fira.FiraParams;
 import com.google.uwb.support.fira.FiraParams.BprfParameterSetCapabilityFlag;
@@ -125,9 +128,9 @@ public class FiraDecoderTest {
                     + "030401050103" // Mac version
                     + "040101" // Device type
                     + "05020301" // Device roles
-                    + "0602FF02" // Ranging method
+                    + "0602FF0B" // Ranging method
                     + "070103" // STS config
-                    + "080103" // Multi node modes
+                    + "080107" // Multi node modes
                     + "090100" // Ranging time struct
                     + "0A0100" // Scheduled mode
                     + "0B0100" // Hopping mode
@@ -147,28 +150,26 @@ public class FiraDecoderTest {
                     + "1A0100" //Psdu length support
                     + "1B020D55"  // Logical link capability
                     + "1C0101"  // Bypass logical link mode support
+                    + "1D020000" // Minimum slot duration support
+                    + "1E0110" //fira logical link version
                     + "E30101"
                     + "E40401010101"
                     + "E50403000000"
                     + "E601FF"
                     + "E70101"
-                    + "E80401010101"
                     + "E90401000000";
     private static final byte[] TEST_FIRA_SPECIFICATION_TLV_DATA_VER_2 =
             UwbUtil.getByteArray(TEST_FIRA_SPECIFICATION_TLV_STRING_VER_2);
-    public static final int TEST_FIRA_SPECIFICATION_TLV_NUM_PARAMS_VER_2 = 35;
+    public static final int TEST_FIRA_SPECIFICATION_TLV_NUM_PARAMS_VER_2 = 36;
 
     private FiraDecoder mFiraDecoder;
 
     @Mock
     private UwbInjector mUwbInjector;
-    @Mock private FeatureFlags mFeatureFlags;
 
     @Before
     public void setUp() throws Exception {
         MockitoAnnotations.initMocks(this);
-
-        when(mUwbInjector.getFeatureFlags()).thenReturn(mFeatureFlags);
 
         mFiraDecoder = new FiraDecoder(mUwbInjector);
     }
@@ -194,14 +195,17 @@ public class FiraDecoderTest {
         assertThat(firaSpecificationParams.getRangingRoundCapabilities()).isEqualTo(
                 EnumSet.of(HAS_DS_TWR_SUPPORT, HAS_SS_TWR_SUPPORT, HAS_OWR_UL_TDOA_SUPPORT,
                         HAS_OWR_DL_TDOA_SUPPORT, HAS_OWR_AOA_SUPPORT, HAS_ESS_TWR_SUPPORT,
-                        HAS_DATA_TRANSFER_SUPPORT));
+                        HAS_ADS_TWR_SUPPORT, HAS_DATA_TRANSFER_SUPPORT,
+                        HAS_ALIRO_DS_TWR_DEFERRED_SUPPORT, HAS_SS_TWR_NON_DEFERRED_SUPPORT,
+                        HAS_DS_TWR_NON_DEFERRED_SUPPORT));
         assertThat(firaSpecificationParams.hasNonDeferredModeSupport()).isTrue();
 
         assertThat(firaSpecificationParams.getStsCapabilities()).isEqualTo(
                 EnumSet.of(HAS_STATIC_STS_SUPPORT, HAS_DYNAMIC_STS_SUPPORT));
 
         assertThat(firaSpecificationParams.getMultiNodeCapabilities()).isEqualTo(
-                EnumSet.of(HAS_ONE_TO_MANY_SUPPORT, HAS_UNICAST_SUPPORT));
+                EnumSet.of(HAS_ONE_TO_MANY_SUPPORT, HAS_UNICAST_SUPPORT,
+                        HAS_ONE_TO_MANY_DATA_TRANSFER_SUPPORT));
 
         assertThat(firaSpecificationParams.hasBlockStridingSupport()).isEqualTo(true);
 
@@ -239,7 +243,8 @@ public class FiraDecoderTest {
 
         assertEquals(firaSpecificationParams.getDeviceType(), RANGING_DEVICE_TYPE_CONTROLLER);
         assertFalse(firaSpecificationParams.hasSuspendRangingSupport());
-        assertEquals(firaSpecificationParams.getSessionKeyLength(), KEY_LENGTH_256_BITS_SUPPORTED);
+        assertEquals(firaSpecificationParams.getSessionKeyLength(),
+                KEY_LENGTH_256_BITS_DYNAMIC_STS);
         assertEquals(firaSpecificationParams.getDtTagMaxActiveRr(), 16);
         assertThat(firaSpecificationParams.hasLogicalLinkSupport()).isTrue();
         assertThat(firaSpecificationParams.hasLogicalLinkAggregatedFrameSupport()).isFalse();
@@ -248,6 +253,9 @@ public class FiraDecoderTest {
         assertEquals(firaSpecificationParams.getMaxLogicalLinkSupported(), 5);
         assertEquals(firaSpecificationParams.getMaxLogicalLinkSupportPerSession(), 5);
         assertThat(firaSpecificationParams.hasLogicalLinkBypassModeSupport()).isTrue();
+        assertEquals(firaSpecificationParams.getMinSlotDurationUs(), 0);
+        assertEquals(firaSpecificationParams.getFiraLogicalLinkVersionSupported(),
+                FiraSpecificationParams.DEFAULT_LOGICAL_LINK_VERSION);
     }
 
     @Test
@@ -276,7 +284,6 @@ public class FiraDecoderTest {
                 .getParams(tlvDecoderBuffer, FiraSpecificationParams.class, PROTOCOL_VERSION_2_0);
         verifyFiraSpecificationVersion2(firaSpecificationParams);
     }
-
 
     public static void verifyFiraSpecificationVersion1(
             FiraSpecificationParams firaSpecificationParams) {

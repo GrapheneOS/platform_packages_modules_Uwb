@@ -22,6 +22,8 @@ import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_INFREQUENT;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_NORMAL;
 
 import android.annotation.NonNull;
+import android.annotation.Nullable;
+import android.bluetooth.BluetoothDevice;
 import android.ranging.RangingDevice;
 import android.ranging.RangingPreference;
 import android.ranging.SessionConfig;
@@ -29,9 +31,10 @@ import android.ranging.ble.cs.BleCsRangingParams;
 import android.ranging.raw.RawRangingDevice;
 
 import com.android.server.ranging.RangingTechnology;
-import com.android.server.ranging.session.RangingSessionConfig.UnicastTechnologyConfig;
+import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
 
 import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 
 import java.time.Duration;
 import java.util.Objects;
@@ -40,7 +43,7 @@ import java.util.Objects;
  * Only the CS initiator needs to be configured. The responder does not need to call into any API
  * and therefore has no configuration or adapter.
  */
-public class CsConfig implements UnicastTechnologyConfig {
+public class CsConfig implements TechnologyConfig {
     private static final String TAG = CsConfig.class.getSimpleName();
 
     // TODO(390665219): Update this once we decide on a set of measurement intervals for channel
@@ -53,16 +56,18 @@ public class CsConfig implements UnicastTechnologyConfig {
 
     private final SessionConfig mSessionConfig;
     private final BleCsRangingParams mRangingParams;
-
     private final RangingDevice mPeerDevice;
+    private final BluetoothDevice mPeerBluetoothDevice;
 
     public CsConfig(
             BleCsRangingParams bleCsRangingParams,
             SessionConfig sessionConfig,
-            @NonNull RangingDevice peerDevice) {
+            @NonNull RangingDevice peerDevice,
+            @Nullable BluetoothDevice peerBluetoothDevice) {
         mRangingParams = bleCsRangingParams;
         mSessionConfig = sessionConfig;
         mPeerDevice = peerDevice;
+        mPeerBluetoothDevice = peerBluetoothDevice;
     }
 
     @Override
@@ -79,13 +84,27 @@ public class CsConfig implements UnicastTechnologyConfig {
     }
 
     @Override
+    public Duration getRangingInterval() {
+        return switch (getRangingParams().getRangingUpdateRate()) {
+            case UPDATE_RATE_NORMAL -> Duration.ofMillis(200);
+            case UPDATE_RATE_INFREQUENT -> Duration.ofSeconds(5);
+            case UPDATE_RATE_FREQUENT -> Duration.ofMillis(100);
+            default -> throw new IllegalStateException("Unknown update rate");
+        };
+    }
+
+    @Override
     public @RangingPreference.DeviceRole int getDeviceRole() {
         return DEVICE_ROLE_INITIATOR;
     }
 
     @Override
-    public @NonNull RangingDevice getPeerDevice() {
-        return mPeerDevice;
+    public @NonNull ImmutableSet<RangingDevice> getPeerDevices() {
+        return ImmutableSet.of(mPeerDevice);
+    }
+
+    public @Nullable BluetoothDevice getPeerBluetoothDevice() {
+        return mPeerBluetoothDevice;
     }
 
     @Override
@@ -97,6 +116,8 @@ public class CsConfig implements UnicastTechnologyConfig {
                 + mRangingParams
                 + ", mPeerDevice="
                 + mPeerDevice
+                + ", mPeerBluetoothDevice="
+                + mPeerBluetoothDevice
                 + " }";
     }
 

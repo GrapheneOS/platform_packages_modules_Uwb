@@ -1,4 +1,5 @@
-// Signature format: 2.0
+// Signature format: 6.0
+// - style=java
 package android.uwb {
 
   public final class AngleMeasurement implements android.os.Parcelable {
@@ -48,6 +49,8 @@ package android.uwb {
     method public int getLinkTimeout();
     method public int getMaxLinkLayerPduSize();
     method public int getMaxLinkLayerSduSize();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public int getMaxReceiveSduSize();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public int getMaxTransmitSduSize();
     method public int getReceiveWindowSize();
     method public int getRepeatCountMax();
     method public int getSourcePort();
@@ -65,6 +68,7 @@ package android.uwb {
     field public static final int CONTROL_FIELD_LINK_TIMEOUT = 32; // 0x20
     field public static final int CONTROL_FIELD_MAX_LL_PDU_SIZE = 2; // 0x2
     field public static final int CONTROL_FIELD_MAX_LL_SDU_SIZE = 1; // 0x1
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int CONTROL_FIELD_MAX_TRANSCEIVE_LL_SDU_SIZE = 128; // 0x80
     field public static final int CONTROL_FIELD_PORT = 64; // 0x40
     field public static final int CONTROL_FIELD_RECEIVE_WINDOW_SIZE = 8; // 0x8
     field public static final int CONTROL_FIELD_REPEAT_COUNT_MAX = 16; // 0x10
@@ -72,13 +76,14 @@ package android.uwb {
     field @NonNull public static final android.os.Parcelable.Creator<android.uwb.LogicalLinkConnectionParams> CREATOR;
   }
 
-  public static final class LogicalLinkConnectionParams.Builder {
+  @FlaggedApi("com.android.uwb.flags.uwb_fira_3_0_25q4") public static final class LogicalLinkConnectionParams.Builder {
     ctor public LogicalLinkConnectionParams.Builder(int, int);
     method @NonNull public android.uwb.LogicalLinkConnectionParams build();
     method @NonNull public android.uwb.LogicalLinkConnectionParams.Builder setDestinationPort(int);
     method @NonNull public android.uwb.LogicalLinkConnectionParams.Builder setLinkTimeout(int);
     method @NonNull public android.uwb.LogicalLinkConnectionParams.Builder setMaxLinkLayerPduSize(int);
     method @NonNull public android.uwb.LogicalLinkConnectionParams.Builder setMaxLinkLayerSduSize(int);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @NonNull public android.uwb.LogicalLinkConnectionParams.Builder setMaxTransceiveSduSize(@IntRange(from=0) int);
     method @NonNull public android.uwb.LogicalLinkConnectionParams.Builder setReceiveWindowSize(int);
     method @NonNull public android.uwb.LogicalLinkConnectionParams.Builder setRepeatCountMax(int);
     method @NonNull public android.uwb.LogicalLinkConnectionParams.Builder setSourcePort(int);
@@ -89,14 +94,19 @@ package android.uwb {
     method public int describeContents();
     method public int getConnectId();
     method public int getLinkLayerModeSelector();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public int getMaxReceiveSduSize();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public int getMaxSduSizeLength();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public int getMaxTransmitSduSize();
     method @NonNull public android.uwb.UwbAddress getSourceAddress();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.uwb.LogicalLinkConnectionRequest> CREATOR;
   }
 
-  public static final class LogicalLinkConnectionRequest.Builder {
+  @FlaggedApi("com.android.uwb.flags.uwb_fira_3_0_25q4") public static final class LogicalLinkConnectionRequest.Builder {
     ctor public LogicalLinkConnectionRequest.Builder(int, int, @NonNull android.uwb.UwbAddress);
     method @NonNull public android.uwb.LogicalLinkConnectionRequest build();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @NonNull public android.uwb.LogicalLinkConnectionRequest.Builder setMaxSduSizeLength(@IntRange(from=0) int);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @NonNull public android.uwb.LogicalLinkConnectionRequest.Builder setMaxSduSizeValue(@IntRange(from=0) int);
   }
 
   @FlaggedApi("com.android.uwb.flags.uwb_fira_3_0_25q4") public final class LogicalLinkCreationParams implements android.os.Parcelable {
@@ -104,6 +114,7 @@ package android.uwb {
     method @NonNull public byte[] getDestinationAddress();
     method public int getLinkLayerModeSelector();
     method public int getLogicalLinkClassLength();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public int getMaxSduSizeValue();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field public static final int CONNECT_ID_UNSPECIFIED = -1; // 0xffffffff
     field @NonNull public static final android.os.Parcelable.Creator<android.uwb.LogicalLinkCreationParams> CREATOR;
@@ -119,14 +130,31 @@ package android.uwb {
     field public static final int LOGICAL_LINK_CLOSE_REASON_TIMEOUT = 1; // 0x1
     field public static final int LOGICAL_LINK_CLOSE_REASON_TRANSMISSION_ERROR = 2; // 0x2
     field public static final int LOGICAL_LINK_CLOSE_REASON_UNKNOWN = 4; // 0x4
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int LOGICAL_LINK_CLOSE_RX_SDU_TOO_LARGE = 6; // 0x6
     field public static final int LOGICAL_LINK_STATUS_FAILED = 1; // 0x1
     field public static final int LOGICAL_LINK_STATUS_OK = 0; // 0x0
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_1024_BYTES = 7; // 0x7
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_128_BYTES = 1; // 0x1
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_1536_BYTES = 8; // 0x8
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_16384_BYTES = 12; // 0xc
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_192_BYTES = 2; // 0x2
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_2048_BYTES = 9; // 0x9
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_256_BYTES = 3; // 0x3
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_32768_BYTES = 13; // 0xd
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_384_BYTES = 4; // 0x4
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_4096_BYTES = 10; // 0xa
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_512_BYTES = 5; // 0x5
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_64_BYTES = 0; // 0x0
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_760_BYTES = 6; // 0x6
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int SDU_SIZE_8192_BYTES = 11; // 0xb
   }
 
-  public static final class LogicalLinkCreationParams.Builder {
+  @FlaggedApi("com.android.uwb.flags.uwb_fira_3_0_25q4") public static final class LogicalLinkCreationParams.Builder {
     ctor public LogicalLinkCreationParams.Builder(int, @NonNull android.uwb.UwbAddress);
     method @NonNull public android.uwb.LogicalLinkCreationParams build();
     method @NonNull public android.uwb.LogicalLinkCreationParams.Builder setLogicalLinkClassLength(int);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @NonNull public android.uwb.LogicalLinkCreationParams.Builder setMaxSduReceiveSize(int);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @NonNull public android.uwb.LogicalLinkCreationParams.Builder setMaxSduTransmitSize(int);
   }
 
   public final class RangingMeasurement implements android.os.Parcelable {
@@ -192,7 +220,7 @@ package android.uwb {
     method @NonNull public android.uwb.RangingReport build();
   }
 
-  public final class RangingSession implements java.lang.AutoCloseable {
+  public final class RangingSession implements AutoCloseable {
     method @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void addControlee(@NonNull android.os.PersistableBundle);
     method @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void close();
     method @FlaggedApi("com.android.uwb.flags.uwb_fira_3_0_25q4") @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void closeLogicalLink(int);
@@ -309,6 +337,7 @@ package android.uwb {
 
   public final class UwbManager {
     method @NonNull @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public android.os.PersistableBundle addServiceProfile(@NonNull android.os.PersistableBundle);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void clearSessions();
     method @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public long elapsedRealtimeResolutionNanos();
     method @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public long elapsedRealtimeResolutionNanos(@NonNull String);
     method public int getAdapterState();
@@ -319,6 +348,7 @@ package android.uwb {
     method @NonNull @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public String getDefaultChipId();
     method @NonNull @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public android.os.PersistableBundle getSpecificationInfo();
     method @NonNull @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public android.os.PersistableBundle getSpecificationInfo(@NonNull String);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public android.uwb.timesync.TimesyncConfig getTimesyncConfig();
     method @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void getUwbActivityEnergyInfoAsync(@NonNull java.util.concurrent.Executor, @NonNull java.util.function.Consumer<android.uwb.UwbActivityEnergyInfo>);
     method public boolean isUwbEnabled();
     method @FlaggedApi("com.android.uwb.flags.hw_state") @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public boolean isUwbHwEnableRequested();
@@ -328,7 +358,8 @@ package android.uwb {
     method public void provisionProfileAdfByScript(@NonNull android.os.PersistableBundle, @NonNull java.util.concurrent.Executor, @NonNull android.uwb.UwbManager.AdfProvisionStateCallback);
     method @FlaggedApi("com.android.uwb.flags.query_timestamp_micros") @NonNull @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public long queryUwbsTimestampMicros();
     method @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void registerAdapterStateCallback(@NonNull java.util.concurrent.Executor, @NonNull android.uwb.UwbManager.AdapterStateCallback);
-    method @FlaggedApi("com.android.uwb.flags.uwb_fira_3_0_25q4") @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void registerChannelUsageCallback(@NonNull java.util.concurrent.Executor, @NonNull java.util.function.Consumer<java.util.Set<java.lang.Integer>>);
+    method @FlaggedApi("com.android.uwb.flags.uwb_fira_3_0_25q4") @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void registerChannelUsageCallback(@NonNull java.util.concurrent.Executor, @NonNull java.util.function.Consumer<java.util.Set<Integer>>);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void registerTimesyncCallback(@NonNull java.util.concurrent.Executor, @NonNull String, int, @NonNull android.uwb.UwbManager.TimesyncCallback);
     method @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void registerUwbOemExtensionCallback(@NonNull java.util.concurrent.Executor, @NonNull android.uwb.UwbManager.UwbOemExtensionCallback);
     method @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void registerUwbVendorUciCallback(@NonNull java.util.concurrent.Executor, @NonNull android.uwb.UwbManager.UwbVendorUciCallback);
     method @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public int removeProfileAdf(@NonNull android.os.PersistableBundle);
@@ -338,7 +369,8 @@ package android.uwb {
     method @NonNull @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public int sendVendorUciMessage(int, @IntRange(from=0, to=15) int, int, @NonNull byte[]);
     method @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void setUwbEnabled(boolean);
     method @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void unregisterAdapterStateCallback(@NonNull android.uwb.UwbManager.AdapterStateCallback);
-    method @FlaggedApi("com.android.uwb.flags.uwb_fira_3_0_25q4") @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void unregisterChannelUsageCallback(@NonNull java.util.function.Consumer<java.util.Set<java.lang.Integer>>);
+    method @FlaggedApi("com.android.uwb.flags.uwb_fira_3_0_25q4") @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void unregisterChannelUsageCallback(@NonNull java.util.function.Consumer<java.util.Set<Integer>>);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void unregisterTimesyncCallback(@NonNull android.uwb.UwbManager.TimesyncCallback);
     method @RequiresPermission(android.Manifest.permission.UWB_PRIVILEGED) public void unregisterUwbOemExtensionCallback(@NonNull android.uwb.UwbManager.UwbOemExtensionCallback);
     method public void unregisterUwbVendorUciCallback(@NonNull android.uwb.UwbManager.UwbVendorUciCallback);
     field public static final int MESSAGE_TYPE_COMMAND = 1; // 0x1
@@ -388,6 +420,12 @@ package android.uwb {
     field public static final int REASON_UNKNOWN = 3; // 0x3
   }
 
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static interface UwbManager.TimesyncCallback {
+    method public void onRegistered();
+    method public void onRegisteredFailed();
+    method public void onTimesyncEvent(@NonNull android.uwb.timesync.TimesyncEvent);
+  }
+
   public static interface UwbManager.UwbOemExtensionCallback {
     method public boolean onCheckPointedTarget(@NonNull android.os.PersistableBundle);
     method public void onDeviceStatusNotificationReceived(@NonNull android.os.PersistableBundle);
@@ -399,6 +437,41 @@ package android.uwb {
   public static interface UwbManager.UwbVendorUciCallback {
     method public void onVendorUciNotification(@IntRange(from=9, to=15) int, int, @NonNull byte[]);
     method public void onVendorUciResponse(@IntRange(from=0, to=15) int, int, @NonNull byte[]);
+  }
+
+}
+
+package android.uwb.timesync {
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public final class TimesyncConfig implements android.os.Parcelable {
+    method public int describeContents();
+    method public boolean isTimesyncAccuracyVerified();
+    method public boolean isTimesyncSupported();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.uwb.timesync.TimesyncConfig> CREATOR;
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class TimesyncEvent implements android.os.Parcelable {
+    method public int describeContents();
+    method public int getAddressType();
+    method public long getDeviceTimeUncertaintyUs();
+    method public int getDirection();
+    method public int getEvent();
+    method @IntRange(from=0, to=65535) public int getEventCounter();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public int getEventStatus();
+    method @NonNull public String getMacAddress();
+    method public int getMaxClockSkewPpm();
+    method public long getUwbTimestampUs();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public boolean isClockSkewMeasurementAvailable();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field public static final int BLE_LMP_EVENT_CONNECT_IND = 0; // 0x0
+    field public static final int BLE_LMP_EVENT_LL_PHY_UPDATE_IND = 1; // 0x1
+    field @NonNull public static final android.os.Parcelable.Creator<android.uwb.timesync.TimesyncEvent> CREATOR;
+    field public static final int DIRECTION_RX = 0; // 0x0
+    field public static final int DIRECTION_TX = 1; // 0x1
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int STATUS_INTERNAL_ERROR = 2; // 0x2
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int STATUS_SUCCESS = 0; // 0x0
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int STATUS_UWB_DISABLED = 1; // 0x1
   }
 
 }

@@ -19,6 +19,7 @@ package android.ranging.uwb;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_NORMAL;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -92,9 +93,8 @@ public final class UwbRangingParams implements Parcelable {
 
     /**
      * Defines the roles that a device can assume within a UWB ranging session.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef({
@@ -150,9 +150,8 @@ public final class UwbRangingParams implements Parcelable {
 
     /**
      * Defines slot supported slot durations.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             DURATION_1_MS,
@@ -285,7 +284,6 @@ public final class UwbRangingParams implements Parcelable {
     public int getSlotDuration() {
         return mSlotDurationMillis;
     }
-
 
     /**
      * Builder class for creating instances of {@link UwbRangingParams}
@@ -448,9 +446,7 @@ public final class UwbRangingParams implements Parcelable {
                 + " }";
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -464,14 +460,42 @@ public final class UwbRangingParams implements Parcelable {
                 that.mComplexChannel) && Objects.equals(mPeerAddress, that.mPeerAddress);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mSessionId, mSubSessionId, mConfigId, mDeviceAddress,
                 Arrays.hashCode(mSessionKeyInfo), Arrays.hashCode(mSubSessionKeyInfo),
                 mComplexChannel,
                 mPeerAddress, mRangingUpdateRate, mSlotDurationMillis);
+    }
+
+    @Hide
+    public int peerIgnoringHashCode() {
+        return Objects.hash(
+                this.getSessionId(),
+                this.getSubSessionId(),
+                this.getConfigId(),
+                this.getDeviceAddress(),
+                Arrays.hashCode(this.getSessionKeyInfo()),
+                Arrays.hashCode(this.getSubSessionKeyInfo()),
+                this.getComplexChannel(),
+                this.getRangingUpdateRate(),
+                this.getSlotDuration());
+    }
+
+    @Hide
+    public boolean peerIgnoringEquals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof UwbRangingParams that)) return false;
+
+        return this.getSessionId() == that.getSessionId()
+                && this.getSubSessionId() == that.getSubSessionId()
+                && this.getConfigId() == that.getConfigId()
+                && this.getDeviceAddress().equals(that.getDeviceAddress())
+                && Arrays.equals(this.getSessionKeyInfo(), that.getSessionKeyInfo())
+                && Arrays.equals(this.getSubSessionKeyInfo(), that.getSubSessionKeyInfo())
+                && this.getComplexChannel().equals(that.getComplexChannel())
+                && this.getRangingUpdateRate() == that.getRangingUpdateRate()
+                && this.getSlotDuration() == that.getSlotDuration();
     }
 }

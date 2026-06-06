@@ -36,14 +36,17 @@ use tokio::sync::{mpsc, Mutex};
 use uwb_core::error::{Error as UwbCoreError, Result as UwbCoreResult};
 use uwb_core::params::uci_packets::SessionId;
 use uwb_core::uci::uci_hal::{UciHal, UciHalPacket};
-use uwb_uci_packets::{DeviceState, DeviceStatusNtfBuilder};
+use uwb_uci_packets::{DeviceState, DeviceStatusNtf};
 
 use crate::error::{Error, Result};
 
-fn input_uci_hal_packet<T: Into<uwb_uci_packets::UciControlPacket>>(
+fn input_uci_hal_packet<
+    E: std::fmt::Debug,
+    T: TryInto<uwb_uci_packets::UciControlPacket, Error = E>,
+>(
     builder: T,
 ) -> Vec<UciHalPacket> {
-    let packets: Vec<uwb_uci_packets::UciControlPacketHal> = builder.into().into();
+    let packets: Vec<uwb_uci_packets::UciControlPacketHal> = builder.try_into().unwrap().into();
     packets.into_iter().map(|packet| packet.encode_to_vec().unwrap()).collect()
 }
 
@@ -51,9 +54,8 @@ fn input_uci_hal_packet<T: Into<uwb_uci_packets::UciControlPacket>>(
 fn send_device_state_error_notification(
     uci_sender: &mpsc::UnboundedSender<UciHalPacket>,
 ) -> UwbCoreResult<()> {
-    let raw_message_packets = input_uci_hal_packet(DeviceStatusNtfBuilder {
-        device_state: DeviceState::DeviceStateError,
-    });
+    let raw_message_packets =
+        input_uci_hal_packet(DeviceStatusNtf { device_state: DeviceState::DeviceStateError });
     for raw_message_packet in raw_message_packets {
         if let Err(e) = uci_sender.send(raw_message_packet) {
             error!("Error sending device state error notification: {e:?}");
@@ -136,7 +138,8 @@ pub struct UciHalAndroid {
     chip_id: String,
     hal_close_result_receiver: Option<mpsc::Receiver<Result<()>>>,
     hal_death_recipient: Option<Arc<Mutex<DeathRecipient>>>,
-    hal_uci_recipient: Option<Strong<dyn IUwbChipAsync<Tokio>>>,
+    hal_uci_iuwb: Option<Strong<dyn IUwbAsync<Tokio>>>,
+    hal_uci_iuwb_chip: Option<Strong<dyn IUwbChipAsync<Tokio>>>,
 }
 
 #[allow(dead_code)]
@@ -147,7 +150,8 @@ impl UciHalAndroid {
             chip_id: chip_id.to_owned(),
             hal_close_result_receiver: None,
             hal_death_recipient: None,
-            hal_uci_recipient: None,
+            hal_uci_iuwb: None,
+            hal_uci_iuwb_chip: None,
         }
     }
 }
@@ -160,7 +164,7 @@ impl UciHal for UciHalAndroid {
         packet_sender: mpsc::UnboundedSender<UciHalPacket>,
     ) -> UwbCoreResult<()> {
         // Returns error if UciHalAndroid is already open.
-        if self.hal_uci_recipient.is_some() {
+        if self.hal_uci_iuwb_chip.is_some() {
             return Err(UwbCoreError::BadParameters);
         }
 
@@ -219,16 +223,17 @@ impl UciHal for UciHalAndroid {
             Some(Ok(())) => {
                 // Workaround while http://b/243140882 is not fixed:
                 // Send DEVICE_STATE_READY notification as chip is not sending this notification.
-                let device_ready_ntfs = input_uci_hal_packet(
-                    DeviceStatusNtfBuilder { device_state: DeviceState::DeviceStateReady }.build(),
-                );
+                let device_ready_ntfs = input_uci_hal_packet(DeviceStatusNtf {
+                    device_state: DeviceState::DeviceStateReady,
+                });
                 for device_ready_ntf in device_ready_ntfs {
                     packet_sender.send(device_ready_ntf).unwrap_or_else(|e| {
                         error!("UCI HAL: failed to send device ready notification: {e:?}");
                     });
                 }
                 // End of workaround.
-                self.hal_uci_recipient.replace(i_uwb_chip);
+                self.hal_uci_iuwb.replace(i_uwb);
+                self.hal_uci_iuwb_chip.replace(i_uwb_chip);
                 self.hal_death_recipient.replace(Arc::new(Mutex::new(bare_death_recipient)));
                 self.hal_close_result_receiver.replace(hal_close_result_receiver);
                 Ok(())
@@ -242,10 +247,13 @@ impl UciHal for UciHalAndroid {
 
     async fn close(&mut self) -> UwbCoreResult<()> {
         // Reset UciHalAndroid regardless of whether hal_close is successful or not.
-        let hal_uci_recipient = self.hal_uci_recipient.take();
+        // Release the reference to the top-level binder object i_uwb to allow the lazy HAL
+        // mechanism to stop the HAL implementation.
+        let _hal_uci_iuwb = self.hal_uci_iuwb.take();
+        let hal_uci_iuwb_chip = self.hal_uci_iuwb_chip.take();
         let _hal_death_recipient = self.hal_death_recipient.take();
         let hal_close_result_receiver = self.hal_close_result_receiver.take();
-        match hal_uci_recipient {
+        match hal_uci_iuwb_chip {
             Some(i_uwb_chip) => {
                 i_uwb_chip.close().await.map_err(|e| UwbCoreError::from(Error::from(e)))
             }
@@ -261,7 +269,7 @@ impl UciHal for UciHalAndroid {
     }
 
     async fn send_packet(&mut self, packet: UciHalPacket) -> UwbCoreResult<()> {
-        match &self.hal_uci_recipient {
+        match &self.hal_uci_iuwb_chip {
             Some(i_uwb_chip) => {
                 let bytes_written = i_uwb_chip
                     .sendUciMessage(&packet)
@@ -283,7 +291,7 @@ impl UciHal for UciHalAndroid {
     }
 
     async fn notify_session_initialized(&mut self, session_id: SessionId) -> UwbCoreResult<()> {
-        match &self.hal_uci_recipient {
+        match &self.hal_uci_iuwb_chip {
             Some(i_uwb_chip) => {
                 i_uwb_chip
                     // HAL API accepts signed int, so cast received session_id as i32.
@@ -315,7 +323,7 @@ mod tests {
         assert_eq!(hal.chip_id, chip_id);
         assert!(hal.hal_close_result_receiver.is_none());
         assert!(hal.hal_death_recipient.is_none());
-        assert!(hal.hal_uci_recipient.is_none());
+        assert!(hal.hal_uci_iuwb_chip.is_none());
     }
 
     #[tokio::test]
@@ -339,6 +347,6 @@ mod tests {
         assert_eq!(res, Err(UwbCoreError::BadParameters));
         assert!(hal.hal_close_result_receiver.is_none());
         assert!(hal.hal_death_recipient.is_none());
-        assert!(hal.hal_uci_recipient.is_none());
+        assert!(hal.hal_uci_iuwb_chip.is_none());
     }
 }

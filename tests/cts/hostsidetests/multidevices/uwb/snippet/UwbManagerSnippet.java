@@ -18,6 +18,7 @@ package com.google.snippet.uwb;
 
 import android.app.UiAutomation;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.os.Build;
 import android.os.PersistableBundle;
@@ -29,6 +30,7 @@ import android.uwb.RangingReport;
 import android.uwb.RangingSession;
 import android.uwb.UwbAddress;
 import android.uwb.UwbManager;
+import android.uwb.timesync.TimesyncEvent;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -46,13 +48,13 @@ import com.google.uwb.support.ccc.CccOpenRangingParams;
 import com.google.uwb.support.ccc.CccParams;
 import com.google.uwb.support.ccc.CccPulseShapeCombo;
 import com.google.uwb.support.ccc.CccRangingStartedParams;
+import com.google.uwb.support.dltdoa.DlTDoARangingRoundsUpdate;
 import com.google.uwb.support.fira.FiraControleeParams;
 import com.google.uwb.support.fira.FiraLogicalLinkInfo;
 import com.google.uwb.support.fira.FiraOpenSessionParams;
 import com.google.uwb.support.fira.FiraParams;
 import com.google.uwb.support.fira.FiraProtocolVersion;
 import com.google.uwb.support.fira.FiraRangingReconfigureParams;
-
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -90,6 +92,8 @@ public class UwbManagerSnippet implements Snippet {
             new HashMap<String, RangingSessionCallback>();
     private static HashMap<String, UwbAdapterStateCallback> sUwbAdapterStateCallbackMap =
             new HashMap<String, UwbAdapterStateCallback>();
+    private static HashMap<String, TimesyncCallbackImpl> sTimesyncCallbackMap =
+            new HashMap<String, TimesyncCallbackImpl>();
 
     public UwbManagerSnippet() {
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -207,6 +211,71 @@ public class UwbManagerSnippet implements Snippet {
         public UwbAddress uwbAddress;
         public byte[] dataReceived;
         public int mConnectId;
+        public int mDeviceRole = -1;
+        public int mSessionType = -1;
+
+        private final Object mDataReceivedLock = new Object();
+        private int mExpectedPackets = 0;
+        private int mReceivedPacketsCount = 0;
+        private long mLastPacketTime = 0;
+
+        private final Object mDataSentLock = new Object();
+        private boolean mDataSentPending = false;
+        private int mDataSentStatus = 0;
+        public boolean mBatchSendActive = false;
+
+        public void prepareReceiveBatch(int count) {
+            synchronized(mDataReceivedLock) {
+                mExpectedPackets = count;
+                mReceivedPacketsCount = 0;
+                mLastPacketTime = 0;
+            }
+        }
+
+        public long waitForReceiveBatch(long timeoutMs)
+                throws UwbManagerSnippetException, InterruptedException {
+            synchronized(mDataReceivedLock) {
+                long startTime = System.currentTimeMillis();
+                long remaining = timeoutMs;
+                while (mReceivedPacketsCount < mExpectedPackets && remaining > 0) {
+                    mDataReceivedLock.wait(remaining);
+                    remaining = timeoutMs - (System.currentTimeMillis() - startTime);
+                }
+                if (mReceivedPacketsCount < mExpectedPackets) {
+                     throw new UwbManagerSnippetException(
+                             "Timed out waiting for batch receive. Expected: "
+                             + mExpectedPackets + ", Received: " + mReceivedPacketsCount);
+                }
+                return mLastPacketTime;
+            }
+        }
+
+        public void setPendingDataSent() {
+            synchronized(mDataSentLock) {
+                mDataSentPending = true;
+                mDataSentStatus = 0;
+            }
+        }
+
+        public void waitForDataSent(long timeoutMs)
+                throws UwbManagerSnippetException, InterruptedException {
+            synchronized(mDataSentLock) {
+                long startTime = System.currentTimeMillis();
+                long remaining = timeoutMs;
+                while (mDataSentPending && remaining > 0) {
+                    mDataSentLock.wait(remaining);
+                    remaining = timeoutMs - (System.currentTimeMillis() - startTime);
+                }
+                if (mDataSentPending) {
+                    throw new UwbManagerSnippetException(
+                            "Timed out waiting for onDataSent callback");
+                }
+                if (mDataSentStatus != 0) {
+                    throw new UwbManagerSnippetException(
+                            "Data send failed with reason: " + mDataSentStatus);
+                }
+            }
+        }
 
         RangingSessionCallback(String id, int events) {
             mId = id;
@@ -373,7 +442,14 @@ public class UwbManagerSnippet implements Snippet {
             Log.d(TAG + "RangingSessionCallback#onDataSent() called");
             uwbAddress = getComputedMacAddress(remoteDeviceAddress);
             persistableBundle = params;
-            handleEvent(Event.DataSent);
+            synchronized(mDataSentLock) {
+                mDataSentPending = false;
+                mDataSentStatus = 0;
+                mDataSentLock.notifyAll();
+            }
+            if (!mBatchSendActive) {
+                handleEvent(Event.DataSent);
+            }
         }
 
         @Override
@@ -383,7 +459,14 @@ public class UwbManagerSnippet implements Snippet {
             Log.d(TAG + "DataSendFailed reason " + String.valueOf(reason));
             uwbAddress = getComputedMacAddress(remoteDeviceAddress);
             persistableBundle = params;
-            handleEvent(Event.DataSendFailed, reason);
+            synchronized(mDataSentLock) {
+                mDataSentPending = false;
+                mDataSentStatus = reason;
+                mDataSentLock.notifyAll();
+            }
+            if (!mBatchSendActive) {
+                handleEvent(Event.DataSendFailed, reason);
+            }
         }
 
         @Override
@@ -393,9 +476,22 @@ public class UwbManagerSnippet implements Snippet {
             uwbAddress = getComputedMacAddress(remoteDeviceAddress);
             dataReceived = data;
             persistableBundle = params;
-            mConnectId = FiraLogicalLinkInfo.fromBundle(persistableBundle)
+            if (params != null && !params.isEmpty()) {
+              mConnectId = FiraLogicalLinkInfo.fromBundle(persistableBundle)
                     .getLogicalLinkConnectId();
-            handleEvent(Event.DataReceived);
+            }
+            synchronized(mDataReceivedLock) {
+                if (mExpectedPackets > 0 && mReceivedPacketsCount < mExpectedPackets) {
+                    mReceivedPacketsCount++;
+                    if (mReceivedPacketsCount == mExpectedPackets) {
+                        mLastPacketTime = System.currentTimeMillis();
+                        mDataReceivedLock.notifyAll();
+                    }
+                }
+            }
+            if (mExpectedPackets == 0) {
+                handleEvent(Event.DataReceived);
+            }
         }
 
         @Override
@@ -449,6 +545,55 @@ public class UwbManagerSnippet implements Snippet {
         }
     }
 
+    class TimesyncCallbackImpl implements UwbManager.TimesyncCallback {
+        public String mId;
+
+        TimesyncCallbackImpl(String id) {
+            mId = id;
+        }
+
+        @Override
+        public void onRegistered() {
+            Log.d(TAG + "TimesyncCallback#onRegistered() called");
+            SnippetEvent event = new SnippetEvent(mId, "TimesyncCallback");
+            event.getData().putString("timesyncEvent", "onRegistered");
+            mEventCache.postEvent(event);
+        }
+
+        @Override
+        public void onRegisteredFailed() {
+            Log.d(TAG + "TimesyncCallback#onRegisteredFailed() called");
+            SnippetEvent event = new SnippetEvent(mId, "TimesyncCallback");
+            event.getData().putString("timesyncEvent", "onRegisteredFailed");
+            mEventCache.postEvent(event);
+        }
+
+        @Override
+        public void onTimesyncEvent(TimesyncEvent event) {
+            int status = event.getEventStatus();
+            Log.d(TAG + "onTimesyncEvent: mac=" + event.getMacAddress() + " type="
+                    + event.getAddressType()
+                    + " event=" + event.getEvent() + " direction=" + event.getDirection()
+                    + " uwbTimestampUs=" + event.getUwbTimestampUs()
+                    + " status=" + status);
+            if (status != TimesyncEvent.STATUS_SUCCESS) {
+                Log.d(TAG + "Skipping post event due to failure status: " + status);
+                return;
+            }
+            SnippetEvent snippetEvent = new SnippetEvent(mId, "TimesyncCallback");
+            snippetEvent.getData().putString("timesyncEvent", "onTimesyncEvent");
+            snippetEvent.getData().putString("macAddress", event.getMacAddress());
+            snippetEvent.getData().putInt("event", event.getEvent());
+            snippetEvent.getData().putInt("direction", event.getDirection());
+            snippetEvent.getData().putLong("uwbTimestampUs", event.getUwbTimestampUs());
+            snippetEvent.getData().putLong("deviceTimeUncertaintyUs",
+                    event.getDeviceTimeUncertaintyUs());
+            snippetEvent.getData().putInt("maxClockSkewPpm", event.getMaxClockSkewPpm());
+            snippetEvent.getData().putInt("eventCounter", event.getEventCounter());
+            mEventCache.postEvent(snippetEvent);
+        }
+    }
+
     /** Register uwb adapter state callback. */
     @AsyncRpc(description = "Register uwb adapter state callback")
     public void registerUwbAdapterStateCallback(String callbackId, String key) throws Throwable {
@@ -467,10 +612,38 @@ public class UwbManagerSnippet implements Snippet {
         sUwbAdapterStateCallbackMap.remove(key);
     }
 
+    /** Register timesync callback. */
+    @AsyncRpc(description = "Register timesync callback")
+    public void registerTimesyncCallback(String callbackId, String key, String macAddress,
+            int addressType)
+            throws Throwable {
+        Log.d(TAG + "registerTimesyncCallback: mac=" + macAddress + " type=" + addressType);
+        TimesyncCallbackImpl timesyncCallback = new TimesyncCallbackImpl(callbackId);
+        sTimesyncCallbackMap.put(key, timesyncCallback);
+        runWithShellPermission(() ->
+                mUwbManager.registerTimesyncCallback(mExecutor, macAddress, addressType,
+                        timesyncCallback));
+    }
+
+    /** Unregister timesync callback. */
+    @Rpc(description = "Unregister timesync callback")
+    public void unregisterTimesyncCallback(String key) throws Throwable {
+        TimesyncCallbackImpl timesyncCallback = sTimesyncCallbackMap.remove(key);
+        if (timesyncCallback != null) {
+            runWithShellPermission(() ->
+                    mUwbManager.unregisterTimesyncCallback(timesyncCallback));
+        }
+    }
+
     /** Get UWB adapter state. */
     @Rpc(description = "Get Uwb adapter state")
     public int getAdapterState() throws Throwable {
         return runWithShellPermission(() -> mUwbManager.getAdapterState());
+    }
+
+    @Rpc(description = "Get Uwb supported")
+    public boolean isUwbSupported() throws Throwable {
+        return mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_UWB);
     }
 
     /** Get the UWB state. */
@@ -752,6 +925,11 @@ public class UwbManagerSnippet implements Snippet {
         if (j.has("macAddressMode")) {
             builder.setMacAddressMode(j.getInt("macAddressMode"));
         }
+        if (j.has("maxCapSize") && j.has("minCapSize")) {
+            builder.setCapSize(new byte[] {
+                (byte) j.getInt("maxCapSize"), (byte) j.getInt("minCapSize")
+            });
+        }
         if (j.has("maxNumberOfMeasurements")) {
             builder.setMaxNumberOfMeasurements(j.getInt("maxNumberOfMeasurements"));
         }
@@ -779,11 +957,32 @@ public class UwbManagerSnippet implements Snippet {
         if (j.has("rangingIntervalMs")) {
             builder.setRangingIntervalMs(j.getInt("rangingIntervalMs"));
         }
+        if (j.has("rangingRoundControl")) {
+            int rangingRoundControl = j.getInt("rangingRoundControl");
+            builder.setHasRangingResultReportMessage((rangingRoundControl & 0x01) != 0);
+            builder.setHasControlMessage((rangingRoundControl & 0x02) != 0);
+            builder.setHasRangingControlPhase((rangingRoundControl & 0x04) != 0);
+            builder.setMeasurementReportPhase(
+                    ((rangingRoundControl & 0x40) != 0)
+                            ? FiraParams.MEASUREMENT_REPORT_PHASE_SET
+                            : FiraParams.MEASUREMENT_REPORT_PHASE_NOTSET);
+            builder.setMeasurementReportType(
+                    ((rangingRoundControl & 0x80) != 0)
+                            ? FiraParams.MEASUREMENT_REPORT_TYPE_RESPONDER_TO_INITIATOR
+                            : FiraParams.MEASUREMENT_REPORT_TYPE_INITIATOR_TO_RESPONDER);
+        }
         if (j.has("rangingRoundUsage")) {
             builder.setRangingRoundUsage(j.getInt("rangingRoundUsage"));
         }
         if (j.has("rframeConfig")) {
             builder.setRframeConfig(j.getInt("rframeConfig"));
+        }
+        if (j.has("scheduleMode")) {
+            builder.setScheduledMode(j.getInt("scheduleMode"));
+        }
+        if (j.has("sessionDataTransferStatusNtfConfig")) {
+            builder.setSessionDataTransferStatusNtfConfig(
+                    j.getBoolean("sessionDataTransferStatusNtfConfig"));
         }
         if (j.has("sessionId")) {
             builder.setSessionId(j.getInt("sessionId"));
@@ -793,6 +992,9 @@ public class UwbManagerSnippet implements Snippet {
         }
         if (j.has("sessionType")) {
             builder.setSessionType(j.getInt("sessionType"));
+        }
+        if (j.has("sfdId")) {
+            builder.setSfdId(j.getInt("sfdId"));
         }
         if (j.has("slotDurationRstu")) {
             builder.setSlotDurationRstu(j.getInt("slotDurationRstu"));
@@ -939,6 +1141,30 @@ public class UwbManagerSnippet implements Snippet {
         return builder.build();
     }
 
+    private DlTDoARangingRoundsUpdate generateDlTDoARangingRoundsUpdate(JSONObject j)
+            throws JSONException {
+        if (j == null) {
+            return null;
+        }
+        DlTDoARangingRoundsUpdate.Builder builder = new DlTDoARangingRoundsUpdate.Builder();
+
+        // keep-sorted start block=yes
+        if (j.has("noOfRangingRounds")) {
+            builder.setNoOfRangingRounds(j.getInt("noOfRangingRounds"));
+        }
+        if (j.has("rangingRoundIndexes")) {
+            JSONArray jRangingRoundIndexesArray = j.getJSONArray("rangingRoundIndexes");
+            builder.setRangingRoundIndexes(convertJSONArrayToByteArray(jRangingRoundIndexesArray));
+        }
+        if (j.has("sessionId")) {
+            builder.setSessionId(j.getLong("sessionId"));
+        }
+        // keep-sorted end
+
+        return builder.build();
+    }
+
+
     private RangingMeasurement getRangingMeasurement(String key, JSONArray jArray)
             throws JSONException {
         byte[] bArray = convertJSONArrayToByteArray(jArray);
@@ -963,6 +1189,12 @@ public class UwbManagerSnippet implements Snippet {
             throws Throwable {
         RangingSessionCallback rangingSessionCallback = new RangingSessionCallback(
                 callbackId, Event.EventAll.getType());
+        if (config.has("deviceRole")) {
+            rangingSessionCallback.mDeviceRole = config.getInt("deviceRole");
+        }
+        if (config.has("sessionType")) {
+            rangingSessionCallback.mSessionType = config.getInt("sessionType");
+        }
         FiraOpenSessionParams params = generateFiraOpenSessionParams(config);
         runWithShellPermission(() ->
                 mUwbManager.openRangingSession(
@@ -1044,6 +1276,17 @@ public class UwbManagerSnippet implements Snippet {
         // Hold on to the shell permission until the session is stopped to get the ranging reports.
         adoptShellPermission();
         rangingSessionCallback.rangingSession.removeControlee(params.toBundle());
+    }
+
+    /** Reconfigures DL TDoA ranging rounds. */
+    @Rpc(description = "DL TDoA Ranging rounds update")
+    public void updateRangingRoundsDtTagFiraRangingSession(String key, JSONObject config)
+            throws Throwable {
+        RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
+        DlTDoARangingRoundsUpdate params = generateDlTDoARangingRoundsUpdate(config);
+        // Hold on to the shell permission until the session is stopped to get the ranging reports.
+        adoptShellPermission();
+        rangingSessionCallback.rangingSession.updateRangingRoundsDtTag(params.toBundle());
     }
 
     /**
@@ -1130,6 +1373,14 @@ public class UwbManagerSnippet implements Snippet {
             builder.setLogicalLinkClassLength(json.getInt("logicalLinkClassLength"));
         }
 
+        if (json.has("maxSduTransmitSize")) {
+            builder.setMaxSduTransmitSize(json.getInt("maxSduTransmitSize"));
+        }
+
+        if (json.has("maxSduReceiveSize")) {
+            builder.setMaxSduReceiveSize(json.getInt("maxSduReceiveSize"));
+        }
+
         return builder.build();
     }
 
@@ -1152,6 +1403,8 @@ public class UwbManagerSnippet implements Snippet {
                 rangingSessionCallback.rangingSession.getLogicalLinkCreationParams(
                     rangingSessionCallback.mConnectId));
 
+        Log.d(TAG + " logical link params: " + getParamsResponse) ;
+
         return getParamsResponse != null;
     }
 
@@ -1162,19 +1415,38 @@ public class UwbManagerSnippet implements Snippet {
         int maxDataSize = runWithShellPermission(() ->
             rangingSessionCallback.rangingSession.queryLogicalLinkMaxDataSizeBytes(
                 rangingSessionCallback.mConnectId));
+        Log.d(TAG + "Logical link max data size: " + maxDataSize);
+        return maxDataSize;
+    }
 
+    @Rpc(description = "Query max data size of a UWB session")
+    public int queryMaxDataSizeBytes(String key) throws Throwable {
+        RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
+
+        int maxDataSize = runWithShellPermission(() ->
+                rangingSessionCallback.rangingSession.queryMaxDataSizeBytes());
+        Log.d(TAG + "Session max data size: " + maxDataSize);
         return maxDataSize;
     }
 
     @Rpc(description = "Send data over a UWB logical link")
-    public void sendLogicalLinkData(String key, byte[] data) throws Throwable {
+    public void sendLogicalLinkData(String key, byte[] address, byte[] data) throws Throwable {
         RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
         PersistableBundle bundle = new FiraLogicalLinkInfo.Builder(
                 rangingSessionCallback.mConnectId).build().toBundle();
-        UwbAddress address = UwbAddress.fromBytes(new byte[] {(byte) 0xff, (byte) 0xff});
+        UwbAddress uwbAddress = UwbAddress.fromBytes(address);
 
         runWithShellPermission(() ->
-            rangingSessionCallback.rangingSession.sendData(address, bundle, data));
+                rangingSessionCallback.rangingSession.sendData(uwbAddress, bundle, data));
+    }
+
+    @Rpc(description = "Send bypass mode data to a remote device")
+    public void sendBypassData(String key, byte[] address, byte[] data) throws Throwable {
+        RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
+        UwbAddress uwbAddress = UwbAddress.fromBytes(address);
+        PersistableBundle bundle = new PersistableBundle();
+        runWithShellPermission(() ->
+                rangingSessionCallback.rangingSession.sendData(uwbAddress, bundle, data));
     }
 
     @Rpc(description = "Verify received logical link data")
@@ -1187,6 +1459,47 @@ public class UwbManagerSnippet implements Snippet {
         }
 
         return Arrays.equals(expectedData, rangingSessionCallback.dataReceived);
+    }
+
+    @Rpc(description = "Prepare to receive a batch of logical link data")
+    public void prepareReceiveLogicalLinkDataBatch(String key, int count) {
+        RangingSessionCallback callback = sRangingSessionCallbackMap.get(key);
+        callback.prepareReceiveBatch(count);
+    }
+
+    @Rpc(description = "Wait for a batch of logical link data to be received")
+    public long waitForReceiveLogicalLinkDataBatch(String key, long timeoutMs) throws Throwable {
+        RangingSessionCallback callback = sRangingSessionCallbackMap.get(key);
+        return callback.waitForReceiveBatch(timeoutMs);
+    }
+
+    @Rpc(description = "Send a batch of data over UWB logical link")
+    public long sendLogicalLinkDataBatch(
+            String key, byte[] address, int count, int size) throws Throwable {
+        RangingSessionCallback callback = sRangingSessionCallbackMap.get(key);
+        PersistableBundle bundle = new FiraLogicalLinkInfo.Builder(
+                callback.mConnectId).build().toBundle();
+        UwbAddress uwbAddress = UwbAddress.fromBytes(address);
+
+        byte[] payload = new byte[size];
+        for (int i = 0; i < size; i++) {
+            payload[i] = (byte) (i & 0xff);
+        }
+
+        callback.mBatchSendActive = true;
+        long startTime = System.currentTimeMillis();
+        try {
+            for (int i = 0; i < count; i++) {
+                callback.setPendingDataSent();
+                runWithShellPermission(() ->
+                        callback.rangingSession.sendData(uwbAddress, bundle, payload));
+                // Add a small delay between subsequent send data.
+                Thread.sleep(5);
+            }
+        } finally {
+            callback.mBatchSendActive = false;
+        }
+        return startTime;
     }
 
     private JSONObject convertPersistableBundleToJson(PersistableBundle bundle)

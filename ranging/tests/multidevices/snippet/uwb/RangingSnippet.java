@@ -20,16 +20,26 @@ import android.app.UiAutomation;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.wifi.WifiManager;
+import android.os.Bundle;
+import android.ranging.DlTdoaMeasurement;
+import android.ranging.DlTdoaMeasurement.AnchorLocation;
+import android.ranging.DlTdoaMeasurement.RelativeLocation;
+import android.ranging.DlTdoaMeasurement.Wgs84Location;
+import android.ranging.DlTdoaMeasurement.ZElementExtension;
+import android.ranging.MotionState;
 import android.ranging.RangingCapabilities;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.RangingManager;
-import android.ranging.RangingManager.RangingTechnology;
 import android.ranging.RangingMeasurement;
 import android.ranging.RangingPreference;
 import android.ranging.RangingSession;
 import android.ranging.oob.TransportHandle;
+import android.ranging.raw.RawResponderRangingConfig;
+import android.ranging.uwb.UwbRangingCapabilities;
+import android.ranging.wifi.pd.WifiPdRangingCapabilities;
 import android.util.Log;
+import android.util.Range;
 
 import androidx.annotation.NonNull;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -39,8 +49,8 @@ import com.google.android.mobly.snippet.event.EventCache;
 import com.google.android.mobly.snippet.event.SnippetEvent;
 import com.google.android.mobly.snippet.rpc.AsyncRpc;
 import com.google.android.mobly.snippet.rpc.Rpc;
-import android.ranging.raw.RawResponderRangingConfig;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -56,6 +66,10 @@ import java.util.function.Supplier;
 
 public class RangingSnippet implements Snippet {
     private static final String TAG = "GenericRangingSnippet";
+
+    // workaround: stub value for NaN and Infinite in Bundle and JSON
+    private static final String NOT_A_FINITE_VALUE = "not_a_finite_value";
+
     private static final String LISTENER_CALLBACK_ID = "availabilityListenerCallbackId";
     private static final String LISTENER_CALLBACK_KEY = "availabilityListenerIsRegistered";
     private boolean isAvailabilityListenerRegistered = false;
@@ -111,6 +125,8 @@ public class RangingSnippet implements Snippet {
         OPEN_FAILED,
         STARTED,
         DATA,
+        DL_TDOA_MEASUREMENT,
+        MOTION_RECEIVED,
         STOPPED,
         CLOSED,
         OOB_SEND_CAPABILITIES_REQUEST,
@@ -136,17 +152,28 @@ public class RangingSnippet implements Snippet {
         }
 
         @Override
-        public void onOpenFailed(@Reason int reason) {
+        public void onOpenFailed(int reason) {
             Log.d(TAG, "onOpenFailed");
             mEventCache.postEvent(new SnippetEvent(mCallbackId, Event.OPEN_FAILED.toString()));
         }
 
         @Override
-        public void onStarted(@NonNull RangingDevice peer, @RangingTechnology int technology) {
+        public void onStarted(@NonNull RangingDevice peer, int technology) {
             Log.d(TAG, "onStarted");
             SnippetEvent event = new SnippetEvent(mCallbackId, Event.STARTED.toString());
             event.getData().putString("peer_id", peer.getUuid().toString());
             event.getData().putInt("technology", technology);
+            mEventCache.postEvent(event);
+        }
+
+        @Override
+        public void onMotionReceived(@NonNull RangingDevice rangingDevice,
+                @NonNull MotionState motionState) {
+            Log.d(TAG, "onMotionReceived");
+            SnippetEvent event =
+                    new SnippetEvent(mCallbackId, Event.MOTION_RECEIVED.toString());
+            event.getData().putString("rangingDevice", rangingDevice.getUuid().toString());
+            event.getData().putInt("motionState", motionState.getMotionState());
             mEventCache.postEvent(event);
         }
 
@@ -160,6 +187,7 @@ public class RangingSnippet implements Snippet {
                     + " Timestamp: " + data.getTimestampMillis()
                     + " hasRssi: " + data.hasRssi()
                     + " getRssi: " + (data.hasRssi() ? data.getRssi() : "null")
+                    + " RangingDataExtras: " + data.getRangingDataExtras()
                     + " }");
             RangingMeasurement distance = data.getDistance();
             SnippetEvent event = new SnippetEvent(mCallbackId, Event.DATA.toString());
@@ -175,7 +203,7 @@ public class RangingSnippet implements Snippet {
         }
 
         @Override
-        public void onStopped(@NonNull RangingDevice peer, @RangingTechnology int technology) {
+        public void onStopped(@NonNull RangingDevice peer, int technology) {
             Log.d(TAG, "onStopped");
             SnippetEvent event = new SnippetEvent(mCallbackId, Event.STOPPED.toString());
             event.getData().putString("peer_id", peer.getUuid().toString());
@@ -184,7 +212,164 @@ public class RangingSnippet implements Snippet {
         }
 
         @Override
-        public void onClosed(@Reason int reason) {
+        public void onDlTdoaResults(@NonNull RangingDevice anchor,
+                @NonNull DlTdoaMeasurement measurement) {
+            Log.d(TAG, "onDlTdoaResults");
+
+            SnippetEvent event = new SnippetEvent(mCallbackId,
+                    Event.DL_TDOA_MEASUREMENT.toString());
+
+            event.getData().putString("anchor_id", anchor.getUuid().toString());
+            event.getData().putByteArray(
+                    "anchor_address", anchor.getDlTdoaUwbAddress().getAddressBytes());
+            event.getData().putInt("measurement_version", measurement.getMeasurementVersion());
+            event.getData().putInt("message_type", measurement.getMessageType());
+            event.getData().putInt("message_control", measurement.getMessageControl());
+            event.getData().putBoolean("is_tx_timestamp_in_common_time_base",
+                    measurement.isTxTimestampInCommonTimeBase());
+            event.getData().putInt("block_index", measurement.getBlockIndex());
+            event.getData().putInt("round_index", measurement.getRoundIndex());
+            event.getData().putInt("nlos", measurement.getNlos());
+
+            Float aoaAzimuth = measurement.getAoaAzimuth();
+            if (Float.isFinite(aoaAzimuth)) {
+                event.getData().putFloat("aoa_azimuth", aoaAzimuth);
+            } else {
+                event.getData().putString("aoa_azimuth", NOT_A_FINITE_VALUE);
+            }
+
+            event.getData().putInt("aoa_azimuth_fom", measurement.getAoaAzimuthFom());
+
+            Float aoaElevation = measurement.getAoaElevation();
+            if (Float.isFinite(aoaElevation)) {
+                event.getData().putFloat("aoa_elevation", aoaElevation);
+            } else {
+                event.getData().putString("aoa_elevation", NOT_A_FINITE_VALUE);
+            }
+
+            event.getData().putInt("aoa_elevation_fom", measurement.getAoaElevationFom());
+            event.getData().putInt("rssi", measurement.getRssi());
+            event.getData().putByteArray("tx_timestamp", measurement.getTxTimestamp());
+            event.getData().putByteArray("rx_timestamp", measurement.getRxTimestamp());
+
+            Float anchorCfo = measurement.getAnchorCfo();
+            if (Float.isFinite(anchorCfo)) {
+                event.getData().putFloat("anchor_cfo", anchorCfo);
+            } else {
+                event.getData().putString("anchor_cfo", NOT_A_FINITE_VALUE);
+            }
+
+            Float cfo = measurement.getCfo();
+            if (Float.isFinite(cfo)) {
+                event.getData().putFloat("cfo", cfo);
+            } else {
+                event.getData().putString("cfo", NOT_A_FINITE_VALUE);
+            }
+
+            event.getData().putLong("initiator_reply_time", measurement.getInitiatorReplyTime());
+            event.getData().putLong("responder_reply_time", measurement.getResponderReplyTime());
+            event.getData().putInt("initiator_responder_tof",
+                    measurement.getInitiatorResponderTof());
+
+            AnchorLocation anchorLocation = measurement.getAnchorLocation();
+            event.getData().putBoolean("has_anchor_location", anchorLocation != null);
+            if (anchorLocation != null) {
+                Bundle anchorLocationBundle = new Bundle();
+                event.getData().putBundle("anchor_location", anchorLocationBundle);
+
+                anchorLocationBundle.putInt("coordinate_type", anchorLocation.getCoordinateType());
+                anchorLocationBundle.putByteArray("raw_bytes", anchorLocation.getRawBytes());
+
+                Wgs84Location wgs84Location = anchorLocation.getWgs84Location();
+                anchorLocationBundle.putBoolean("has_wgs84_location", wgs84Location != null);
+                if (wgs84Location != null) {
+                    Bundle wgs84LocationBundle = new Bundle();
+                    anchorLocationBundle.putBundle("wgs84_location", wgs84LocationBundle);
+
+                    wgs84LocationBundle.putDouble("latitude", wgs84Location.getLatitude());
+                    wgs84LocationBundle.putDouble("longitude", wgs84Location.getLongitude());
+                    wgs84LocationBundle.putDouble("altitude", wgs84Location.getAltitude());
+                }
+
+                RelativeLocation relativeLocation = anchorLocation.getRelativeLocation();
+                anchorLocationBundle.putBoolean("has_relative_location", relativeLocation != null);
+                if (relativeLocation != null) {
+                    Bundle relativeLocationBundle = new Bundle();
+                    anchorLocationBundle.putBundle("relative_location", relativeLocationBundle);
+
+                    relativeLocationBundle.putInt("x", relativeLocation.getX());
+                    relativeLocationBundle.putInt("y", relativeLocation.getY());
+                    relativeLocationBundle.putInt("z", relativeLocation.getZ());
+                }
+
+                ZElementExtension zElementExtension = anchorLocation.getZElementExtension();
+                anchorLocationBundle.putBoolean(
+                        "has_z_element_extension", zElementExtension != null);
+                if (zElementExtension != null) {
+                    Bundle zElementExtensionBundle = new Bundle();
+                    anchorLocationBundle.putBundle("z_element_extension", zElementExtensionBundle);
+
+                    double anchorFloorNumber = zElementExtension.getAnchorFloorNumber();
+                    if (Double.isFinite(anchorFloorNumber)) {
+                        zElementExtensionBundle.putDouble(
+                                "anchor_floor_number", anchorFloorNumber);
+                    } else {
+                        zElementExtensionBundle.putString(
+                                "anchor_floor_number", NOT_A_FINITE_VALUE);
+                    }
+
+                    zElementExtensionBundle.putBoolean(
+                            "is_anchor_floor_number_out_of_range",
+                            zElementExtension.isAnchorFloorNumberOutOfRange());
+                    zElementExtensionBundle.putInt("expected_to_move",
+                            zElementExtension.getExpectedToMove());
+
+                    double anchorHeightAboveFloor = zElementExtension.getAnchorHeightAboveFloor();
+                    if (Double.isFinite(anchorHeightAboveFloor)) {
+                        zElementExtensionBundle.putDouble(
+                                "anchor_height_above_floor", anchorHeightAboveFloor);
+                    } else {
+                        zElementExtensionBundle.putString(
+                                "anchor_height_above_floor", NOT_A_FINITE_VALUE);
+                    }
+
+                    zElementExtensionBundle.putBoolean(
+                            "is_anchor_height_above_floor_out_of_range",
+                            zElementExtension.isAnchorHeightAboveFloorOutOfRange());
+                    zElementExtensionBundle.putInt(
+                            "anchor_height_above_floor_uncertainty",
+                            zElementExtension.getAnchorHeightAboveFloorUncertainty());
+
+                    Range<Double> anchorHeightAboveFloorRange =
+                            zElementExtension.getAnchorHeightAboveFloorRange();
+                    zElementExtensionBundle.putBoolean(
+                            "has_anchor_height_above_floor_range",
+                            anchorHeightAboveFloorRange != null);
+                    if (anchorHeightAboveFloorRange != null) {
+                        Bundle anchorHeightAboveFloorRangeBundle = new Bundle();
+                        zElementExtensionBundle.putBundle(
+                                "anchor_height_above_floor_range",
+                                anchorHeightAboveFloorRangeBundle);
+
+                        anchorHeightAboveFloorRangeBundle.putDouble(
+                                "lower", anchorHeightAboveFloorRange.getLower());
+                        anchorHeightAboveFloorRangeBundle.putDouble(
+                                "upper", anchorHeightAboveFloorRange.getUpper());
+                    }
+                }
+            }
+
+            event.getData().putIntArray("active_ranging_rounds",
+                    measurement.getActiveRangingRoundIndexes()
+                            .stream().mapToInt(Integer::intValue).toArray());
+            event.getData().putBoolean("has_supercluster_id", measurement.hasSuperclusterId());
+            event.getData().putInt("supercluster_id", measurement.getSuperclusterId());
+
+            mEventCache.postEvent(event);
+        }
+
+        @Override
+        public void onClosed(int reason) {
             Log.d(TAG, "onClosed");
             mEventCache.postEvent(new SnippetEvent(mCallbackId, Event.CLOSED.toString()));
         }
@@ -268,12 +453,16 @@ public class RangingSnippet implements Snippet {
                     return new SnippetEvent(
                             mCallbackId,
                             Event.OOB_SEND_STOP_RANGING.toString());
+                case 8:
+                    return new SnippetEvent(
+                            mCallbackId, Event.MOTION_RECEIVED.toString());
                 default:
                     return new SnippetEvent(
                             mCallbackId,
                             Event.OOB_SEND_UNKNOWN.toString());
             }
         }
+
         @Override
         public void sendData(@NonNull byte[] data) {
             SnippetEvent event = getOobEvent(data);
@@ -332,25 +521,25 @@ public class RangingSnippet implements Snippet {
         mSessions.clear();
     }
 
-    @AsyncRpc (description = " Add a responder device to ranging session")
+    @AsyncRpc(description = " Add a responder device to ranging session")
     public void addDeviceToRangingSession(
             String callbackId, String sessionHandle, JSONObject j
     ) throws JSONException {
 
         RangingSessionInfo sessionInfo = mSessions.get(sessionHandle);
-        OobTransportFactory transportFactory =new OobTransportFactory(callbackId, sessionInfo);
+        OobTransportFactory transportFactory = new OobTransportFactory(callbackId, sessionInfo);
         RangingPreferenceConverter converter = new RangingPreferenceConverter(transportFactory);
         RawResponderRangingConfig config = converter.getRawResponderRangingConfig(j);
         Log.d(TAG, "adding new device");
         sessionInfo.getSession().addDeviceToRangingSession(config);
     }
 
-    @AsyncRpc (description = " Remove a responder device to ranging session")
+    @AsyncRpc(description = " Remove a responder device to ranging session")
     public void removeDeviceFromRangingSession(
             String callbackId, String sessionHandle, JSONObject j
     ) throws JSONException {
         RangingSessionInfo sessionInfo = mSessions.get(sessionHandle);
-        OobTransportFactory transportFactory =new OobTransportFactory(callbackId, sessionInfo);
+        OobTransportFactory transportFactory = new OobTransportFactory(callbackId, sessionInfo);
         RangingPreferenceConverter converter = new RangingPreferenceConverter(transportFactory);
         RangingDevice device = converter.getRangingDevice(j);
         Log.d(TAG, "remove device from session");
@@ -359,12 +548,72 @@ public class RangingSnippet implements Snippet {
     }
 
     @Rpc(description = "clears all cached events")
-    public void clearEventCache(){
+    public void clearEventCache() {
         if (mEventCache != null) {
             mEventCache.clearAll();
         } else {
             throw new IllegalStateException("Event cache is not initialized");
         }
+    }
+
+    /**
+     * Updates the application foreground state for a specific ranging session.
+     *
+     * @param sessionHandle   The handle for the ranging session.
+     * @param appInForeground True if the application is in the foreground, false otherwise.
+     */
+    @Rpc(description = "Update app foreground state for ranging session")
+    public void updateForegroundStateForTesting(String sessionHandle, boolean appInForeground) {
+        Log.d(TAG, "updateForegroundStateForTesting: appInForeground - " + appInForeground);
+        RangingSessionInfo sessionInfo = mSessions.get(sessionHandle);
+        if (sessionInfo != null) {
+            sessionInfo.getSession().updateForegroundStateForTesting(appInForeground);
+        }
+    }
+
+    /**
+     * Injects simulated ranging data into a specific ranging session for a peer device.
+     *
+     * @param sessionHandle The handle for the ranging session.
+     * @param peerUuid      The UUID of the peer device associated with the injected data.
+     * @param dataList      A JSON array containing the simulated ranging data objects.
+     * @throws JSONException If parsing the ranging data JSON array fails.
+     */
+    @Rpc(description = "Inject simulated ranging data")
+    public void injectDataForTesting(String sessionHandle, String peerUuid, JSONArray dataList)
+            throws JSONException {
+        RangingSessionInfo sessionInfo = mSessions.get(sessionHandle);
+        if (sessionInfo == null) {
+            throw new IllegalArgumentException("Session not found");
+        }
+        RangingDevice peer = new RangingDevice.Builder()
+                .setUuid(UUID.fromString(peerUuid))
+                .build();
+
+        RangingPreferenceConverter converter = new RangingPreferenceConverter(null);
+        java.util.List<RangingData> rangingDataList = new java.util.ArrayList<>();
+        for (int i = 0; i < dataList.length(); i++) {
+            rangingDataList.add(converter.getRangingData(dataList.getJSONObject(i)));
+        }
+
+        sessionInfo.getSession().injectDataForTesting(peer, rangingDataList);
+    }
+
+    /**
+     * Handles motion state received from a peer via OOB.
+     *
+     * @param sessionHandle The handle for the ranging session.
+     * @param peerId        The UUID of the peer device.
+     * @param motionState   The motion state received from the peer.
+     */
+    @Rpc(description = "Handle motion state received from a peer via OOB")
+    public void handleMotionReceived(String sessionHandle, String peerId, int motionState) {
+        Log.d(TAG, "handleMotionReceived: motionState:" + motionState);
+        mSessions.get(sessionHandle)
+                .getCallback().onMotionReceived(
+                        new RangingDevice.Builder()
+                                .setUuid(UUID.fromString(peerId))
+                                .build(), new MotionState(motionState));
     }
 
     @Rpc(description = "Handle data received from a peer via OOB")
@@ -432,6 +681,59 @@ public class RangingSnippet implements Snippet {
             return false;
         }
         return capabilities.getRttRangingCapabilities().hasPeriodicRangingHardwareFeature();
+    }
+
+    @Rpc(description = "Get Wifi PD capabilities")
+    public JSONObject getWifiPdCapabilities() throws JSONException {
+        RangingCapabilities capabilities = mRangingCapabilities.get();
+        if (capabilities == null) {
+            return null;
+        }
+        WifiPdRangingCapabilities wifiPdCaps = capabilities.getWifiPdRangingCapabilities();
+        if (wifiPdCaps == null) {
+            return null;
+        }
+        JSONObject j = new JSONObject();
+        j.put("supported_pasn_modes", new JSONArray(wifiPdCaps.getSupportedPasnModes()));
+        j.put("is_80211mc_supported", wifiPdCaps.is80211mcSupported());
+        j.put("is_80211az_ntb_supported", wifiPdCaps.is80211azNtbSupported());
+        j.put("max_channel_width", wifiPdCaps.getMaxChannelWidth());
+        j.put("max_preamble", wifiPdCaps.getMaxPreamble());
+        j.put("supported_discovery_channel_frequencies_mhz",
+                new JSONArray(wifiPdCaps.getSupportedDiscoveryChannelFrequenciesMhz()));
+        j.put("mac_address", wifiPdCaps.getProximityDetectionMacAddress().toString());
+        return j;
+    }
+
+    @Rpc(description = "Get UWB capabilities")
+    public JSONObject getUwbCapabilities() throws JSONException {
+        RangingCapabilities capabilities = mRangingCapabilities.get();
+        if (capabilities == null) {
+            return null;
+        }
+        UwbRangingCapabilities uwbCaps = capabilities.getUwbCapabilities();
+        if (uwbCaps == null) {
+            return null;
+        }
+        JSONObject j = new JSONObject();
+        j.put("is_distance_measurement_supported", uwbCaps.isDistanceMeasurementSupported());
+        j.put("is_azimuthal_angle_supported", uwbCaps.isAzimuthalAngleSupported());
+        j.put("is_elevation_angle_supported", uwbCaps.isElevationAngleSupported());
+        j.put("is_ranging_interval_reconfiguration_supported",
+                uwbCaps.isRangingIntervalReconfigurationSupported());
+        j.put("minimum_ranging_interval_millis", uwbCaps.getMinimumRangingInterval().toMillis());
+        j.put("supported_channels", new JSONArray(uwbCaps.getSupportedChannels()));
+        j.put("supported_preamble_indexes", new JSONArray(uwbCaps.getSupportedPreambleIndexes()));
+        j.put("supported_notification_configurations",
+                new JSONArray(uwbCaps.getSupportedNotificationConfigurations()));
+        j.put("supported_config_ids", new JSONArray(uwbCaps.getSupportedConfigIds()));
+        j.put("supported_slot_durations", new JSONArray(uwbCaps.getSupportedSlotDurations()));
+        j.put("supported_ranging_update_rates",
+                new JSONArray(uwbCaps.getSupportedRangingUpdateRates()));
+        j.put("is_background_ranging_supported", uwbCaps.isBackgroundRangingSupported());
+        j.put("is_dl_tdoa_supported", uwbCaps.isDlTdoaSupported());
+        j.put("supported_antenna_modes", new JSONArray(uwbCaps.getSupportedAntennaModes()));
+        return j;
     }
 
     @Rpc(description = "Set airplane mode")

@@ -504,12 +504,14 @@ public class UwbSessionNotificationManager {
     /** Notify about failure in sending payload data during the UWB ranging session. */
     public void onDataSendFailed(
             UwbSession uwbSession, UwbAddress remoteDeviceAddress,
-            int reason, PersistableBundle parameters) {
+            int status, PersistableBundle parameters) {
         SessionHandle sessionHandle = uwbSession.getSessionHandle();
         IUwbRangingCallbacks uwbRangingCallbacks = uwbSession.getIUwbRangingCallbacks();
         try {
-            uwbRangingCallbacks.onDataSendFailed(
-                    sessionHandle, remoteDeviceAddress, reason, parameters);
+            uwbRangingCallbacks.onDataSendFailed(sessionHandle, remoteDeviceAddress,
+                    UwbSessionNotificationHelper
+                            .convertDataTransferNotificationStatusCodeToApiReasonCode(status),
+                    parameters);
             Log.i(TAG, "IUwbRangingCallbacks - onDataSendFailed");
         } catch (Exception e) {
             Log.e(TAG, "IUwbRangingCallbacks - onDataSendFailed : Failed");
@@ -820,7 +822,9 @@ public class UwbSessionNotificationManager {
                 && rangingData.getRangingMeasuresType()
                     != UwbUciConstants.RANGING_MEASUREMENT_TYPE_OWR_AOA
                 && rangingData.getRangingMeasuresType()
-                    != UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA) {
+                    != UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA
+                && rangingData.getRangingMeasuresType()
+                    != UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA_V2) {
             return null;
         }
         boolean isAoaAzimuthEnabled = true;
@@ -870,8 +874,6 @@ public class UwbSessionNotificationManager {
             sessionId = openSessionParams.getSessionId();
         }
 
-        // TODO(b/256734264): The unit tests are currently not checking for this field, as
-        //  RangingReport.equals() does not compare it.
         PersistableBundle rangingReportMetadata = new RangingReportMetadata.Builder()
                 .setSessionId(sessionId)
                 .setRawNtfData(rangingData.getRawNtfData())
@@ -969,7 +971,9 @@ public class UwbSessionNotificationManager {
 
             rangingReportBuilder.addMeasurement(rangingMeasurementBuilder.build());
         } else if (rangingData.getRangingMeasuresType()
-                == UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA) {
+                == UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA
+                || rangingData.getRangingMeasuresType()
+                == UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA_V2) {
             List<RangingMeasurement> rangingMeasurements = new ArrayList<>();
             UwbDlTDoAMeasurement[] uwbDlTDoAMeasurements = rangingData.getUwbDlTDoAMeasurements();
             for (int i = 0; i < rangingData.getNoOfRangingMeasures(); ++i) {
@@ -1002,6 +1006,8 @@ public class UwbSessionNotificationManager {
                         .setNLoS(uwbDlTDoAMeasurements[i].getNLoS())
                         .setTxTimestamp(uwbDlTDoAMeasurements[i].getTxTimestamp())
                         .setRxTimestamp(uwbDlTDoAMeasurements[i].getRxTimestamp())
+                        .setTxTimestampV2(uwbDlTDoAMeasurements[i].getTxTimestampV2())
+                        .setRxTimestampV2(uwbDlTDoAMeasurements[i].getRxTimestampV2())
                         .setAnchorCfo(uwbDlTDoAMeasurements[i].getAnchorCfo())
                         .setCfo(uwbDlTDoAMeasurements[i].getCfo())
                         .setInitiatorReplyTime(uwbDlTDoAMeasurements[i].getInitiatorReplyTime())
@@ -1010,6 +1016,12 @@ public class UwbSessionNotificationManager {
                                 .getInitiatorResponderTof())
                         .setAnchorLocation(uwbDlTDoAMeasurements[i].getAnchorLocation())
                         .setActiveRangingRounds(uwbDlTDoAMeasurements[i].getActiveRangingRounds())
+                        .setSuperclusterId(uwbDlTDoAMeasurements[i].getSuperclusterId())
+                        .setMeasurementVersion(
+                                rangingData.getRangingMeasuresType()
+                                        == UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA_V2
+                                        ? DlTDoAMeasurement.MEASUREMENT_VERSION_2
+                                        : DlTDoAMeasurement.MEASUREMENT_VERSION_1)
                         .setRoundIndex(uwbDlTDoAMeasurements[i].getRoundIndex())
                         .build();
                 rangingMeasurementBuilder.setRangingMeasurementMetadata(

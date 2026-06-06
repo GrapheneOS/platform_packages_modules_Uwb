@@ -42,7 +42,7 @@ public final class Utils {
         CONFIG_PROVISIONED_UNICAST_DS_TWR,
         CONFIG_PROVISIONED_MULTICAST_DS_TWR,
         CONFIG_PROVISIONED_INDIVIDUAL_MULTICAST_DS_TWR,
-            CONFIG_PROVISIONED_UNICAST_DS_TWR_VERY_FAST,
+        CONFIG_PROVISIONED_UNICAST_DS_TWR_VERY_FAST
     })
     public @interface UwbConfigId {}
 
@@ -67,7 +67,6 @@ public final class Utils {
 
     /** Same as {@code CONFIG_ID_3}, except fast ranging interval is 96 milliseconds. */
     public static final int CONFIG_PROVISIONED_UNICAST_DS_TWR_VERY_FAST = 6;
-
 
     @IntDef({
         INFREQUENT,
@@ -208,6 +207,37 @@ public final class Utils {
     public static final int DURATION_2_MS = 2;
 
     /**
+     * Antenna Mode configuration.
+     */
+    @IntDef({
+            ANTENNA_MODE_OMNI,
+            ANTENNA_MODE_DIRECTIONAL,
+	    ANTENNA_MODE_UNSET
+    })
+    public @interface AntennaMode {}
+
+    /** (Default) The ranging antenna is used for both Tx and Rx. **/
+    public static final int ANTENNA_MODE_OMNI = 0;
+    /** The patch antenna is used for both Tx and Rx. **/
+    public static final int ANTENNA_MODE_DIRECTIONAL = 1;
+    public static final int ANTENNA_MODE_UNSET = 2;
+
+    /** Convert Utils antenna mode to Fira antenna mode.*/
+    public static @FiraParams.AntennaMode int convertToFiraAntennaMode(
+            @Utils.AntennaMode int antennaMode) {
+        switch (antennaMode) {
+            case ANTENNA_MODE_OMNI:
+                return FiraParams.ANTENNA_MODE_OMNI;
+            case ANTENNA_MODE_DIRECTIONAL:
+                return FiraParams.ANTENNA_MODE_DIRECTIONAL;
+            case ANTENNA_MODE_UNSET:
+               return FiraParams.ANTENNA_MODE_UNSET;
+            default:
+               return FiraParams.ANTENNA_MODE_UNSET;
+        }
+    }
+
+    /**
      * Unusual failures happened in UWB system callback, such as stopping ranging or removing a
      * known controlee failed.
      */
@@ -282,6 +312,7 @@ public final class Utils {
                         /* slotDurationRstu= */ 2400,
                         /* initiationTimeMs= */ 0,
                         /* hoppingEnabled= */ true));
+
     }
 
     public static int channelForTesting = 9;

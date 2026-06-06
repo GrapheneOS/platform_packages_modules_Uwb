@@ -63,7 +63,13 @@ java_defaults {
         "androidx.annotation_annotation",
         "framework-bluetooth.stubs.module_lib",
         "framework-wifi.stubs.module_lib",
+        "framework-connectivity.stubs.module_lib",
         "unsupportedappusage", // for android.compat.annotation.UnsupportedAppUsage
+    ],
+    stub_only_libs: [
+        "framework-bluetooth.stubs.module_lib",
+        "framework-connectivity.stubs.module_lib",
+        "framework-wifi.stubs.module_lib",
     ],
     srcs: [
         ":framework-ranging-updatable-sources",
@@ -71,10 +77,9 @@ java_defaults {
     ],
 }
 
-// ranging-service needs pre-jarjared version of framework-ranging so it can reference copied utility
-// classes before they are renamed.
+// Framework library to be statically included in the service.
 java_library {
-    name: "framework-ranging-pre-jarjar",
+    name: "framework-ranging-lib",
     defaults: ["framework-ranging-defaults"],
     sdk_version: "module_current",
     min_sdk_version: "33",
@@ -82,6 +87,12 @@ java_library {
     installable: false,
     apex_available: [
         "com.android.uwb",
+    ],
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
+    visibility: [
+        "//packages/modules/Uwb/ranging:__subpackages__",
     ],
 }
 

@@ -25,34 +25,40 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.Message;
 import android.os.RemoteException;
+import android.ranging.DlTdoaMeasurement;
 import android.ranging.IRangingCallbacks;
 import android.ranging.IRangingCapabilitiesCallback;
+import android.ranging.MotionState;
 import android.ranging.RangingConfig;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.RangingPreference;
 import android.ranging.RangingSession.Callback;
+import android.ranging.SessionConfig;
 import android.ranging.SessionHandle;
 import android.ranging.oob.IOobSendDataListener;
 import android.ranging.oob.OobHandle;
 import android.ranging.oob.OobInitiatorRangingConfig;
 import android.ranging.oob.OobResponderRangingConfig;
+import android.ranging.raw.RawDtTagRangingConfig;
 import android.ranging.raw.RawInitiatorRangingConfig;
 import android.ranging.raw.RawResponderRangingConfig;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 
-import com.android.server.ranging.RangingUtils.InternalReason;
-import com.android.server.ranging.RangingUtils.StateMachine;
-import com.android.server.ranging.metrics.SessionMetricsLogger;
+import com.android.server.ranging.common.RangingUtils.InternalReason;
+import com.android.server.ranging.common.StateMachine;
+import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
+import com.android.server.ranging.session.BaseRangingSession;
 import com.android.server.ranging.session.OobInitiatorRangingSession;
 import com.android.server.ranging.session.OobResponderRangingSession;
 import com.android.server.ranging.session.RangingSession;
-import com.android.server.ranging.session.RangingSessionConfig;
-import com.android.server.ranging.session.RangingSessionConfig.TechnologyConfig;
+import com.android.server.ranging.session.RawDtTagRangingSession;
 import com.android.server.ranging.session.RawInitiatorRangingSession;
 import com.android.server.ranging.session.RawResponderRangingSession;
+import com.android.server.ranging.telemetry.SessionTelemetryLogger;
+import com.android.server.uwb.util.LruList;
 
 import com.google.common.collect.ImmutableSet;
 import com.google.common.util.concurrent.ListeningExecutorService;
@@ -76,7 +82,9 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
         TASK_STOP_RANGING(2),
         TASK_ADD_DEVICE(3),
         TASK_REMOVE_DEVICE(4),
-        TASK_RECONFIGURE_INTERVAL(5);
+        TASK_RECONFIGURE_INTERVAL(5),
+        TASK_UPDATE_RANGING_ROUNDS(6),
+        TASK_INJECT_DATA(7);
 
         private final int mVal;
 
@@ -105,6 +113,7 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
     private final Map<SessionHandle, RangingSession> mSessions = new ConcurrentHashMap<>();
     final ConcurrentHashMap<Integer, List<RangingSession>> mNonPrivilegedUidToSessionsTable =
             new ConcurrentHashMap<>();
+    final LruList<RangingSession> mDbgRecentlyClosedSessions = new LruList<>(5);
 
     private final ActivityManager mActivityManager;
 
@@ -195,6 +204,15 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
                 mSessions.get(handle), intervalSkipCount);
     }
 
+    public void updateRangingRoundsDtTag(SessionHandle handle, byte[] rangingRoundIndexes) {
+        if (!mSessions.containsKey(handle)) {
+            Log.e(TAG, "Failed to update ranging rounds. Ranging session not found");
+            return;
+        }
+        mRangingTaskManager.enqueueTask(RangingTask.TASK_UPDATE_RANGING_ROUNDS,
+                new DtRangingRoundIndexesUpdate(mSessions.get(handle), rangingRoundIndexes));
+    }
+
     public void stopRanging(SessionHandle handle) {
         RangingSession session = mSessions.get(handle);
         if (session == null) {
@@ -205,11 +223,41 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
     }
 
     /**
-     * Received data from the peer device.
+     * Injects simulated ranging data into a specific ranging session for a peer device.
      *
-     * @param oobHandle unique session/device pair identifier.
-     * @param data      payload
+     * @param handle unique identifier for the ranging session.
+     * @param device the peer device associated with the injected data.
+     * @param data   list of simulated ranging data to inject.
      */
+    public void injectDataForTesting(SessionHandle handle, RangingDevice device,
+            List<RangingData> data) {
+        RangingSession session = mSessions.get(handle);
+        if (session == null) {
+            Log.e(TAG, "injectDataForTesting for nonexistent session");
+            return;
+        }
+        mRangingTaskManager.enqueueTask(RangingTask.TASK_INJECT_DATA,
+                new RangingTaskManager.InjectDataArgs(session, device, data));
+    }
+
+    /**
+     * Updates the application foreground state for a specific ranging session.
+     * <p>
+     * This method is intended exclusively for testing purposes to simulate application lifecycle
+     * transitions between foreground and background states.
+     *
+     * @param handle          unique identifier for the ranging session.
+     * @param appInForeground true if the application is in the foreground, false otherwise.
+     */
+    public void updateForegroundStateForTesting(SessionHandle handle, boolean appInForeground) {
+        if (!mSessions.containsKey(handle)) {
+            Log.e(TAG, "Failed to update app foreground state. Ranging session not found");
+            return;
+        }
+        mRangingTaskManager.post(
+                () -> mSessions.get(handle).appForegroundStateUpdated(appInForeground));
+    }
+
     public void oobDataReceived(OobHandle oobHandle, byte[] data) {
         mRangingInjector.getOobController().handleOobDataReceived(oobHandle, data);
     }
@@ -257,16 +305,12 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
     public class SessionListener implements IBinder.DeathRecipient {
         private final SessionHandle mSessionHandle;
         private final IRangingCallbacks mRangingCallbacks;
-        private final SessionMetricsLogger mMetricsLogger;
+        private final SessionTelemetryLogger mTelemetryLogger;
         private final StateMachine<State> mStateMachine;
 
-        SessionListener(
-                SessionHandle sessionHandle, IRangingCallbacks callbacks,
-                SessionMetricsLogger metricsLogger
-        ) {
+        SessionListener(SessionHandle sessionHandle, IRangingCallbacks callbacks) {
             mSessionHandle = sessionHandle;
             mRangingCallbacks = callbacks;
-            mMetricsLogger = metricsLogger;
             mStateMachine = new StateMachine<>(State.CLOSED);
             try {
                 mRangingCallbacks.asBinder().linkToDeath(this, 0);
@@ -274,6 +318,8 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
                 Log.e(TAG, "Failed to link to death: " + sessionHandle, e);
                 stopRanging(mSessionHandle);
             }
+            mTelemetryLogger = mRangingInjector
+                    .getTelemetryManager().getLogger(mSessionHandle);
         }
 
         @Override
@@ -286,13 +332,13 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
                 @NonNull ImmutableSet<TechnologyConfig> configs
         ) {
             if (mStateMachine.transition(State.CLOSED, State.CONFIGURED)) {
-                mMetricsLogger.logSessionConfigured(configs.size());
+                mTelemetryLogger.logSessionConfigured(configs.size());
             }
         }
 
         public synchronized void onSessionOpened() {
             if (mStateMachine.transition(State.CONFIGURED, State.ACTIVE)) {
-                mMetricsLogger.logSessionStarted();
+                mTelemetryLogger.logSessionStarted();
                 try {
                     mRangingCallbacks.onOpened(mSessionHandle);
                 } catch (RemoteException e) {
@@ -307,12 +353,12 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
             Log.v(TAG, "onTechnologyStarted " + technology + " for " + peers.size() + " peer(s)");
             // Enforce that the session is already opened.
             onSessionOpened();
-            mMetricsLogger.logTechnologyStarted(technology, peers.size());
+            mTelemetryLogger.logTechnologyStarted(technology, peers.size());
             peers.forEach((peer) -> {
                 try {
                     mRangingCallbacks.onStarted(mSessionHandle, peer, technology.getValue());
                 } catch (RemoteException e) {
-                    Log.e(TAG, "onTechnologyStarted callback failed: " + e);
+                    Log.e(TAG, "onStarted callback failed: " + e);
                 }
             });
         }
@@ -322,12 +368,12 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
                 @InternalReason int reason
         ) {
             Log.v(TAG, "onTechnologyStopped " + technology + " for " + peers.size() + " peer(s)");
-            mMetricsLogger.logTechnologyStopped(technology, peers.size(), reason);
+            mTelemetryLogger.logTechnologyStopped(technology, peers.size(), reason);
             peers.forEach((peer) -> {
                 try {
                     mRangingCallbacks.onStopped(mSessionHandle, peer, technology.getValue());
                 } catch (RemoteException e) {
-                    Log.e(TAG, "onTechnologyStopped callback failed: " + e);
+                    Log.e(TAG, "onStopped callback failed: " + e);
                 }
             });
         }
@@ -338,14 +384,39 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
             try {
                 mRangingCallbacks.onResults(mSessionHandle, peer, data);
             } catch (RemoteException e) {
-                Log.e(TAG, "onData callback failed: " + e);
+                Log.e(TAG, "onResults callback failed: " + e);
+            }
+        }
+
+        public void onDlTdoaResults(@NonNull RangingDevice peer,
+                @NonNull DlTdoaMeasurement measurement) {
+            try {
+                mRangingCallbacks.onDlTdoaResults(mSessionHandle, peer, measurement);
+            } catch (RemoteException e) {
+                Log.e(TAG, "onDlTdoaResults callback failed: " + e);
+            }
+        }
+
+        public void onRangingRoundsUpdateDtTagStatus(@NonNull byte[] rangingRoundIndexes) {
+            try {
+                mRangingCallbacks.onRangingRoundsUpdateDtTagStatus(mSessionHandle,
+                        rangingRoundIndexes);
+            } catch (RemoteException e) {
+                Log.e(TAG, "onRangingRoundsUpdateDtTagStatus callback failed: " + e);
             }
         }
 
         public synchronized void onSessionClosed(@InternalReason int reason) {
             Log.v(TAG, "onSessionClosed reason " + reason);
-            mSessions.remove(mSessionHandle).close();
-            mMetricsLogger.logSessionClosed(reason);
+            RangingSession rangingSession = mSessions.remove(mSessionHandle);
+            if (rangingSession == null) {
+                Log.w(TAG, "onSessionClosed for already closed session: " + mSessionHandle);
+                return;
+            }
+            rangingSession.close();
+            mDbgRecentlyClosedSessions.add(rangingSession);
+            mTelemetryLogger.logSessionClosed(reason);
+            mRangingInjector.getTelemetryManager().unregisterLogger(mSessionHandle);
             if (mStateMachine.getAndSet(State.CLOSED) == State.ACTIVE) {
                 try {
                     mRangingCallbacks.onClosed(mSessionHandle, convertReason(reason));
@@ -361,13 +432,29 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
             }
         }
 
+        /**
+         * Called when the peer's motion state is received when a motion is detected from the
+         * previous reported motion change.
+         *
+         * @param peer The peer device whose motion state has reported.
+         * @param motion The new motion state of the peer.
+         */
+        public void onMotionReceived(@NonNull RangingDevice peer, @NonNull MotionState motion) {
+            try {
+                mRangingCallbacks.onMotionReceived(mSessionHandle, peer, motion);
+            } catch (RemoteException e) {
+                Log.e(TAG, "onMotionReceived callback failed: " + e);
+            }
+        }
+
         private @Callback.Reason int convertReason(@InternalReason int reason) {
             return switch (reason) {
                 case InternalReason.UNKNOWN, InternalReason.LOCAL_REQUEST,
                      InternalReason.REMOTE_REQUEST, InternalReason.UNSUPPORTED,
                      InternalReason.SYSTEM_POLICY, InternalReason.NO_PEERS_FOUND -> reason;
                 case InternalReason.INTERNAL_ERROR -> Callback.REASON_UNKNOWN;
-                case InternalReason.BACKGROUND_RANGING_POLICY -> Callback.REASON_SYSTEM_POLICY;
+                case InternalReason.BACKGROUND_RANGING_POLICY,
+                     InternalReason.ENGINE_REQUEST -> Callback.REASON_SYSTEM_POLICY;
                 case InternalReason.PEER_CAPABILITIES_MISMATCH -> Callback.REASON_UNSUPPORTED;
                 default -> Callback.REASON_UNKNOWN;
             };
@@ -421,7 +508,24 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
                     RangingSession session = (RangingSession) msg.obj;
                     session.reconfigureInterval(msg.arg1);
                 }
+                case TASK_UPDATE_RANGING_ROUNDS -> {
+                    DtRangingRoundIndexesUpdate dtRangingRoundIndexesUpdate =
+                            (DtRangingRoundIndexesUpdate) msg.obj;
+                    dtRangingRoundIndexesUpdate.mSession.updateRangingRoundsDtTag(
+                            dtRangingRoundIndexesUpdate.mRangingRoundIndexes);
+                }
+                case TASK_INJECT_DATA -> {
+                    InjectDataArgs args = (InjectDataArgs) msg.obj;
+                    args.session.injectDataForTesting(args.device, args.data);
+                }
             }
+        }
+
+        public record InjectDataArgs(
+                RangingSession session,
+                RangingDevice device,
+                List<RangingData> data
+        ) {
         }
 
         public record StartRangingArgs(
@@ -433,33 +537,34 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
         }
 
         public void handleStartRanging(StartRangingArgs args) {
-            RangingSessionConfig config = new RangingSessionConfig.Builder()
-                    .setDeviceRole(args.preference.getDeviceRole())
-                    .setSessionConfig(args.preference().getSessionConfig())
-                    .build();
-
+            SessionConfig sessionConfig = args.preference().getSessionConfig();
             RangingConfig baseParams = args.preference.getRangingParams();
-            SessionListener listener = new SessionListener(
-                    args.handle, args.callbacks,
-                    SessionMetricsLogger.startLogging(
-                            args.handle, config.getDeviceRole(), baseParams.getRangingSessionType(),
-                            args.attributionSource, mRangingInjector));
+            mRangingInjector.getTelemetryManager().registerLogger(
+                    args.handle, args.preference.getDeviceRole(),
+                    baseParams.getRangingSessionType(), args.attributionSource);
+            SessionListener listener = new SessionListener(args.handle, args.callbacks);
 
             switch (baseParams) {
+                case RawDtTagRangingConfig params -> startSession(params, args,
+                        new RawDtTagRangingSession(args.attributionSource, args.handle,
+                                mRangingInjector, sessionConfig, baseParams, listener,
+                                mAdapterExecutor));
                 case RawInitiatorRangingConfig params -> startSession(params, args,
                         new RawInitiatorRangingSession(args.attributionSource, args.handle,
-                                mRangingInjector, config, listener, mAdapterExecutor));
+                                mRangingInjector, sessionConfig, baseParams, listener,
+                                mAdapterExecutor));
                 case RawResponderRangingConfig params -> startSession(params, args,
                         new RawResponderRangingSession(args.attributionSource, args.handle,
-                                mRangingInjector, config, listener, mAdapterExecutor));
+                                mRangingInjector, sessionConfig, baseParams, listener,
+                                mAdapterExecutor));
                 case OobInitiatorRangingConfig params -> startSession(params, args,
                         new OobInitiatorRangingSession(args.attributionSource, args.handle,
-                                mRangingInjector, config, listener, mAdapterExecutor,
-                                mOobExecutor));
+                                mRangingInjector, sessionConfig, baseParams, listener,
+                                mAdapterExecutor, mOobExecutor));
                 case OobResponderRangingConfig params -> startSession(params, args,
                         new OobResponderRangingSession(args.attributionSource, args.handle,
-                                mRangingInjector, config, listener, mAdapterExecutor,
-                                mOobExecutor));
+                                mRangingInjector, sessionConfig, baseParams, listener,
+                                mAdapterExecutor, mOobExecutor));
                 default -> {
                     Log.e(TAG, "Unknown configuration object " + baseParams.getClass());
                     listener.onSessionClosed(InternalReason.INTERNAL_ERROR);
@@ -499,9 +604,25 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
         }
     }
 
+    public static final class DtRangingRoundIndexesUpdate {
+        public final RangingSession mSession;
+        public final byte[] mRangingRoundIndexes;
+
+        public DtRangingRoundIndexesUpdate(RangingSession session, byte[] rangingRoundIndexes) {
+            mSession = session;
+            mRangingRoundIndexes = rangingRoundIndexes;
+        }
+
+    }
+
     public void dump(FileDescriptor fd, PrintWriter pw, String[] args) {
         pw.println("---- Dump of RangingServiceManager ----");
+        pw.println("Active sessions: ");
         for (RangingSession session : mSessions.values()) {
+            session.dump(fd, pw, args);
+        }
+        pw.println("Recently closed sessions: ");
+        for (RangingSession session : mDbgRecentlyClosedSessions.getEntries()) {
             session.dump(fd, pw, args);
         }
         pw.println("---- Dump of RangingServiceManager ----");

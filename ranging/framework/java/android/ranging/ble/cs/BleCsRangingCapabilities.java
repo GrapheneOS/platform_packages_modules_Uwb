@@ -17,9 +17,9 @@
 package android.ranging.ble.cs;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
-import android.bluetooth.BluetoothAdapter;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.ranging.RangingCapabilities.TechnologyCapabilities;
@@ -41,9 +41,8 @@ import java.util.Set;
  */
 @FlaggedApi(Flags.FLAG_RANGING_CS_ENABLED)
 public final class BleCsRangingCapabilities implements Parcelable, TechnologyCapabilities {
-    /**
-     * @hide
-     */
+
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef({
@@ -67,7 +66,6 @@ public final class BleCsRangingCapabilities implements Parcelable, TechnologyCap
     public static final int CS_SECURITY_LEVEL_FOUR = 4;
 
     private final List<Integer> mSupportedSecurityLevels;
-    private final String mBluetoothAddress;
 
     /**
      * Returns a list of the supported security levels.
@@ -83,13 +81,15 @@ public final class BleCsRangingCapabilities implements Parcelable, TechnologyCap
 
     private BleCsRangingCapabilities(Builder builder) {
         mSupportedSecurityLevels = builder.mSupportedSecurityLevels;
-        mBluetoothAddress = builder.mBluetoothAddress;
     }
 
+    /**
+     * For security reasons, use a fake mac address to prevent the actual device mac address from
+     * being leaked to user apps.
+     */
     private BleCsRangingCapabilities(Parcel in) {
         mSupportedSecurityLevels = new ArrayList<>();
         in.readList(mSupportedSecurityLevels, Integer.class.getClassLoader(), Integer.class);
-        mBluetoothAddress = in.readString();
     }
 
     @NonNull
@@ -106,50 +106,33 @@ public final class BleCsRangingCapabilities implements Parcelable, TechnologyCap
                 }
             };
 
-    /**
-     * Get the device's bluetooth address.
-     * Internal usage only. Clients of the ranging API should use
-     * {@link BluetoothAdapter#getAddress()} instead.
-     *
-     * @hide
-     */
-    @NonNull
-    public String getBluetoothAddress() {
-        return mBluetoothAddress;
-    }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int getTechnology() {
         return RangingManager.BLE_CS;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int describeContents() {
         return 0;
     }
 
+    /** For security reasons, do not write actual mac address to the parcel */
     @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {
         dest.writeList(mSupportedSecurityLevels);
-        dest.writeString(mBluetoothAddress);
     }
 
     /**
      * Builder class for {@link BleCsRangingCapabilities}.
      * This class provides a fluent API for constructing instances of
      * {@link BleCsRangingCapabilities}.
-     *
-     * @hide
      */
+    @Hide
     public static final class Builder {
         private List<Integer> mSupportedSecurityLevels;
-        private String mBluetoothAddress;
 
         /**
          * Set supported security levels to the capabilities.
@@ -164,17 +147,6 @@ public final class BleCsRangingCapabilities implements Parcelable, TechnologyCap
             return this;
         }
 
-        /**
-         * Set the device's bluetooth address.
-         *
-         * @param address of the device.
-         * @return this {@link Builder} instance for chaining calls.
-         */
-        @NonNull
-        public Builder setBluetoothAddress(String address) {
-            this.mBluetoothAddress = address;
-            return this;
-        }
 
         /**
          * Builds and returns a {@link BleCsRangingCapabilities} instance.
@@ -190,9 +162,7 @@ public final class BleCsRangingCapabilities implements Parcelable, TechnologyCap
     @Override
     public String toString() {
         return "BleCsRangingCapabilities{ "
-                + "mBluetoothAddress="
-                + mBluetoothAddress
-                + ", mSupportedSecurityLevels="
+                + "mSupportedSecurityLevels="
                 + mSupportedSecurityLevels
                 + " }";
     }

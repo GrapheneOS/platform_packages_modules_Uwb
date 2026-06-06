@@ -27,7 +27,9 @@ import com.android.server.ranging.cs.CsCapabilitiesAdapter;
 import com.android.server.ranging.rtt.RttCapabilitiesAdapter;
 import com.android.server.ranging.rtt.RttStationCapabilitiesAdapter;
 import com.android.server.ranging.uwb.UwbCapabilitiesAdapter;
+import com.android.server.ranging.wifipd.WifiPdCapabilitiesAdapter;
 
+import com.android.server.ranging.location.LocationCapabilitiesAdapter;
 import com.google.common.collect.ImmutableList;
 
 import java.util.BitSet;
@@ -39,9 +41,11 @@ public enum RangingTechnology {
     UWB(0), // Ultra-Wide Band
     CS(1), // Channel Sounding, formerly known as HADM
 
-    RTT(2), // Wifi RTT.
+    RTT(2), // Wifi NAN RTT 802.11mc
     RSSI(3), // BLE RSSI.
-    RTT_STATION(4); //Wifi RTT 8011MC
+    RTT_STATION(4), // WiFi RTT 802.11mc
+    WIFI_PD(5), // WiFi PD
+    LOCATION(6); // Fused Location Provider (FLP)
 
     public static final ImmutableList<RangingTechnology> TECHNOLOGIES =
             ImmutableList.copyOf(RangingTechnology.values());
@@ -62,6 +66,10 @@ public enum RangingTechnology {
         }
     }
 
+    public static RangingTechnology fromByte(byte value) {
+        return RangingTechnology.fromValue(Byte.toUnsignedInt(value));
+    }
+
     public @RangingManager.RangingTechnology int getValue() {
         return value;
     }
@@ -74,18 +82,22 @@ public enum RangingTechnology {
      * Check whether this technology is available given the provided context.
      * @return true if the technology is supported, false otherwise.
      */
-    public boolean isSupported(Context context) {
+    public boolean isSupported(Context context, RangingInjector injector) {
         switch (this) {
             case UWB:
-                return UwbCapabilitiesAdapter.isSupported(context);
+                return UwbCapabilitiesAdapter.isSupported(context, injector);
             case CS:
-                return CsCapabilitiesAdapter.isSupported(context);
+                return CsCapabilitiesAdapter.isSupported(context, injector);
             case RTT:
-                return RttCapabilitiesAdapter.isSupported(context);
+                return RttCapabilitiesAdapter.isSupported(context, injector);
             case RSSI:
-                return BleRssiCapabilitiesAdapter.isSupported(context);
+                return BleRssiCapabilitiesAdapter.isSupported(context, injector);
             case RTT_STATION:
-                return RttStationCapabilitiesAdapter.isSupported(context);
+                return RttStationCapabilitiesAdapter.isSupported(context, injector);
+            case WIFI_PD:
+                return WifiPdCapabilitiesAdapter.isSupported(context, injector);
+            case LOCATION:
+                return LocationCapabilitiesAdapter.isSupported(context, injector);
             default:
                 return false;
         }

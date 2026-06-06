@@ -30,6 +30,8 @@ import android.uwb.IUwbOemExtensionCallback;
 import android.uwb.IOnUwbActivityEnergyInfoListener;
 import android.uwb.LogicalLinkCreationParams;
 import android.uwb.LogicalLinkConnectionParams;
+import android.uwb.timesync.ITimesyncCallbackListener;
+import android.uwb.timesync.TimesyncConfig;
 
 /**
  * @hide
@@ -88,6 +90,18 @@ interface IUwbAdapter {
   void registerOemExtensionCallback(in IUwbOemExtensionCallback callbacks);
 
   void unregisterOemExtensionCallback(in IUwbOemExtensionCallback callbacks);
+
+  /**
+   * Register the callback used for notification for timesync events.
+   */
+  void registerTimesyncCallback(in ITimesyncCallbackListener callback,
+                                in String address, in int type);
+
+  /**
+   * Unregister the callback used for notification for timesync events.
+   */
+  void unregisterTimesyncCallback(in ITimesyncCallbackListener callback,
+                                  in String address, in int type);
 
   /**
    * Get the accuracy of the ranging timestamps
@@ -196,6 +210,13 @@ interface IUwbAdapter {
    * @param sessionHandle the session handle to close ranging for
    */
   void closeRanging(in SessionHandle sessionHandle);
+
+  /**
+   * This client has requested to clear all ranging sessions opened by this client.
+   *
+   * @param AttributionSource
+   */
+  void clearSessions(in AttributionSource attributionSource);
 
   /**
    * Add a new controlee to an ongoing session.
@@ -495,6 +516,8 @@ interface IUwbAdapter {
    * @return timestamp in microseconds
    */
    long queryUwbsTimestampMicros();
+
+   TimesyncConfig getTimesyncConfig();
 
   /**
    * Retrieves the Logical Link parameters associated with the given Logical Link Connection ID

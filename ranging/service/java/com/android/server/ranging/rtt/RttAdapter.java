@@ -18,16 +18,20 @@ package com.android.server.ranging.rtt;
 
 import static android.ranging.RangingPreference.DEVICE_ROLE_INITIATOR;
 
+import static com.android.server.ranging.common.RangingUtils.InternalReason.INTERNAL_ERROR;
+
 import android.annotation.Nullable;
 import android.app.AlarmManager;
 import android.content.AttributionSource;
 import android.content.Context;
 import android.ranging.DataNotificationConfig;
 import android.ranging.RangingData;
+import android.ranging.RangingDataExtras;
 import android.ranging.RangingDevice;
 import android.ranging.RangingManager;
 import android.ranging.RangingMeasurement;
 import android.ranging.RangingPreference;
+import android.ranging.wifi.rtt.WifiRttSpecificData;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -42,14 +46,15 @@ import com.android.ranging.rtt.backend.RttServiceImpl;
 import com.android.server.ranging.RangingAdapter;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
-import com.android.server.ranging.RangingUtils;
-import com.android.server.ranging.RangingUtils.InternalReason;
-import com.android.server.ranging.RangingUtils.StateMachine;
-import com.android.server.ranging.session.RangingSessionConfig;
-import com.android.server.ranging.util.DataNotificationManager;
+import com.android.server.ranging.common.DataNotificationManager;
+import com.android.server.ranging.common.RangingUtils;
+import com.android.server.ranging.common.RangingUtils.InternalReason;
+import com.android.server.ranging.common.StateMachine;
+import com.android.server.ranging.session.ConfigurationManager;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.Iterables;
 import com.google.common.util.concurrent.FutureCallback;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListeningExecutorService;
@@ -69,6 +74,7 @@ public class RttAdapter implements RangingAdapter {
     private final ExecutorResultHandlers mRttClientResultHandlers = new ExecutorResultHandlers();
     private final RttRangingSessionCallback mRttListener = new RttListener();
     private final StateMachine<State> mStateMachine;
+    private final Object mLock;
 
     /** Invariant: non-null while a ranging session is active */
     private Callback mCallbacks;
@@ -89,10 +95,11 @@ public class RttAdapter implements RangingAdapter {
             @NonNull Context context,
             @NonNull RangingInjector rangingInjector,
             @NonNull ListeningExecutorService executorService,
+            @NonNull Object lock,
             @RangingPreference.DeviceRole int role,
             RangingTechnology tech
     ) {
-        this(context, rangingInjector, executorService,
+        this(context, rangingInjector, executorService, lock,
                 new RttServiceImpl(context,
                         tech == RangingTechnology.RTT
                                 ? RangingManager.WIFI_NAN_RTT : RangingManager.WIFI_STA_RTT),
@@ -104,22 +111,24 @@ public class RttAdapter implements RangingAdapter {
     public RttAdapter(@NonNull Context context,
             @NonNull RangingInjector rangingInjector,
             @NonNull ListeningExecutorService executorService,
+            @NonNull Object lock,
             @NonNull RttService rttService,
             @RangingPreference.DeviceRole int role,
             RangingTechnology tech) {
         mTech = tech;
         if (mTech == RangingTechnology.RTT) {
-            if (!RttCapabilitiesAdapter.isSupported(context)) {
+            if (!RttCapabilitiesAdapter.isSupported(context, rangingInjector)) {
                 throw new IllegalArgumentException("WiFi RTT system feature not found.");
             }
         } else {
-            if (!RttStationCapabilitiesAdapter.isSupported(context)) {
+            if (!RttStationCapabilitiesAdapter.isSupported(context, rangingInjector)) {
                 throw new IllegalArgumentException("WiFi 8011mc system feature not found");
             }
         }
         mContext = context;
         mRangingInjector = rangingInjector;
-        mStateMachine = new StateMachine<>(State.STOPPED);
+        mStateMachine = new StateMachine<>(State.STOPPED, lock);
+        mLock = lock;
         mRttService = rttService;
         if (mTech == RangingTechnology.RTT) {
             mRttClient = role == DEVICE_ROLE_INITIATOR
@@ -155,7 +164,7 @@ public class RttAdapter implements RangingAdapter {
 
     @Override
     public void start(
-            @NonNull RangingSessionConfig.TechnologyConfig config,
+            @NonNull ConfigurationManager.TechnologyConfig config,
             @Nullable AttributionSource nonPrivilegedAttributionSource,
             @NonNull Callback callbacks
     ) {
@@ -166,21 +175,21 @@ public class RttAdapter implements RangingAdapter {
                 mNonPrivilegedAttributionSource.getUid(),
                 mNonPrivilegedAttributionSource.getPackageName())) {
             Log.w(TAG, "Background ranging is not supported");
-            closeForReason(InternalReason.BACKGROUND_RANGING_POLICY);
+            mCallbacks.onClosed(InternalReason.BACKGROUND_RANGING_POLICY);
             return;
         }
         if (!(config instanceof RttConfig rttConfig)) {
             Log.w(TAG, "Tried to start adapter with invalid ranging parameters");
-            closeForReason(InternalReason.INTERNAL_ERROR);
+            mCallbacks.onClosed(INTERNAL_ERROR);
             return;
         }
         if (!mStateMachine.transition(State.STOPPED, State.STARTED)) {
             Log.v(TAG, "Attempted to start adapter when it was already started");
-            closeForReason(InternalReason.INTERNAL_ERROR);
+            mCallbacks.onClosed(InternalReason.INTERNAL_ERROR);
             return;
         }
         mConfig = rttConfig;
-        mPeerDevice = rttConfig.getPeerDevice();
+        mPeerDevice = Iterables.getOnlyElement(rttConfig.getPeerDevices());
         mRttClient.setRangingParameters(rttConfig.asBackendParameters());
         mRttClient.setRangingRequestDelay(
                 mRangingInjector.getDeviceConfigFacade().getRttRangingRequestDelay());
@@ -245,7 +254,7 @@ public class RttAdapter implements RangingAdapter {
         @Override
         public void onRangingInitialized(RttDevice device) {
             Log.i(TAG, "onRangingInitialized");
-            synchronized (mStateMachine) {
+            synchronized (mLock) {
                 if (mStateMachine.getState() == State.STARTED) {
                     mCallbacks.onStarted(ImmutableSet.of(mPeerDevice));
                 }
@@ -282,7 +291,24 @@ public class RttAdapter implements RangingAdapter {
                         .setMeasurement(position.getElevation().getValue())
                         .build());
             }
-            synchronized (mStateMachine) {
+            dataBuilder.setRangingDataExtras(new RangingDataExtras.Builder()
+                    .setRttSpecificData(new WifiRttSpecificData.Builder()
+                            .setNumSuccessfulMeasurements(position.getNumSuccessfulMeasurements())
+                            .setNumAttemptedMeasurements(position.getNumAttemptedMeasurements())
+                            .setMeasurementBandwidth((int) position.getMeasurementBandwidth())
+                            .setMeasurementChannelFrequencyMHz(
+                                    position.getMeasurementChannelFrequencyMHz())
+                            .setLci(position.getLci())
+                            .setDistanceStandardDeviationMeters(position.getDistanceStdDevMeters())
+                            .setNtbMinMeasurementTimeMicros(position.getNtbMinMeasurementTime())
+                            .setNtbMaxMeasurementTimeMicros(position.getNtbMaxMeasurementTime())
+                            .setI2rTxLtfRepetitions(position.getI2rTxLtfRepetitions())
+                            .setR2iTxLtfRepetitions(position.getR2iTxLtfRepetitions())
+                            .setNumTxSpatialStreams(position.getNumTxSpatialStreams())
+                            .setNumRxSpatialStreams(position.getNumRxSpatialStreams())
+                            .build())
+                    .build());
+            synchronized (mLock) {
                 if (mStateMachine.getState() == State.STARTED) {
                     mCallbacks.onRangingData(mPeerDevice, dataBuilder.build());
                 }
@@ -312,7 +338,7 @@ public class RttAdapter implements RangingAdapter {
 
     /** Close the session, disconnecting the peer and resetting internal state. */
     private void closeForReason(@InternalReason int reason) {
-        synchronized (mStateMachine) {
+        synchronized (mLock) {
             mStateMachine.setState(State.STOPPED);
             if (mCallbacks != null) {
                 mCallbacks.onStopped(ImmutableSet.of(mPeerDevice), reason);

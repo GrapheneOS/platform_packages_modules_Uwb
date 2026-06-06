@@ -131,6 +131,10 @@ public class FiraSpecificationParams extends FiraParams {
 
     private final int mUciVersion;
 
+    private final FiraProtocolVersion mFiraLogicalLinkVersionSupported;
+
+    private final boolean mIsDlTdoaRangingIndexesUpdateSupported;
+
     private static final String KEY_MIN_PHY_VERSION = "min_phy_version";
     private static final String KEY_MAX_PHY_VERSION = "max_phy_version";
     private static final String KEY_MIN_MAC_VERSION = "min_mac_version";
@@ -207,7 +211,15 @@ public class FiraSpecificationParams extends FiraParams {
 
     public static final String KEY_UCI_VERSION = "uci_version";
 
+    public static final String KEY_FIRA_LOGICAL_LINK_VERSION = "fira_logical_link_version";
+
+    public static final String KEY_DL_TDOA_RANGING_INDEXES_UPDATE_SUPPORT =
+            "dl_tdoa_ranging_indexes_update_support";
+
     public static final int DEFAULT_MAX_RANGING_SESSIONS_NUMBER = 5;
+
+    public static final FiraProtocolVersion DEFAULT_LOGICAL_LINK_VERSION =
+            new FiraProtocolVersion(1, 0);
 
     private FiraSpecificationParams(
             FiraProtocolVersion minPhyVersionSupported,
@@ -250,7 +262,10 @@ public class FiraSpecificationParams extends FiraParams {
             int maxLogicalLinkSupported, int maxLogicalLinkSupportPerSession,
             boolean hasLogicalLinkBypassModeSupport,
             String countryCode,
-            int uciVersion) {
+            int uciVersion,
+            FiraProtocolVersion firaLogicalLinkVersionSupported,
+            boolean isDlTdoaRangingIndexesUpdateSupported) {
+        mIsDlTdoaRangingIndexesUpdateSupported = isDlTdoaRangingIndexesUpdateSupported;
         mMinPhyVersionSupported = minPhyVersionSupported;
         mMaxPhyVersionSupported = maxPhyVersionSupported;
         mMinMacVersionSupported = minMacVersionSupported;
@@ -298,6 +313,7 @@ public class FiraSpecificationParams extends FiraParams {
         mHasLogicalLinkBypassModeSupport = hasLogicalLinkBypassModeSupport;
         mCountryCode = countryCode;
         mUciVersion = uciVersion;
+        mFiraLogicalLinkVersionSupported = firaLogicalLinkVersionSupported;
     }
 
     @Override
@@ -495,6 +511,14 @@ public class FiraSpecificationParams extends FiraParams {
         return mUciVersion;
     }
 
+    public FiraProtocolVersion getFiraLogicalLinkVersionSupported() {
+        return mFiraLogicalLinkVersionSupported;
+    }
+
+    public boolean isDlTdoaRangingIndexesUpdateSupported() {
+        return mIsDlTdoaRangingIndexesUpdateSupported;
+    }
+
     private static int[] toIntArray(List<Integer> data) {
         int[] res = new int[data.size()];
         for (int i = 0; i < data.size(); i++) {
@@ -562,6 +586,10 @@ public class FiraSpecificationParams extends FiraParams {
         bundle.putBoolean(KEY_LOGICAL_LINK_BYPASS_MODE_SUPPORT, mHasLogicalLinkBypassModeSupport);
         bundle.putString(KEY_COUNTRY_CODE, mCountryCode);
         bundle.putInt(KEY_UCI_VERSION, mUciVersion);
+        bundle.putString(KEY_FIRA_LOGICAL_LINK_VERSION,
+                mFiraLogicalLinkVersionSupported.toString());
+        bundle.putBoolean(KEY_DL_TDOA_RANGING_INDEXES_UPDATE_SUPPORT,
+                mIsDlTdoaRangingIndexesUpdateSupported);
         return bundle;
     }
 
@@ -611,6 +639,10 @@ public class FiraSpecificationParams extends FiraParams {
                 bundle.getBoolean(KEY_LOGICAL_LINK_BYPASS_MODE_SUPPORT));
         builder.setUciVersionSupported(bundle.getInt(KEY_UCI_VERSION, 1));
         builder.setCountryCode(bundle.getString(KEY_COUNTRY_CODE));
+        builder.setFiraLogicalLinkVersionSupported(
+                FiraProtocolVersion.fromString(bundle.getString(KEY_FIRA_LOGICAL_LINK_VERSION)));
+        builder.setDlTdoaRangingIndexesUpdateSupport(
+                bundle.getBoolean(KEY_DL_TDOA_RANGING_INDEXES_UPDATE_SUPPORT, false));
         return builder;
     }
 
@@ -752,6 +784,8 @@ public class FiraSpecificationParams extends FiraParams {
 
         private int mUciVersion = 1;
 
+        private FiraProtocolVersion mFiraLogicalLinkVersionSupported = DEFAULT_LOGICAL_LINK_VERSION;
+
         // Unicast support is mandatory
         private EnumSet<MultiNodeCapabilityFlag> mMultiNodeCapabilities =
                 EnumSet.of(MultiNodeCapabilityFlag.HAS_UNICAST_SUPPORT);
@@ -839,6 +873,8 @@ public class FiraSpecificationParams extends FiraParams {
         // LOGICAL_LINK_BYPASS_MODE_SUPPORT
         private boolean mHasLogicalLinkBypassModeSupport = false;
 
+        private boolean mIsDlTdoaRangingIndexesUpdateSupported = false;
+
         public FiraSpecificationParams.Builder setMinPhyVersionSupported(
                 FiraProtocolVersion version) {
             mMinPhyVersionSupported = version;
@@ -871,13 +907,13 @@ public class FiraSpecificationParams extends FiraParams {
 
         public FiraSpecificationParams.Builder setAoaCapabilities(
                 Collection<AoaCapabilityFlag> aoaCapabilities) {
-            mAoaCapabilities.addAll(aoaCapabilities);
+            mAoaCapabilities = EnumSet.copyOf(aoaCapabilities);
             return this;
         }
 
         public FiraSpecificationParams.Builder setDeviceRoleCapabilities(
                 Collection<DeviceRoleCapabilityFlag> deviceRoleCapabilities) {
-            mDeviceRoleCapabilities.addAll(deviceRoleCapabilities);
+            mDeviceRoleCapabilities = EnumSet.copyOf(deviceRoleCapabilities);
             return this;
         }
 
@@ -950,73 +986,73 @@ public class FiraSpecificationParams extends FiraParams {
 
         public FiraSpecificationParams.Builder setMultiNodeCapabilities(
                 Collection<MultiNodeCapabilityFlag> multiNodeCapabilities) {
-            mMultiNodeCapabilities.addAll(multiNodeCapabilities);
+            mMultiNodeCapabilities = EnumSet.copyOf(multiNodeCapabilities);
             return this;
         }
 
         public FiraSpecificationParams.Builder setRangingTimeStructCapabilities(
                 Collection<RangingTimeStructCapabilitiesFlag> rangingTimeStructCapabilities) {
-            mRangingTimeStructCapabilities.addAll(rangingTimeStructCapabilities);
+            mRangingTimeStructCapabilities = EnumSet.copyOf(rangingTimeStructCapabilities);
             return this;
         }
 
         public FiraSpecificationParams.Builder setSchedulingModeCapabilities(
                 Collection<SchedulingModeCapabilitiesFlag> schedulingModeCapabilities) {
-            mSchedulingModeCapabilities.addAll(schedulingModeCapabilities);
+            mSchedulingModeCapabilities = EnumSet.copyOf(schedulingModeCapabilities);
             return this;
         }
 
         public FiraSpecificationParams.Builder setCcConstraintLengthCapabilities(
                 Collection<CcConstraintLengthCapabilitiesFlag> ccConstraintLengthCapabilities) {
-            mCcConstraintLengthCapabilities.addAll(ccConstraintLengthCapabilities);
+            mCcConstraintLengthCapabilities = EnumSet.copyOf(ccConstraintLengthCapabilities);
             return this;
         }
 
         public FiraSpecificationParams.Builder setPrfCapabilities(
                 Collection<PrfCapabilityFlag> prfCapabilities) {
-            mPrfCapabilities.addAll(prfCapabilities);
+            mPrfCapabilities = EnumSet.copyOf(prfCapabilities);
             return this;
         }
 
         public FiraSpecificationParams.Builder setRangingRoundCapabilities(
                 Collection<RangingRoundCapabilityFlag> rangingRoundCapabilities) {
-            mRangingRoundCapabilities.addAll(rangingRoundCapabilities);
+            mRangingRoundCapabilities = EnumSet.copyOf(rangingRoundCapabilities);
             return this;
         }
 
         public FiraSpecificationParams.Builder setRframeCapabilities(
                 Collection<RframeCapabilityFlag> rframeCapabilities) {
-            mRframeCapabilities.addAll(rframeCapabilities);
+            mRframeCapabilities = EnumSet.copyOf(rframeCapabilities);
             return this;
         }
 
         public FiraSpecificationParams.Builder setStsCapabilities(
                 Collection<StsCapabilityFlag> stsCapabilities) {
-            mStsCapabilities.addAll(stsCapabilities);
+            mStsCapabilities = EnumSet.copyOf(stsCapabilities);
             return this;
         }
 
         public FiraSpecificationParams.Builder setPsduDataRateCapabilities(
                 Collection<PsduDataRateCapabilityFlag> psduDataRateCapabilities) {
-            mPsduDataRateCapabilities.addAll(psduDataRateCapabilities);
+            mPsduDataRateCapabilities = EnumSet.copyOf(psduDataRateCapabilities);
             return this;
         }
 
         public FiraSpecificationParams.Builder setBprfParameterSetCapabilities(
                 Collection<BprfParameterSetCapabilityFlag> bprfParameterSetCapabilities) {
-            mBprfParameterSetCapabilities.addAll(bprfParameterSetCapabilities);
+            mBprfParameterSetCapabilities = EnumSet.copyOf(bprfParameterSetCapabilities);
             return this;
         }
 
         public FiraSpecificationParams.Builder setHprfParameterSetCapabilities(
                 Collection<HprfParameterSetCapabilityFlag> hprfParameterSetCapabilities) {
-            mHprfParameterSetCapabilities.addAll(hprfParameterSetCapabilities);
+            mHprfParameterSetCapabilities = EnumSet.copyOf(hprfParameterSetCapabilities);
             return this;
         }
 
         public FiraSpecificationParams.Builder setRangeDataNtfConfigCapabilities(
                 Collection<RangeDataNtfConfigCapabilityFlag> rangeDataNtfConfigCapabilities) {
-            mRangeDataNtfConfigCapabilities.addAll(rangeDataNtfConfigCapabilities);
+            mRangeDataNtfConfigCapabilities = EnumSet.copyOf(rangeDataNtfConfigCapabilities);
             return this;
         }
 
@@ -1102,6 +1138,12 @@ public class FiraSpecificationParams extends FiraParams {
             return this;
         }
 
+        public FiraSpecificationParams.Builder setFiraLogicalLinkVersionSupported(
+                FiraProtocolVersion version) {
+            mFiraLogicalLinkVersionSupported = version;
+            return this;
+        }
+
         public FiraSpecificationParams.Builder setCountryCode(String value) {
             mCountryCode = value;
             return this;
@@ -1110,6 +1152,11 @@ public class FiraSpecificationParams extends FiraParams {
         public FiraSpecificationParams.Builder setUciVersionSupported(
                 int uciVersion) {
             mUciVersion = uciVersion;
+            return this;
+        }
+
+        public FiraSpecificationParams.Builder setDlTdoaRangingIndexesUpdateSupport(boolean value) {
+            mIsDlTdoaRangingIndexesUpdateSupported = value;
             return this;
         }
 
@@ -1163,6 +1210,8 @@ public class FiraSpecificationParams extends FiraParams {
             mMaxLogicalLinkSupportPerSession = params.mMaxLogicalLinkSupportPerSession;
             mHasLogicalLinkBypassModeSupport = params.mHasLogicalLinkBypassModeSupport;
             mCountryCode = params.mCountryCode;
+            mFiraLogicalLinkVersionSupported = params.mFiraLogicalLinkVersionSupported;
+            mIsDlTdoaRangingIndexesUpdateSupported = params.mIsDlTdoaRangingIndexesUpdateSupported;
         }
 
         public FiraSpecificationParams build() {
@@ -1213,7 +1262,9 @@ public class FiraSpecificationParams extends FiraParams {
                     mMaxLogicalLinkSupportPerSession,
                     mHasLogicalLinkBypassModeSupport,
                     mCountryCode,
-                    mUciVersion);
+                    mUciVersion,
+                    mFiraLogicalLinkVersionSupported,
+                    mIsDlTdoaRangingIndexesUpdateSupported);
         }
     }
 }

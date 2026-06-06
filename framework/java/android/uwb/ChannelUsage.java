@@ -16,6 +16,7 @@
 
 package android.uwb;
 
+import android.annotation.Hide;
 import android.os.Parcel;
 import android.os.Parcelable;
 
@@ -23,9 +24,7 @@ import androidx.annotation.NonNull;
 
 import java.util.Objects;
 
-/**
- * @hide
- */
+@Hide
 public final class ChannelUsage implements Parcelable {
     public final int mChannel;
     public final boolean mUsage;

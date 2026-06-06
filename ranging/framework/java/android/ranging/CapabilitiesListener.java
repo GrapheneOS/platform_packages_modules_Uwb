@@ -16,6 +16,7 @@
 
 package android.ranging;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Binder;
 import android.os.RemoteException;
@@ -26,9 +27,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
-/**
- * @hide
- */
+@Hide
 public class CapabilitiesListener extends IRangingCapabilitiesCallback.Stub {
 
     private static final String TAG = CapabilitiesListener.class.getSimpleName();

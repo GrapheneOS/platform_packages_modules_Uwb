@@ -123,6 +123,9 @@ public class CapabilitiesProvider {
     }
 
     private synchronized void initializeAdaptersForAllTechnologies() {
+        if (!mCapabilityAdapters.isEmpty()) {
+            return;
+        }
         Log.i(TAG, "Registering availability listeners for each technology");
         // Any calls to the corresponding technology stacks must be
         // done with a clear calling identity.
@@ -172,12 +175,15 @@ public class CapabilitiesProvider {
 
     public void dump(FileDescriptor fd, PrintWriter pw, String[] args) {
         pw.println("---- Dump of CapabilitiesProvider ----");
+        initializeAdaptersForAllTechnologies();
         for (Map.Entry<RangingTechnology, CapabilitiesAdapter> adapter :
                 mCapabilityAdapters.entrySet()
         ) {
             pw.println("-- Dump of CapabilitiesAdapter for technology " + adapter.getKey() + " --");
+            long token = Binder.clearCallingIdentity();
             pw.println("Availability: " + adapter.getValue().getAvailability());
             pw.println("Capabilities: " + adapter.getValue().getCapabilities());
+            Binder.restoreCallingIdentity(token);
             pw.println("-- Dump of CapabilitiesAdapter for technology " + adapter.getKey() + " --");
         }
         pw.println("---- Dump of CapabilitiesProvider ----");

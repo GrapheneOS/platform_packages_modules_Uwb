@@ -27,8 +27,6 @@ import android.bluetooth.BluetoothManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.ranging.RangingCapabilities;
-import android.ranging.ble.rssi.BleRssiRangingCapabilities;
-import android.util.Log;
 
 import com.android.server.ranging.CapabilitiesProvider;
 import com.android.server.ranging.CapabilitiesProvider.TechnologyAvailabilityListener;
@@ -43,20 +41,21 @@ public class BleRssiCapabilitiesAdapter extends CapabilitiesProvider.Capabilitie
 
     public BleRssiCapabilitiesAdapter(
             @NonNull Context context,
-            @NonNull TechnologyAvailabilityListener listener
+            @NonNull TechnologyAvailabilityListener listener,
+            @NonNull RangingInjector injector
     ) {
         super(listener);
         mContext = context;
-        if (isSupported(mContext)) {
+        if (isSupported(mContext, injector)) {
             mBluetoothManager = mContext.getSystemService(BluetoothManager.class);
         } else {
             mBluetoothManager = null;
         }
     }
 
-    public static boolean isSupported(Context context) {
+    public static boolean isSupported(Context context, RangingInjector injector) {
         return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
-                && RangingInjector.getInstance().isRangingTechnologyEnabled(RangingTechnology.RSSI);
+                && injector.isRangingTechnologyEnabled(RangingTechnology.RSSI);
     }
 
     @Override
@@ -76,17 +75,7 @@ public class BleRssiCapabilitiesAdapter extends CapabilitiesProvider.Capabilitie
 
     @Nullable
     @Override
-    public BleRssiRangingCapabilities getCapabilities() {
-        if (getAvailability() != ENABLED) return null;
-
-        try {
-            return new BleRssiRangingCapabilities(
-                    ((BluetoothManager) mContext.getSystemService(BluetoothManager.class))
-                            .getAdapter()
-                            .getAddress());
-        } catch (UnsupportedOperationException e) {
-            Log.e(TAG, "Failed to get ble rssi capabilities: " + e);
-            return null;
-        }
+    public RangingCapabilities.TechnologyCapabilities getCapabilities() {
+        return null;
     }
 }

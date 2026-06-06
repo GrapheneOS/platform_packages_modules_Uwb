@@ -18,14 +18,16 @@ package com.android.server.ranging;
 
 import android.annotation.Nullable;
 import android.content.AttributionSource;
+import android.location.Location;
+import com.android.server.ranging.oob.packets.LocationUpdate;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
 
 import androidx.annotation.NonNull;
 
-import com.android.server.ranging.RangingUtils.InternalReason;
-import com.android.server.ranging.session.RangingSessionConfig;
+import com.android.server.ranging.common.RangingUtils.InternalReason;
+import com.android.server.ranging.session.ConfigurationManager;
 
 import com.google.common.collect.ImmutableSet;
 
@@ -44,7 +46,7 @@ public interface RangingAdapter {
      * @param config   for the ranging session.
      * @param callback to be called on the occurrence of ranging events.
      */
-    void start(@NonNull RangingSessionConfig.TechnologyConfig config,
+    void start(@NonNull ConfigurationManager.TechnologyConfig config,
             @Nullable AttributionSource nonPrivilegedAttributionSource,
             @NonNull Callback callback);
 
@@ -61,6 +63,8 @@ public interface RangingAdapter {
     default void removePeer(RangingDevice device) {}
 
     default void reconfigureRangingInterval(int intervalSkipCount) {}
+
+    default void updateRangingRoundsDtTag(byte[] rangingRoundIndexes) {}
 
     default void appForegroundStateUpdated(boolean appInForeground) {
         if (appInForeground) {
@@ -107,10 +111,24 @@ public interface RangingAdapter {
         void onRangingData(@NonNull RangingDevice peer, @NonNull RangingData data);
 
         /**
+         * Notifies the caller on each instance of DL-TDoA measurement received from the ranging
+         * technology.
+         *
+         * @param anchor anchor whose result was measured.
+         * @param measurement the DL-TDoA measurement.
+         */
+        void onDlTdoaRangingResult(@NonNull RangingDevice anchor,
+                @NonNull android.ranging.DlTdoaMeasurement measurement);
+
+        /**
          * Notifies the caller that the ranging session was closed.
          *
          * @param reason why the session was closed.
          */
         void onClosed(@InternalReason int reason);
+
+        default void onRangingRoundsUpdateDtTagStatus(@NonNull byte[] rangingRoundIndexes) {}
+
+        default void onLocalLocationUpdate(@NonNull RangingDevice peer, @NonNull LocationUpdate update) {}
     }
 }

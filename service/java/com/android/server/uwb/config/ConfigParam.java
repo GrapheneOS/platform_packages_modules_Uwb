@@ -16,7 +16,9 @@
 
 package com.android.server.uwb.config;
 
+import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.ANTENNA_BITMAP;
 import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.BITS_PER_SAMPLE;
+import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.GPIO_BITMAP;
 import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.NUMBER_OF_BURSTS;
 import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.RADAR_CHANNEL_NUMBER;
 import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.RADAR_DATA_TYPE;
@@ -26,8 +28,10 @@ import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.
 import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.RADAR_RFRAME_CONFIG;
 import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.RADAR_SESSION_PRIORITY;
 import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.RADAR_TIMING_PARAMS;
+import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.RX_GAIN;
 import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.SAMPLES_PER_SWEEP;
 import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.SWEEP_OFFSET;
+import static android.hardware.uwb.fira_android.UwbVendorRadarAppConfigTlvTypes.TX_POWER;
 import static android.hardware.uwb.fira_android.UwbVendorSessionAppConfigTlvTypes.CCC_HOP_MODE_KEY;
 import static android.hardware.uwb.fira_android.UwbVendorSessionAppConfigTlvTypes.CCC_LAST_INDEX_USED;
 import static android.hardware.uwb.fira_android.UwbVendorSessionAppConfigTlvTypes.CCC_PULSESHAPE_COMBO;
@@ -110,6 +114,7 @@ public class ConfigParam {
     public static final int MTU_SIZE = 0x3B;
     public static final int INTER_FRAME_INTERVAL = 0x3C;
     public static final int DL_TDOA_BLOCK_STRIDING = 0x43;
+    public static final int DL_TDOA_RRS_PER_BLOCK = 0x50;
     public static final int SESSION_KEY = 0x45;
     public static final int SUBSESSION_KEY = 0x46;
     public static final int SESSION_DATA_TRANSFER_STATUS_NTF_CONFIG = 0x47;
@@ -117,6 +122,7 @@ public class ConfigParam {
     public static final int SECURE_RANGING_NEFA_LEVEL = 0x4A;
     public static final int SECURE_RANGING_CSW_LENGTH = 0x4B;
     public static final int APPLICATION_DATA_ENDPOINT = 0x4C;
+    public static final int DL_TDOA_MEASUREMENT_NTF_V2 = 0x4F;
 
     // Android specific params.
     public static final int NUM_RANGE_MEASUREMENTS = NB_OF_RANGE_MEASUREMENTS;
@@ -159,6 +165,10 @@ public class ConfigParam {
     public static final int PRF_MODE_KEY = RADAR_PRF_MODE;
     public static final int NUMBER_OF_BURSTS_KEY = NUMBER_OF_BURSTS;
     public static final int RADAR_DATA_TYPE_KEY = RADAR_DATA_TYPE;
+    public static final int ANTENNA_BITMAP_KEY = ANTENNA_BITMAP;
+    public static final int GPIO_BITMAP_KEY = GPIO_BITMAP;
+    public static final int TX_POWER_KEY = TX_POWER;
+    public static final int RX_GAIN_KEY = RX_GAIN;
 
     // Aliro
     public static final int ALIRO_MAC_MODE = 0xA9;

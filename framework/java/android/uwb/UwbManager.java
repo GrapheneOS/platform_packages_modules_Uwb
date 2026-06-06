@@ -21,6 +21,7 @@ import static com.android.internal.util.Preconditions.checkNotNull;
 import android.Manifest.permission;
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -29,6 +30,7 @@ import android.annotation.RequiresPermission;
 import android.annotation.SuppressLint;
 import android.annotation.SystemApi;
 import android.annotation.SystemService;
+import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.os.Binder;
 import android.os.Build;
@@ -36,6 +38,9 @@ import android.os.CancellationSignal;
 import android.os.PersistableBundle;
 import android.os.RemoteException;
 import android.util.Log;
+import android.uwb.timesync.TimesyncCallbackListener;
+import android.uwb.timesync.TimesyncConfig;
+import android.uwb.timesync.TimesyncEvent;
 
 import androidx.annotation.RequiresApi;
 
@@ -62,8 +67,6 @@ import java.util.function.Consumer;
  * <p> Note: This API surface uses opaque {@link PersistableBundle} params. These params are to be
  * created using the provided UWB support library. The support library is present in this
  * location on AOSP: <code>packages/modules/Uwb/service/support_lib/</code>
- *
- * @hide
  */
 @SystemApi
 @SystemService(Context.UWB_SERVICE)
@@ -77,14 +80,14 @@ public final class UwbManager {
     private final UwbVendorUciCallbackListener mUwbVendorUciCallbackListener;
     private final UwbOemExtensionCallbackListener mUwbOemExtensionCallbackListener;
     private final ChannelUsageCallbackListener mChannelUsageCallbackListener;
+    private final TimesyncCallbackListener mTimesyncCallbackListener;
 
     /**
      * Interface for receiving UWB adapter state changes
      */
     public interface AdapterStateCallback {
-        /**
-         * @hide
-         */
+
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {
                 STATE_CHANGED_REASON_SESSION_STARTED,
@@ -95,9 +98,7 @@ public final class UwbManager {
                 STATE_CHANGED_REASON_SYSTEM_REGULATION})
         @interface StateChangedReason {}
 
-        /**
-         * @hide
-         */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {
                 STATE_ENABLED_INACTIVE,
@@ -196,9 +197,7 @@ public final class UwbManager {
             mAdfProvisionStateCallbackProxy = new AdfProvisionStateCallbackProxy();
         }
 
-        /**
-         * @hide
-         */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {
                 REASON_INVALID_OID,
@@ -343,20 +342,18 @@ public final class UwbManager {
 
 
     /**
-     * @hide
      * Vendor configuration successful for the session
      */
+    @Hide
     public static final int VENDOR_SET_SESSION_CONFIGURATION_SUCCESS = 0;
 
     /**
-     * @hide
      * Failure to set vendor configuration for the session
      */
+    @Hide
     public static final int VENDOR_SET_SESSION_CONFIGURATION_FAILURE = 1;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             VENDOR_SET_SESSION_CONFIGURATION_SUCCESS,
@@ -413,9 +410,8 @@ public final class UwbManager {
 
     /**
      * UWB Channels.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef(
@@ -463,8 +459,8 @@ public final class UwbManager {
      *
      * @param ctx Context of the client.
      * @param adapter an instance of an {@link android.uwb.IUwbAdapter}
-     * @hide
      */
+    @Hide
     public UwbManager(@NonNull Context ctx, @NonNull IUwbAdapter adapter) {
         mContext = ctx;
         mUwbAdapter = adapter;
@@ -473,6 +469,7 @@ public final class UwbManager {
         mUwbVendorUciCallbackListener = new UwbVendorUciCallbackListener(adapter);
         mUwbOemExtensionCallbackListener = new UwbOemExtensionCallbackListener(adapter);
         mChannelUsageCallbackListener = new ChannelUsageCallbackListener(adapter);
+        mTimesyncCallbackListener = new TimesyncCallbackListener(adapter);
     }
 
     /**
@@ -569,14 +566,15 @@ public final class UwbManager {
     }
 
     /**
-     * Register {@link Consumer} of {@link Set<UwbChannel>} to listen for UWB channel usage.
+     * Register {@link Consumer} of {@link Set} or {@link UwbChannel} to listen for UWB channel
+     * usage.
      * The callback is invoked when there is a change in UWB channel usage. The set will contains
      * {@link UwbChannel} currently in use.
      *
      * <p>The provided callback will be invoked by the given {@link Executor}.
      *
      * @param executor an {@link Executor} to execute given callback
-     * @param callback an implementation of {@link Consumer} of {@link Set<UwbChannel>}
+     * @param callback an implementation of {@link Consumer} of {@link Set} of {@link UwbChannel}
      */
     @FlaggedApi(Flags.FLAG_UWB_FIRA_3_0_25Q4)
     @RequiresPermission(permission.UWB_PRIVILEGED)
@@ -586,14 +584,14 @@ public final class UwbManager {
     }
 
     /**
-     * Unregister the specified {@link Consumer} of {@link Set<UwbChannel>}
+     * Unregister the specified {@link Consumer} of {@link Set} of {@link UwbChannel}
      *
-     * <p>The same {@link Consumer} of {@link Set<UwbChannel>} object used when calling
+     * <p>The same {@link Consumer} of {@link Set} of {@link UwbChannel} object used when calling
      * {@link #registerChannelUsageCallback(Executor, Consumer)} must be used.
      *
      * <p>Callbacks are automatically unregistered when an application process goes away
      *
-     * @param callback an implementation of {@link Consumer} of {@link Set<UwbChannel>}
+     * @param callback an implementation of {@link Consumer} of {@link Set} of {@link UwbChannel}
      */
     @FlaggedApi(Flags.FLAG_UWB_FIRA_3_0_25Q4)
     @RequiresPermission(permission.UWB_PRIVILEGED)
@@ -775,6 +773,29 @@ public final class UwbManager {
             Executor executor, RangingSession.Callback callbacks, String chipId) {
         return mRangingManager.openSession(
                 mContext.getAttributionSource(), parameters, executor, callbacks, chipId);
+    }
+
+    /**
+     * Requests clearing of all ranging sessions opened by this client application
+     *
+     * <p>This will close all active and pending {@link RangingSession} instances associated with
+     * the calling application's {@link android.content.AttributionSource}.
+     *
+     * @throws IllegalArgumentException if the {@link Context#getAttributionSource()} does not
+     * have a non-null attribution tag.
+     */
+    @FlaggedApi(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    @RequiresPermission(permission.UWB_PRIVILEGED)
+    public void clearSessions() {
+        try {
+            if (mContext.getAttributionSource().getAttributionTag() != null) {
+                mUwbAdapter.clearSessions(mContext.getAttributionSource());
+            } else {
+                throw new IllegalArgumentException("attributionTag must not be null");
+            }
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
     }
 
     /**
@@ -989,9 +1010,7 @@ public final class UwbManager {
      */
     public static final int REMOVE_SERVICE_PROFILE_ERROR_INTERNAL = 2;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             REMOVE_SERVICE_PROFILE_SUCCESS,
@@ -1107,9 +1126,7 @@ public final class UwbManager {
      */
     public static final int REMOVE_PROFILE_ADF_ERROR_INTERNAL = 2;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             REMOVE_PROFILE_ADF_SUCCESS,
@@ -1159,9 +1176,7 @@ public final class UwbManager {
      */
     public static final int SEND_VENDOR_UCI_ERROR_INVALID_GID = 4;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             SEND_VENDOR_UCI_SUCCESS,
@@ -1188,9 +1203,7 @@ public final class UwbManager {
      */
     public static final int MESSAGE_TYPE_TEST_2 = 5;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             MESSAGE_TYPE_COMMAND,
@@ -1301,5 +1314,103 @@ public final class UwbManager {
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
         }
+    }
+
+    @Hide
+    @Retention(RetentionPolicy.SOURCE)
+    @IntDef(
+            prefix = {"ADDRESS_TYPE_"},
+            value = {
+                    BluetoothDevice.ADDRESS_TYPE_PUBLIC,
+                    BluetoothDevice.ADDRESS_TYPE_RANDOM,
+                    BluetoothDevice.ADDRESS_TYPE_ANONYMOUS,
+                    BluetoothDevice.ADDRESS_TYPE_UNKNOWN,
+            })
+    public @interface AddressType {}
+
+    /**
+     * Register a {@link TimesyncCallback} to listen for timesync callbacks from a peer UWB device.
+     *
+     * This method is used to synchronize the UWB time base with a peer device's Bluetooth clock.
+     *
+     * <p> The service listens for specific Bluetooth LMP events, associated with the provided
+     * macAddress and addressType. When these events occur, the system captures timestamps and clock
+     * offsets, providing them to the caller via the {@link TimesyncCallback#onTimesyncEvent}
+     * method.
+     *
+     * <p>This enables applications to receive precise timing information. Intended clients are
+     * applications that need to perform time-sensitive ranging or communication with other UWB
+     * devices.
+     *
+     * <p> The provided callback will be invoked by the given {@link Executor}.
+     *
+     * @param executor an {@link Executor} to execute given callback
+     * @param macAddress the mac address of the peer device for time synchronization
+     * @param addressType the {@link AddressType} of the peer device
+     * @param callback the {@link TimesyncCallback} to be registered
+     */
+    @FlaggedApi(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    @RequiresPermission(permission.UWB_PRIVILEGED)
+    public void registerTimesyncCallback(
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull String macAddress,
+            @AddressType int addressType,
+            @NonNull TimesyncCallback callback) {
+        mTimesyncCallbackListener.register(executor, callback, macAddress, addressType);
+    }
+
+    /**
+     * Unregister the specified {@link TimesyncCallback}.
+     *
+     * <p> The same {@link TimesyncCallback} object used when calling
+     * {@link #registerTimesyncCallback(Executor, TimesyncCallback, String, int)} must be used.
+     *
+     * <p> Callbacks are automatically unregistered when an application process goes away.
+     *
+     * @param callback the {@link TimesyncCallback} to be unregistered
+     */
+    @FlaggedApi(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    @RequiresPermission(permission.UWB_PRIVILEGED)
+    public void unregisterTimesyncCallback(@NonNull TimesyncCallback callback) {
+        mTimesyncCallbackListener.unregister(callback);
+    }
+
+    /**
+     * Get the timesync configuration.
+     *
+     * @return {@link TimesyncConfig} object containing timesync configuration.
+     */
+    @FlaggedApi(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @RequiresPermission(permission.UWB_PRIVILEGED)
+    @NonNull
+    public TimesyncConfig getTimesyncConfig() {
+        try {
+            return mUwbAdapter.getTimesyncConfig();
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
+     * Interfaces for receiving timesync responses and notifications
+     */
+    @FlaggedApi(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    public interface TimesyncCallback {
+        /**
+         * Call when the {@link TimesyncCallback} is successfully registered with the UWB service.
+         */
+        void onRegistered();
+
+        /**
+         * Call when the {@link TimesyncCallback} has failed to register.
+         */
+        void onRegisteredFailed();
+
+        /**
+         * Called when peer device receives new timesync event.
+         *
+         * @param event a {@link TimesyncEvent} object containing timesync information
+         */
+        void onTimesyncEvent(@NonNull TimesyncEvent event);
     }
 }

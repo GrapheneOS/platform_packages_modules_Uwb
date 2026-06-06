@@ -17,6 +17,7 @@
 package android.ranging.oob;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.os.Parcel;
@@ -44,9 +45,7 @@ import java.util.Set;
 @FlaggedApi(Flags.FLAG_RANGING_STACK_ENABLED)
 public final class OobInitiatorRangingConfig extends RangingConfig implements Parcelable {
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             SECURITY_LEVEL_BASIC,
@@ -71,9 +70,7 @@ public final class OobInitiatorRangingConfig extends RangingConfig implements Pa
      */
     public static final int SECURITY_LEVEL_SECURE = 1;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             RANGING_MODE_AUTO,
@@ -89,8 +86,14 @@ public final class OobInitiatorRangingConfig extends RangingConfig implements Pa
      */
     public static final int RANGING_MODE_AUTO = 0;
     /**
-     * High accuracy ranging mode. No fallback allowed.
+     * @deprecated This mode is deprecated,
+     * use {@link RangingMode#RANGING_MODE_HIGH_ACCURACY_PREFERRED} and optionally with
+     * {@link Builder#setRangingTechnologyFilter(Set)} if apps want to restrict ranging
+     * technology usage.
+     *
      */
+    @Deprecated
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
     public static final int RANGING_MODE_HIGH_ACCURACY = 1;
     /**
      * High accuracy ranging mode. Fallback to lower accuracy if high accuracy ranging is not

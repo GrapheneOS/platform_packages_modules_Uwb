@@ -17,6 +17,7 @@
 package android.ranging;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -24,8 +25,8 @@ import android.os.Parcel;
 import android.os.Parcelable;
 import android.ranging.RangingManager.RangingTechnology;
 import android.ranging.ble.cs.BleCsRangingCapabilities;
-import android.ranging.ble.rssi.BleRssiRangingCapabilities;
 import android.ranging.uwb.UwbRangingCapabilities;
+import android.ranging.wifi.pd.WifiPdRangingCapabilities;
 import android.ranging.wifi.rtt.RttRangingCapabilities;
 import android.ranging.wifi.rtt.RttStationRangingCapabilities;
 
@@ -50,9 +51,8 @@ public final class RangingCapabilities implements Parcelable {
 
     /**
      * Capabilities object for an individual ranging technology.
-     *
-     * @hide
      */
+    @Hide
     public interface TechnologyCapabilities {
         /** @return the technology that these capabilities are associated with. */
         @RangingManager.RangingTechnology
@@ -69,14 +69,12 @@ public final class RangingCapabilities implements Parcelable {
     private final BleCsRangingCapabilities mCsCapabilities;
 
     @Nullable
-    private final BleRssiRangingCapabilities mBleRssiCapabilities;
-
-    @Nullable
     private final RttStationRangingCapabilities mRttStationRangingCapabilities;
 
-    /**
-     * @hide
-     */
+    @Nullable
+    private final WifiPdRangingCapabilities mWifiPdRangingCapabilities;
+
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef({
@@ -129,11 +127,12 @@ public final class RangingCapabilities implements Parcelable {
                 RangingManager.WIFI_NAN_RTT);
         mCsCapabilities = (BleCsRangingCapabilities) builder.mCapabilities.get(
                 RangingManager.BLE_CS);
-        mBleRssiCapabilities = (BleRssiRangingCapabilities) builder.mCapabilities.get(
-                RangingManager.BLE_RSSI);
         mRttStationRangingCapabilities =
                 (RttStationRangingCapabilities) builder.mCapabilities.get(
                 RangingManager.WIFI_STA_RTT);
+        mWifiPdRangingCapabilities =
+                (WifiPdRangingCapabilities) builder.mCapabilities.get(
+                RangingManager.WIFI_PD);
         mAvailabilities = builder.mAvailabilities;
     }
 
@@ -145,12 +144,12 @@ public final class RangingCapabilities implements Parcelable {
                 RttRangingCapabilities.class);
         mCsCapabilities = in.readParcelable(
                 BleCsRangingCapabilities.class.getClassLoader(), BleCsRangingCapabilities.class);
-        mBleRssiCapabilities = in.readParcelable(
-                BleRssiRangingCapabilities.class.getClassLoader(),
-                BleRssiRangingCapabilities.class);
         mRttStationRangingCapabilities = in.readParcelable(
                 RttStationRangingCapabilities.class.getClassLoader(),
                 RttStationRangingCapabilities.class);
+        mWifiPdRangingCapabilities = in.readParcelable(
+                WifiPdRangingCapabilities.class.getClassLoader(),
+                WifiPdRangingCapabilities.class);
 
         int size = in.readInt();
         mAvailabilities = new HashMap<>(size);
@@ -191,6 +190,14 @@ public final class RangingCapabilities implements Parcelable {
     }
 
     /**
+     * Checks if a given ranging technology is enabled and available for use.
+     */
+    @Hide
+    public boolean isTechnologyEnabled(@RangingManager.RangingTechnology int technology) {
+        return mAvailabilities.getOrDefault(technology, NOT_SUPPORTED) == ENABLED;
+    }
+
+    /**
      * Gets the UWB ranging capabilities.
      *
      * @return a {@link UwbRangingCapabilities} object or {@code null} if not available.
@@ -221,25 +228,25 @@ public final class RangingCapabilities implements Parcelable {
     }
 
     /**
-     * Gets the BLE RSSI ranging capabilities.
-     * This method is for internal use only-- BLE RSSI has no non-trivial capabilities.
-     *
-     * @hide
-     */
-    @Nullable
-    public BleRssiRangingCapabilities getBleRssiCapabilities() {
-        return mBleRssiCapabilities;
-    }
-    /**
      * Gets the WiFi STA-RTT ranging capabilities.
      *
      * @return a {@link RttStationRangingCapabilities} object or {@code null} if not available.
-     * @hide
      */
-    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_25Q4)
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
     @Nullable
     public RttStationRangingCapabilities getRttStationRangingCapabilities() {
         return mRttStationRangingCapabilities;
+    }
+
+    /**
+     * Gets the WiFi PD ranging capabilities.
+     *
+     * @return a {@link WifiPdRangingCapabilities} object or {@code null} if not available.
+     */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    @Nullable
+    public WifiPdRangingCapabilities getWifiPdRangingCapabilities() {
+        return mWifiPdRangingCapabilities;
     }
 
     @Override
@@ -252,8 +259,8 @@ public final class RangingCapabilities implements Parcelable {
         dest.writeParcelable(mUwbCapabilities, flags);
         dest.writeParcelable(mRttRangingCapabilities, flags);
         dest.writeParcelable(mCsCapabilities, flags);
-        dest.writeParcelable(mBleRssiCapabilities, flags);
         dest.writeParcelable(mRttStationRangingCapabilities, flags);
+        dest.writeParcelable(mWifiPdRangingCapabilities, flags);
         dest.writeInt(mAvailabilities.size()); // Write map size
         for (Map.Entry<Integer, Integer> entry : mAvailabilities.entrySet()) {
             dest.writeInt(entry.getKey()); // Write the key
@@ -263,9 +270,8 @@ public final class RangingCapabilities implements Parcelable {
 
     /**
      * Builder for {@link RangingCapabilities}
-     *
-     * @hide
      */
+    @Hide
     public static class Builder {
         private final HashMap<Integer, TechnologyCapabilities> mCapabilities = new HashMap<>();
         private final HashMap<Integer, Integer> mAvailabilities = new HashMap<>();
@@ -296,8 +302,8 @@ public final class RangingCapabilities implements Parcelable {
                 + mRttRangingCapabilities
                 + ", mCsCapabilities="
                 + mCsCapabilities
-                + ", mBleRssiCapabilities="
-                + mBleRssiCapabilities
+                + ", mWifiPdRangingCapabilities="
+                + mWifiPdRangingCapabilities
                 + ", mAvailabilities="
                 + mAvailabilities
                 + " }";

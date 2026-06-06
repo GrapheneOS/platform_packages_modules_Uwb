@@ -17,6 +17,7 @@
 package android.uwb;
 
 import android.annotation.FloatRange;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -30,8 +31,6 @@ import java.util.Objects;
  *
  * <p>The actual distance is interpreted as:
  *   {@link #getMeters()} +/- {@link #getErrorMeters()} at {@link #getConfidenceLevel()}
- *
- * @hide
  */
 @SystemApi
 public final class DistanceMeasurement implements Parcelable {
@@ -78,9 +77,7 @@ public final class DistanceMeasurement implements Parcelable {
         return mConfidenceLevel;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(@Nullable Object obj) {
         if (this == obj) {
@@ -96,9 +93,7 @@ public final class DistanceMeasurement implements Parcelable {
         return false;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mMeters, mErrorMeters, mConfidenceLevel);
@@ -133,7 +128,7 @@ public final class DistanceMeasurement implements Parcelable {
                 }
     };
 
-    /** @hide **/
+    @Hide
     @Override
     public String toString() {
         return "DistanceMeasurement["

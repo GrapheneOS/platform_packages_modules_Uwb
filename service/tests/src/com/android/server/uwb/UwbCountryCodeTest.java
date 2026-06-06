@@ -62,9 +62,10 @@ import android.util.Pair;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.modules.utils.build.SdkLevel;
 import com.android.server.uwb.jni.NativeUwbManager;
-import com.android.uwb.flags.FeatureFlags;
 
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -100,7 +101,6 @@ public class UwbCountryCodeTest {
     @Mock Location mLocation;
     @Mock UwbCountryCode.CountryCodeChangedListener mListener;
     @Mock DeviceConfigFacade mDeviceConfigFacade;
-    @Mock FeatureFlags mFeatureFlags;
     @Mock UwbSettingsStore mUwbSettingsStore;
     @Mock AlarmManager mGeocodeRetryTimer;
     @Mock IntentFilter mGeocoderRetryIntentFilter;
@@ -129,13 +129,13 @@ public class UwbCountryCodeTest {
      */
     @Before
     public void setUp() throws Exception {
+        Assume.assumeTrue("Skipping for SDK <= Baklava", isAtLeastC());
         MockitoAnnotations.initMocks(this);
         mTestLooper = new TestLooper();
 
         // Setup the unit tests to have default behavior of using the getNetworkCountryIso(). This
         // should not have any effect as below the TelephonyManager is setup to return some active
         // subscription(s) (which should also be the typical behavior when phone has a SIM).
-        when(mUwbInjector.getFeatureFlags()).thenReturn(mFeatureFlags);
 
         when(mContext.createContext(any())).thenReturn(mContext);
         when(mContext.getSystemService(TelephonyManager.class))
@@ -147,24 +147,124 @@ public class UwbCountryCodeTest {
         when(mContext.getSystemService(LocationManager.class))
                 .thenReturn(mLocationManager);
         when(mSubscriptionManager.getActiveSubscriptionInfoList()).thenReturn(List.of(
-                new SubscriptionInfo(
-                TEST_SUBSCRIPTION_ID, "", TEST_SLOT_IDX, "", "", 0, 0, "", 0, null, "901", "345",
-                        "", true /* isEmbedded */, null, "", 25, false, null, false, 0, 0, 0, null,
-                        null, true, 0),
-                new SubscriptionInfo(
-                        TEST_SUBSCRIPTION_ID_OTHER, "", TEST_SLOT_IDX_OTHER, "", "", 0, 0, "", 0,
-                        null, "450", "08", "", true /* isEmbedded */, null, "", 25, false, null,
-                        false, 0, 0, 0, null, null, true, 0)
+                new SubscriptionInfo.Builder()
+                        .setId(TEST_SUBSCRIPTION_ID)
+                        .setIccId("")
+                        .setSimSlotIndex(TEST_SLOT_IDX)
+                        .setDisplayName("")
+                        .setCarrierName("")
+                        .setDisplayNameSource(0)
+                        .setIconTint(0)
+                        .setNumber("")
+                        .setDataRoaming(0)
+                        .setIcon(null)
+                        .setMcc("901")
+                        .setMnc("345")
+                        .setCountryIso("")
+                        .setEmbedded(true)
+                        .setNativeAccessRules(null)
+                        .setCardString("")
+                        .setCardId(25)
+                        .setOpportunistic(false)
+                        .setGroupUuid(null)
+                        .setGroupDisabled(false)
+                        .setCarrierId(0)
+                        .setProfileClass(0)
+                        .setType(0)
+                        .setGroupOwner(null)
+                        .setCarrierConfigAccessRules(null)
+                        .setUiccApplicationsEnabled(true)
+                        .setPortIndex(0)
+                        .build(),
+                new SubscriptionInfo.Builder()
+                        .setId(TEST_SUBSCRIPTION_ID_OTHER)
+                        .setIccId("")
+                        .setSimSlotIndex(TEST_SLOT_IDX_OTHER)
+                        .setDisplayName("")
+                        .setCarrierName("")
+                        .setDisplayNameSource(0)
+                        .setIconTint(0)
+                        .setNumber("")
+                        .setDataRoaming(0)
+                        .setIcon(null)
+                        .setMcc("450")
+                        .setMnc("08")
+                        .setCountryIso("")
+                        .setEmbedded(true)
+                        .setNativeAccessRules(null)
+                        .setCardString("")
+                        .setCardId(25)
+                        .setOpportunistic(false)
+                        .setGroupUuid(null)
+                        .setGroupDisabled(false)
+                        .setCarrierId(0)
+                        .setProfileClass(0)
+                        .setType(0)
+                        .setGroupOwner(null)
+                        .setCarrierConfigAccessRules(null)
+                        .setUiccApplicationsEnabled(true)
+                        .setPortIndex(0)
+                        .build()
         ));
         when(mSubscriptionManager.getCompleteActiveSubscriptionInfoList()).thenReturn(List.of(
-                new SubscriptionInfo(
-                TEST_SUBSCRIPTION_ID, "", TEST_SLOT_IDX, "", "", 0, 0, "", 0, null, "901", "345",
-                        "", true /* isEmbedded */, null, "", 25, false, null, false, 0, 0, 0, null,
-                        null, true, 0),
-                new SubscriptionInfo(
-                        TEST_SUBSCRIPTION_ID_OTHER, "", TEST_SLOT_IDX_OTHER, "", "", 0, 0, "", 0,
-                        null, "450", "08", "", true /* isEmbedded */, null, "", 25, false, null,
-                        false, 0, 0, 0, null, null, true, 0)
+                new SubscriptionInfo.Builder()
+                        .setId(TEST_SUBSCRIPTION_ID)
+                        .setIccId("")
+                        .setSimSlotIndex(TEST_SLOT_IDX)
+                        .setDisplayName("")
+                        .setCarrierName("")
+                        .setDisplayNameSource(0)
+                        .setIconTint(0)
+                        .setNumber("")
+                        .setDataRoaming(0)
+                        .setIcon(null)
+                        .setMcc("901")
+                        .setMnc("345")
+                        .setCountryIso("")
+                        .setEmbedded(true)
+                        .setNativeAccessRules(null)
+                        .setCardString("")
+                        .setCardId(25)
+                        .setOpportunistic(false)
+                        .setGroupUuid(null)
+                        .setGroupDisabled(false)
+                        .setCarrierId(0)
+                        .setProfileClass(0)
+                        .setType(0)
+                        .setGroupOwner(null)
+                        .setCarrierConfigAccessRules(null)
+                        .setUiccApplicationsEnabled(true)
+                        .setPortIndex(0)
+                        .build(),
+                new SubscriptionInfo.Builder()
+                        .setId(TEST_SUBSCRIPTION_ID_OTHER)
+                        .setIccId("")
+                        .setSimSlotIndex(TEST_SLOT_IDX_OTHER)
+                        .setDisplayName("")
+                        .setCarrierName("")
+                        .setDisplayNameSource(0)
+                        .setIconTint(0)
+                        .setNumber("")
+                        .setDataRoaming(0)
+                        .setIcon(null)
+                        .setMcc("450")
+                        .setMnc("08")
+                        .setCountryIso("")
+                        .setEmbedded(true)
+                        .setNativeAccessRules(null)
+                        .setCardString("")
+                        .setCardId(25)
+                        .setOpportunistic(false)
+                        .setGroupUuid(null)
+                        .setGroupDisabled(false)
+                        .setCarrierId(0)
+                        .setProfileClass(0)
+                        .setType(0)
+                        .setGroupOwner(null)
+                        .setCarrierConfigAccessRules(null)
+                        .setUiccApplicationsEnabled(true)
+                        .setPortIndex(0)
+                        .build()
         ));
         when(mContext.getPackageManager()).thenReturn(mPackageManager);
         when(mLocation.getLatitude()).thenReturn(0.0);
@@ -410,7 +510,8 @@ public class UwbCountryCodeTest {
         mUwbCountryCode.initialize();
 
         verify(mLocationManager).requestLocationUpdates(
-                anyString(), anyLong(), anyFloat(), mLocationListenerCaptor.capture());
+                anyString(), anyLong(), anyFloat(), mLocationListenerCaptor.capture(),
+                any(Looper.class));
         mLocationListenerCaptor.getValue().onLocationChanged(mLocation);
         verify(mNativeUwbManager).setCountryCode(
                 DEFAULT_COUNTRY_CODE.getBytes(StandardCharsets.UTF_8));
@@ -421,7 +522,8 @@ public class UwbCountryCodeTest {
     public void testChangeInLocationCountryCode() {
         mUwbCountryCode.initialize();
         verify(mLocationManager).requestLocationUpdates(
-                anyString(), anyLong(), anyFloat(), mLocationListenerCaptor.capture());
+                anyString(), anyLong(), anyFloat(), mLocationListenerCaptor.capture(),
+                any(Looper.class));
         mLocationListenerCaptor.getValue().onLocationChanged(mLocation);
         verify(mGeocoder).getFromLocation(
                 anyDouble(), anyDouble(), anyInt(), mGeocodeListenerCaptor.capture());
@@ -447,7 +549,8 @@ public class UwbCountryCodeTest {
                 TEST_COUNTRY_CODE.getBytes(StandardCharsets.UTF_8));
         verify(mListener).onCountryCodeChanged(STATUS_CODE_OK, TEST_COUNTRY_CODE);
         verify(mLocationManager).requestLocationUpdates(
-                anyString(), anyLong(), anyFloat(), mLocationListenerCaptor.capture());
+                anyString(), anyLong(), anyFloat(), mLocationListenerCaptor.capture(),
+                any(Looper.class));
         mLocationListenerCaptor.getValue().onLocationChanged(mLocation);
         verify(mGeocoder).getFromLocation(
                 anyDouble(), anyDouble(), anyInt(), mGeocodeListenerCaptor.capture());
@@ -640,5 +743,10 @@ public class UwbCountryCodeTest {
         verify(mNativeUwbManager).setCountryCode(
                 TEST_COUNTRY_CODE_OTHER.getBytes(StandardCharsets.UTF_8));
         verify(mListener).onCountryCodeChanged(STATUS_CODE_OK, TEST_COUNTRY_CODE_OTHER);
+    }
+
+    private boolean isAtLeastC() {
+        return SdkLevel.isAtLeastB() && !android.os.Build.VERSION.CODENAME.equals("Baklava")
+                && !android.os.Build.VERSION.CODENAME.equals("REL");
     }
 }

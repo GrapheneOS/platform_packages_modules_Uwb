@@ -16,6 +16,10 @@
 
 package com.android.server.ranging.rtt;
 
+import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_FREQUENT;
+import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_INFREQUENT;
+import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_NORMAL;
+
 import android.annotation.FlaggedApi;
 import android.ranging.DataNotificationConfig;
 import android.ranging.RangingDevice;
@@ -24,16 +28,20 @@ import android.ranging.SessionConfig;
 import android.ranging.wifi.rtt.RttRangingParams;
 import android.ranging.wifi.rtt.RttStationRangingParams;
 
+import android.ranging.wifi.rtt.WifiRttConstants;
 import androidx.annotation.NonNull;
 
 import com.android.ranging.flags.Flags;
 import com.android.ranging.rtt.backend.RttRangingParameters;
 import com.android.server.ranging.RangingTechnology;
-import com.android.server.ranging.session.RangingSessionConfig;
+import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
 
+import com.google.common.collect.ImmutableSet;
+
+import java.time.Duration;
 import java.util.Objects;
 
-public class RttConfig implements RangingSessionConfig.UnicastTechnologyConfig {
+public class RttConfig implements TechnologyConfig {
 
     private final SessionConfig mSessionConfig;
     private final RttRangingParams mRangingParams;
@@ -47,8 +55,7 @@ public class RttConfig implements RangingSessionConfig.UnicastTechnologyConfig {
             int deviceRole,
             @NonNull RttRangingParams rttRangingParams,
             @NonNull SessionConfig sessionConfig,
-            @NonNull RangingDevice peerDevice
-    ) {
+            @NonNull RangingDevice peerDevice) {
         mDeviceRole = deviceRole;
         mRangingParams = rttRangingParams;
         mSessionConfig = sessionConfig;
@@ -62,8 +69,7 @@ public class RttConfig implements RangingSessionConfig.UnicastTechnologyConfig {
             int deviceRole,
             @NonNull RttStationRangingParams rttStationRangingParams,
             @NonNull SessionConfig sessionConfig,
-            @NonNull RangingDevice peerDevice
-    ) {
+            @NonNull RangingDevice peerDevice) {
         mDeviceRole = deviceRole;
         mStationRangingParams = rttStationRangingParams;
         mSessionConfig = sessionConfig;
@@ -75,7 +81,7 @@ public class RttConfig implements RangingSessionConfig.UnicastTechnologyConfig {
     @Override
     @NonNull
     public RangingTechnology getTechnology() {
-        //return RangingTechnology.RTT;
+        // return RangingTechnology.RTT;
         return mTech;
     }
 
@@ -93,13 +99,50 @@ public class RttConfig implements RangingSessionConfig.UnicastTechnologyConfig {
     }
 
     @Override
+    public Duration getRangingInterval() {
+        if (mTech == RangingTechnology.RTT_STATION) {
+            return getStationRangingInterval();
+        } else {
+            return getNanRangingInterval();
+        }
+    }
+
+    private Duration getNanRangingInterval() {
+        RttRangingParams params = getRangingParams();
+        return switch (params.getRangingUpdateRate()) {
+            case UPDATE_RATE_NORMAL -> {
+                if (params.isPeriodicRangingHwFeatureEnabled()) {
+                    yield Duration.ofMillis(256);
+                } else {
+                    yield Duration.ofMillis(512);
+                }
+            }
+            case UPDATE_RATE_INFREQUENT -> Duration.ofMillis(8192);
+            case UPDATE_RATE_FREQUENT -> {
+                if (params.isPeriodicRangingHwFeatureEnabled()) {
+                    yield Duration.ofMillis(128);
+                } else {
+                    yield Duration.ofMillis(256);
+                }
+            }
+            default -> throw new IllegalStateException("Unknown update rate");
+        };
+    }
+
+    private Duration getStationRangingInterval() {
+        return Duration.ofMillis(
+                WifiRttConstants.getIntervalMs(
+                        getStationRangingParams().getRangingUpdateRate(), true));
+    }
+
+    @Override
     public @RangingPreference.DeviceRole int getDeviceRole() {
         return mDeviceRole;
     }
 
     @Override
-    public @NonNull RangingDevice getPeerDevice() {
-        return mPeerDevice;
+    public @NonNull ImmutableSet<RangingDevice> getPeerDevices() {
+        return ImmutableSet.of(mPeerDevice);
     }
 
     public RttRangingParameters asBackendParameters() {

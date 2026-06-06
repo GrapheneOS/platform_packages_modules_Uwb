@@ -1,4 +1,5 @@
-// Signature format: 2.0
+// Signature format: 6.0
+// - style=java
 package android.ranging {
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class DataNotificationConfig implements android.os.Parcelable {
@@ -14,7 +15,7 @@ package android.ranging {
     field public static final int NOTIFICATION_CONFIG_PROXIMITY_LEVEL = 2; // 0x2
   }
 
-  public static final class DataNotificationConfig.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class DataNotificationConfig.Builder {
     ctor public DataNotificationConfig.Builder();
     method @NonNull public android.ranging.DataNotificationConfig build();
     method @NonNull public android.ranging.DataNotificationConfig.Builder setNotificationConfigType(int);
@@ -22,12 +23,110 @@ package android.ranging {
     method @NonNull public android.ranging.DataNotificationConfig.Builder setProximityNearCm(@IntRange(from=0, to=20000) int);
   }
 
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class DlTdoaMeasurement implements android.os.Parcelable {
+    method public int describeContents();
+    method @NonNull public java.util.List<Integer> getActiveRangingRoundIndexes();
+    method @FloatRange(from=-32.0, to=32.0, fromInclusive=false, toInclusive=false) public float getAnchorCfo();
+    method @Nullable public android.ranging.DlTdoaMeasurement.AnchorLocation getAnchorLocation();
+    method @FloatRange(from=-180.0, to=180.0) public float getAoaAzimuth();
+    method @IntRange(from=0, to=100) public int getAoaAzimuthFom();
+    method @FloatRange(from=-90.0, to=90.0) public float getAoaElevation();
+    method @IntRange(from=0, to=100) public int getAoaElevationFom();
+    method @IntRange(from=0, to=65535) public int getBlockIndex();
+    method @FloatRange(from=-32.0, to=32.0, fromInclusive=false, toInclusive=false) public float getCfo();
+    method @IntRange(from=0, to=4294967295L) public long getInitiatorReplyTime();
+    method @IntRange(from=0, to=65535) public int getInitiatorResponderTof();
+    method public int getMeasurementVersion();
+    method @IntRange(from=0, to=2047) public int getMessageControl();
+    method public int getMessageType();
+    method public int getNlos();
+    method @IntRange(from=0, to=4294967295L) public long getResponderReplyTime();
+    method @IntRange(from=0, to=255) public int getRoundIndex();
+    method @IntRange(from=0xffffff81, to=0) public int getRssi();
+    method @NonNull public byte[] getRxTimestamp();
+    method @IntRange(from=0x0, to=0xff) public int getSuperclusterId();
+    method @NonNull public byte[] getTxTimestamp();
+    method public boolean hasSuperclusterId();
+    method public boolean isTxTimestampInCommonTimeBase();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.DlTdoaMeasurement> CREATOR;
+    field public static final int MESSAGE_TYPE_FINAL_DTM = 2; // 0x2
+    field public static final int MESSAGE_TYPE_POLL_DTM = 0; // 0x0
+    field public static final int MESSAGE_TYPE_RESPONSE_DTM = 1; // 0x1
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final class DlTdoaMeasurement.AnchorLocation implements android.os.Parcelable {
+    method public int describeContents();
+    method public int getCoordinateType();
+    method @NonNull public byte[] getRawBytes();
+    method @Nullable public android.ranging.DlTdoaMeasurement.RelativeLocation getRelativeLocation();
+    method @Nullable public android.ranging.DlTdoaMeasurement.Wgs84Location getWgs84Location();
+    method @Nullable public android.ranging.DlTdoaMeasurement.ZElementExtension getZElementExtension();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field public static final int COORDINATE_RELATIVE = 1; // 0x1
+    field public static final int COORDINATE_RELATIVE_PLUS_Z_ELEMENT = 3; // 0x3
+    field public static final int COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED = 4; // 0x4
+    field public static final int COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED_PLUS_Z_ELEMENT = 5; // 0x5
+    field public static final int COORDINATE_UNKNOWN = 2147483647; // 0x7fffffff
+    field public static final int COORDINATE_WGS84 = 0; // 0x0
+    field public static final int COORDINATE_WGS84_PLUS_Z_ELEMENT = 2; // 0x2
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.DlTdoaMeasurement.AnchorLocation> CREATOR;
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final class DlTdoaMeasurement.RelativeLocation implements android.os.Parcelable {
+    method public int describeContents();
+    method @IntRange(from=0xf8000001, to=0x7ffffff) public int getX();
+    method @IntRange(from=0xf8000001, to=0x7ffffff) public int getY();
+    method @IntRange(from=0xff800001, to=0x7fffff) public int getZ();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.DlTdoaMeasurement.RelativeLocation> CREATOR;
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final class DlTdoaMeasurement.Wgs84Location implements android.os.Parcelable {
+    method public int describeContents();
+    method @FloatRange(from=-256.0, to=256.0, fromInclusive=false, toInclusive=false) public double getAltitude();
+    method @FloatRange(from=-90.0, to=90.0) public double getLatitude();
+    method @FloatRange(from=-180.0, to=180.0) public double getLongitude();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.DlTdoaMeasurement.Wgs84Location> CREATOR;
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final class DlTdoaMeasurement.ZElementExtension implements android.os.Parcelable {
+    method public int describeContents();
+    method @FloatRange(from=-512.0, to=512.0, fromInclusive=false, toInclusive=false) public double getAnchorFloorNumber();
+    method @FloatRange(from=-2048.0, to=2048.0, fromInclusive=false, toInclusive=false) public double getAnchorHeightAboveFloor();
+    method @Nullable public android.util.Range<Double> getAnchorHeightAboveFloorRange();
+    method @IntRange(from=0, to=24) public int getAnchorHeightAboveFloorUncertainty();
+    method public int getExpectedToMove();
+    method public boolean isAnchorFloorNumberOutOfRange();
+    method public boolean isAnchorHeightAboveFloorOutOfRange();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.DlTdoaMeasurement.ZElementExtension> CREATOR;
+    field public static final int MOVEMENT_EXPECTATION_MOVABLE = 1; // 0x1
+    field public static final int MOVEMENT_EXPECTATION_STATIONARY = 0; // 0x0
+    field public static final int MOVEMENT_EXPECTATION_UNKNOWN = 2; // 0x2
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class MotionState implements android.os.Parcelable {
+    ctor public MotionState(int);
+    method public int describeContents();
+    method public int getMotionState();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.MotionState> CREATOR;
+    field public static final int MOTION_LARGE = 3; // 0x3
+    field public static final int MOTION_MODERATE = 2; // 0x2
+    field public static final int MOTION_NOT_DETECTED = 0; // 0x0
+    field public static final int MOTION_SLIGHT = 1; // 0x1
+  }
+
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class RangingCapabilities implements android.os.Parcelable {
     method public int describeContents();
     method @Nullable public android.ranging.ble.cs.BleCsRangingCapabilities getCsCapabilities();
     method @Nullable public android.ranging.wifi.rtt.RttRangingCapabilities getRttRangingCapabilities();
-    method @NonNull public java.util.Map<java.lang.Integer,java.lang.Integer> getTechnologyAvailability();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @Nullable public android.ranging.wifi.rtt.RttStationRangingCapabilities getRttStationRangingCapabilities();
+    method @NonNull public java.util.Map<Integer, Integer> getTechnologyAvailability();
     method @Nullable public android.ranging.uwb.UwbRangingCapabilities getUwbCapabilities();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @Nullable public android.ranging.wifi.pd.WifiPdRangingCapabilities getWifiPdRangingCapabilities();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.RangingCapabilities> CREATOR;
     field public static final int DISABLED_REGULATORY = 2; // 0x2
@@ -50,6 +149,7 @@ package android.ranging {
     method @Nullable public android.ranging.RangingMeasurement getDistance();
     method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") public double getDistanceStandardDeviationMeters();
     method @Nullable public android.ranging.RangingMeasurement getElevation();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @Nullable public android.ranging.RangingDataExtras getRangingDataExtras();
     method public int getRangingTechnology();
     method public int getRssi();
     method public long getTimestampMillis();
@@ -59,31 +159,44 @@ package android.ranging {
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.RangingData> CREATOR;
   }
 
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class RangingDataExtras implements android.os.Parcelable {
+    method public int describeContents();
+    method @Nullable public android.ranging.ble.BleSpecificData getBleSpecificData();
+    method @Nullable public android.ranging.uwb.UwbSpecificData getUwbSpecificData();
+    method @Nullable public android.ranging.wifi.rtt.WifiRttSpecificData getWifiRttSpecificData();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.RangingDataExtras> CREATOR;
+  }
+
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class RangingDevice implements android.os.Parcelable {
     method public int describeContents();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @Nullable public android.ranging.uwb.UwbAddress getDlTdoaUwbAddress();
     method @NonNull public java.util.UUID getUuid();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.RangingDevice> CREATOR;
   }
 
-  public static final class RangingDevice.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class RangingDevice.Builder {
     ctor public RangingDevice.Builder();
     method @NonNull public android.ranging.RangingDevice build();
+    method @NonNull public android.ranging.RangingDevice.Builder setDlTdoaUwbAddress(@NonNull android.ranging.uwb.UwbAddress);
     method @NonNull public android.ranging.RangingDevice.Builder setUuid(@NonNull java.util.UUID);
   }
 
-  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") @RestrictedForEnvironment(environments=android.annotation.RestrictedForEnvironment.ENVIRONMENT_SDK_RUNTIME, from=android.os.Build.VERSION_CODES.BAKLAVA) public final class RangingManager {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") @RestrictedForEnvironment(environments="SDK Runtime", from=android.os.Build.VERSION_CODES.BAKLAVA) public final class RangingManager {
     method @Nullable public android.ranging.RangingSession createRangingSession(@NonNull java.util.concurrent.Executor, @NonNull android.ranging.RangingSession.Callback);
     method @NonNull public void registerCapabilitiesCallback(@NonNull java.util.concurrent.Executor, @NonNull android.ranging.RangingManager.RangingCapabilitiesCallback);
     method @NonNull public void unregisterCapabilitiesCallback(@NonNull android.ranging.RangingManager.RangingCapabilitiesCallback);
     field public static final int BLE_CS = 1; // 0x1
     field public static final int BLE_RSSI = 3; // 0x3
+    field @FlaggedApi("com.android.ranging.flags.ranging_location_enabled") public static final int LOCATION = 6; // 0x6
     field public static final int UWB = 0; // 0x0
     field public static final int WIFI_NAN_RTT = 2; // 0x2
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int WIFI_PD = 5; // 0x5
     field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") public static final int WIFI_STA_RTT = 4; // 0x4
   }
 
-  public static interface RangingManager.RangingCapabilitiesCallback {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static interface RangingManager.RangingCapabilitiesCallback {
     method public void onRangingCapabilities(@NonNull android.ranging.RangingCapabilities);
   }
 
@@ -105,27 +218,33 @@ package android.ranging {
     method @NonNull public android.ranging.SessionConfig getSessionConfig();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.RangingPreference> CREATOR;
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int DEVICE_ROLE_DT_TAG = 2; // 0x2
     field public static final int DEVICE_ROLE_INITIATOR = 1; // 0x1
     field public static final int DEVICE_ROLE_RESPONDER = 0; // 0x0
   }
 
-  public static final class RangingPreference.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class RangingPreference.Builder {
     ctor public RangingPreference.Builder(int, @NonNull android.ranging.RangingConfig);
     method @NonNull public android.ranging.RangingPreference build();
     method @NonNull public android.ranging.RangingPreference.Builder setSessionConfig(@NonNull android.ranging.SessionConfig);
   }
 
-  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class RangingSession implements java.lang.AutoCloseable {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class RangingSession implements AutoCloseable {
     method @RequiresPermission(android.Manifest.permission.RANGING) public void addDeviceToRangingSession(@NonNull android.ranging.RangingConfig);
     method @RequiresPermission(android.Manifest.permission.RANGING) public void close();
     method @RequiresPermission(android.Manifest.permission.RANGING) public void reconfigureRangingInterval(@IntRange(from=0, to=255) int);
     method @RequiresPermission(android.Manifest.permission.RANGING) public void removeDeviceFromRangingSession(@NonNull android.ranging.RangingDevice);
     method @NonNull @RequiresPermission(android.Manifest.permission.RANGING) public android.os.CancellationSignal start(@NonNull android.ranging.RangingPreference);
     method @RequiresPermission(android.Manifest.permission.RANGING) public void stop();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @RequiresPermission(android.Manifest.permission.RANGING) public void updateDlTdoaRangingRounds(@NonNull byte[]);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @RequiresPermission(android.Manifest.permission.RANGING) public void updateDlTdoaRangingRoundsFiraPacket(@NonNull java.util.List<byte[]>);
   }
 
-  public static interface RangingSession.Callback {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static interface RangingSession.Callback {
     method public void onClosed(int);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public default void onDlTdoaRangingRoundIndexesUpdated(@NonNull byte[]);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public default void onDlTdoaResults(@NonNull android.ranging.RangingDevice, @NonNull android.ranging.DlTdoaMeasurement);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public default void onMotionReceived(@NonNull android.ranging.RangingDevice, @NonNull android.ranging.MotionState);
     method public void onOpenFailed(int);
     method public void onOpened();
     method public void onResults(@NonNull android.ranging.RangingDevice, @NonNull android.ranging.RangingData);
@@ -146,7 +265,7 @@ package android.ranging {
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.SensorFusionParams> CREATOR;
   }
 
-  public static final class SensorFusionParams.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class SensorFusionParams.Builder {
     ctor public SensorFusionParams.Builder();
     method @NonNull public android.ranging.SensorFusionParams build();
     method @NonNull public android.ranging.SensorFusionParams.Builder setSensorFusionEnabled(boolean);
@@ -154,21 +273,40 @@ package android.ranging {
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class SessionConfig implements android.os.Parcelable {
     method public int describeContents();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public int getAntennaMode();
     method @NonNull public android.ranging.DataNotificationConfig getDataNotificationConfig();
     method @IntRange(from=0, to=65535) public int getRangingMeasurementsLimit();
     method @NonNull public android.ranging.SensorFusionParams getSensorFusionParams();
     method public boolean isAngleOfArrivalNeeded();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int ANTENNA_MODE_DIRECTIONAL = 1; // 0x1
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int ANTENNA_MODE_OMNI = 0; // 0x0
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.SessionConfig> CREATOR;
   }
 
-  public static final class SessionConfig.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class SessionConfig.Builder {
     ctor public SessionConfig.Builder();
     method @NonNull public android.ranging.SessionConfig build();
     method @NonNull public android.ranging.SessionConfig.Builder setAngleOfArrivalNeeded(boolean);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @NonNull public android.ranging.SessionConfig.Builder setAntennaMode(int);
     method @NonNull public android.ranging.SessionConfig.Builder setDataNotificationConfig(@NonNull android.ranging.DataNotificationConfig);
     method @NonNull public android.ranging.SessionConfig.Builder setRangingMeasurementsLimit(@IntRange(from=0, to=65535) int);
     method @NonNull public android.ranging.SessionConfig.Builder setSensorFusionParams(@NonNull android.ranging.SensorFusionParams);
+  }
+
+}
+
+package android.ranging.ble {
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class BleSpecificData implements android.os.Parcelable {
+    method public int describeContents();
+    method @IntRange(from=0) public double getDelaySpreadMeters();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @FloatRange(from=0.0, to=1.0) public double getRawConfidence();
+    method @IntRange(from=0xffffff81, to=127) public int getRemoteTxPowerDbm();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public boolean hasRawConfidence();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.ble.BleSpecificData> CREATOR;
+    field public static final int INVALID_TX_POWER_DBM = 127; // 0x7f
   }
 
 }
@@ -177,7 +315,7 @@ package android.ranging.ble.cs {
 
   @FlaggedApi("com.android.ranging.flags.ranging_cs_enabled") public final class BleCsRangingCapabilities implements android.os.Parcelable {
     method public int describeContents();
-    method @NonNull public java.util.Set<java.lang.Integer> getSupportedSecurityLevels();
+    method @NonNull public java.util.Set<Integer> getSupportedSecurityLevels();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.ble.cs.BleCsRangingCapabilities> CREATOR;
     field public static final int CS_SECURITY_LEVEL_FOUR = 4; // 0x4
@@ -201,7 +339,7 @@ package android.ranging.ble.cs {
     field public static final int SIGHT_TYPE_UNKNOWN = 0; // 0x0
   }
 
-  public static final class BleCsRangingParams.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_cs_enabled") public static final class BleCsRangingParams.Builder {
     ctor public BleCsRangingParams.Builder(@NonNull String);
     method @NonNull public android.ranging.ble.cs.BleCsRangingParams build();
     method @NonNull public android.ranging.ble.cs.BleCsRangingParams.Builder setLocationType(int);
@@ -222,10 +360,33 @@ package android.ranging.ble.rssi {
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.ble.rssi.BleRssiRangingParams> CREATOR;
   }
 
-  public static final class BleRssiRangingParams.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class BleRssiRangingParams.Builder {
     ctor public BleRssiRangingParams.Builder(@NonNull String);
     method @NonNull public android.ranging.ble.rssi.BleRssiRangingParams build();
     method @NonNull public android.ranging.ble.rssi.BleRssiRangingParams.Builder setRangingUpdateRate(int);
+  }
+
+}
+
+package android.ranging.location {
+
+  @FlaggedApi("com.android.ranging.flags.ranging_location_enabled") public final class LocationRangingParams implements android.os.Parcelable {
+    method public int describeContents();
+    method public int getLocationQuality();
+    method @NonNull public android.ranging.oob.TransportHandle getTransportHandle();
+    method @NonNull public java.time.Duration getUpdateInterval();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.location.LocationRangingParams> CREATOR;
+    field public static final int LOCATION_QUALITY_BALANCED = 2; // 0x2
+    field public static final int LOCATION_QUALITY_HIGH_ACCURACY = 1; // 0x1
+    field public static final int LOCATION_QUALITY_LOW_POWER = 3; // 0x3
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_location_enabled") public static final class LocationRangingParams.Builder {
+    ctor public LocationRangingParams.Builder(@NonNull android.ranging.oob.TransportHandle);
+    method @NonNull public android.ranging.location.LocationRangingParams build();
+    method @NonNull public android.ranging.location.LocationRangingParams.Builder setLocationQuality(int);
+    method @NonNull public android.ranging.location.LocationRangingParams.Builder setUpdateInterval(@NonNull java.time.Duration);
   }
 
 }
@@ -234,15 +395,17 @@ package android.ranging.oob {
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class DeviceHandle implements android.os.Parcelable {
     method public int describeContents();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @Nullable public android.bluetooth.BluetoothDevice getBluetoothDevice();
     method @NonNull public android.ranging.RangingDevice getRangingDevice();
     method @NonNull public android.ranging.oob.TransportHandle getTransportHandle();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.oob.DeviceHandle> CREATOR;
   }
 
-  public static final class DeviceHandle.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class DeviceHandle.Builder {
     ctor public DeviceHandle.Builder(@NonNull android.ranging.RangingDevice, @NonNull android.ranging.oob.TransportHandle);
     method @NonNull public android.ranging.oob.DeviceHandle build();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @NonNull public android.ranging.oob.DeviceHandle.Builder setBluetoothDevice(@NonNull android.bluetooth.BluetoothDevice);
   }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class OobInitiatorRangingConfig extends android.ranging.RangingConfig implements android.os.Parcelable {
@@ -251,27 +414,27 @@ package android.ranging.oob {
     method @NonNull public java.time.Duration getFastestRangingInterval();
     method @NonNull public android.util.Range<java.time.Duration> getRangingIntervalRange();
     method public int getRangingMode();
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") @NonNull public java.util.Set<java.lang.Integer> getRangingTechnologyFilter();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") @NonNull public java.util.Set<Integer> getRangingTechnologyFilter();
     method public int getSecurityLevel();
     method @NonNull public java.time.Duration getSlowestRangingInterval();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.oob.OobInitiatorRangingConfig> CREATOR;
     field public static final int RANGING_MODE_AUTO = 0; // 0x0
     field public static final int RANGING_MODE_FUSED = 3; // 0x3
-    field public static final int RANGING_MODE_HIGH_ACCURACY = 1; // 0x1
+    field @Deprecated @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int RANGING_MODE_HIGH_ACCURACY = 1; // 0x1
     field public static final int RANGING_MODE_HIGH_ACCURACY_PREFERRED = 2; // 0x2
     field public static final int SECURITY_LEVEL_BASIC = 0; // 0x0
     field public static final int SECURITY_LEVEL_SECURE = 1; // 0x1
   }
 
-  public static final class OobInitiatorRangingConfig.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class OobInitiatorRangingConfig.Builder {
     ctor public OobInitiatorRangingConfig.Builder();
     method @NonNull public android.ranging.oob.OobInitiatorRangingConfig.Builder addDeviceHandle(@NonNull android.ranging.oob.DeviceHandle);
     method @NonNull public android.ranging.oob.OobInitiatorRangingConfig.Builder addDeviceHandles(@NonNull java.util.List<android.ranging.oob.DeviceHandle>);
     method @NonNull public android.ranging.oob.OobInitiatorRangingConfig build();
     method @NonNull public android.ranging.oob.OobInitiatorRangingConfig.Builder setFastestRangingInterval(@NonNull java.time.Duration);
     method @NonNull public android.ranging.oob.OobInitiatorRangingConfig.Builder setRangingMode(int);
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") @NonNull public android.ranging.oob.OobInitiatorRangingConfig.Builder setRangingTechnologyFilter(@NonNull java.util.Set<java.lang.Integer>);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") @NonNull public android.ranging.oob.OobInitiatorRangingConfig.Builder setRangingTechnologyFilter(@NonNull java.util.Set<Integer>);
     method @NonNull public android.ranging.oob.OobInitiatorRangingConfig.Builder setSecurityLevel(int);
     method @NonNull public android.ranging.oob.OobInitiatorRangingConfig.Builder setSlowestRangingInterval(@NonNull java.time.Duration);
   }
@@ -283,17 +446,17 @@ package android.ranging.oob {
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.oob.OobResponderRangingConfig> CREATOR;
   }
 
-  public static final class OobResponderRangingConfig.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class OobResponderRangingConfig.Builder {
     ctor public OobResponderRangingConfig.Builder(@NonNull android.ranging.oob.DeviceHandle);
     method @NonNull public android.ranging.oob.OobResponderRangingConfig build();
   }
 
-  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public interface TransportHandle extends java.lang.AutoCloseable {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public interface TransportHandle extends AutoCloseable {
     method public void registerReceiveCallback(@NonNull java.util.concurrent.Executor, @NonNull android.ranging.oob.TransportHandle.ReceiveCallback);
     method public void sendData(@NonNull byte[]);
   }
 
-  public static interface TransportHandle.ReceiveCallback {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static interface TransportHandle.ReceiveCallback {
     method public void onClose();
     method public void onDisconnect();
     method public void onReceiveData(@NonNull byte[]);
@@ -305,6 +468,18 @@ package android.ranging.oob {
 
 package android.ranging.raw {
 
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class RawDtTagRangingConfig extends android.ranging.RangingConfig implements android.os.Parcelable {
+    method public int describeContents();
+    method @NonNull public android.ranging.raw.RawRangingDevice getDtTag();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.raw.RawDtTagRangingConfig> CREATOR;
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final class RawDtTagRangingConfig.Builder {
+    ctor public RawDtTagRangingConfig.Builder(@NonNull android.ranging.raw.RawRangingDevice);
+    method @NonNull public android.ranging.raw.RawDtTagRangingConfig build();
+  }
+
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class RawInitiatorRangingConfig extends android.ranging.RangingConfig implements android.os.Parcelable {
     method public int describeContents();
     method @NonNull public java.util.List<android.ranging.raw.RawRangingDevice> getRawRangingDevices();
@@ -312,7 +487,7 @@ package android.ranging.raw {
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.raw.RawInitiatorRangingConfig> CREATOR;
   }
 
-  public static final class RawInitiatorRangingConfig.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class RawInitiatorRangingConfig.Builder {
     ctor public RawInitiatorRangingConfig.Builder();
     method @NonNull public android.ranging.raw.RawInitiatorRangingConfig.Builder addRawRangingDevice(@NonNull android.ranging.raw.RawRangingDevice);
     method @NonNull public android.ranging.raw.RawInitiatorRangingConfig.Builder addRawRangingDevices(@NonNull java.util.List<android.ranging.raw.RawRangingDevice>);
@@ -323,11 +498,14 @@ package android.ranging.raw {
     method public int describeContents();
     method @Nullable public android.ranging.ble.rssi.BleRssiRangingParams getBleRssiRangingParams();
     method @Nullable public android.ranging.ble.cs.BleCsRangingParams getCsRangingParams();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @Nullable public android.ranging.uwb.DlTdoaRangingParams getDlTdoaRangingParams();
+    method @FlaggedApi("com.android.ranging.flags.ranging_location_enabled") @Nullable public android.ranging.location.LocationRangingParams getLocationRangingParams();
     method @NonNull public android.ranging.RangingDevice getRangingDevice();
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") @NonNull public java.util.Map<java.lang.Integer,java.time.Duration> getRangingIntervalValues();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") @NonNull public java.util.Map<Integer, java.time.Duration> getRangingIntervalValues();
     method @Nullable public android.ranging.wifi.rtt.RttRangingParams getRttRangingParams();
     method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") @Nullable public android.ranging.wifi.rtt.RttStationRangingParams getRttStationRangingParams();
     method @Nullable public android.ranging.uwb.UwbRangingParams getUwbRangingParams();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @Nullable public android.ranging.wifi.pd.WifiPdRangingParams getWifiPdRangingParams();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.raw.RawRangingDevice> CREATOR;
     field public static final int UPDATE_RATE_FREQUENT = 3; // 0x3
@@ -335,15 +513,18 @@ package android.ranging.raw {
     field public static final int UPDATE_RATE_NORMAL = 1; // 0x1
   }
 
-  public static final class RawRangingDevice.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class RawRangingDevice.Builder {
     ctor public RawRangingDevice.Builder();
     method @NonNull public android.ranging.raw.RawRangingDevice build();
     method @NonNull public android.ranging.raw.RawRangingDevice.Builder setBleRssiRangingParams(@NonNull android.ranging.ble.rssi.BleRssiRangingParams);
     method @NonNull public android.ranging.raw.RawRangingDevice.Builder setCsRangingParams(@NonNull android.ranging.ble.cs.BleCsRangingParams);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @NonNull public android.ranging.raw.RawRangingDevice.Builder setDlTdoaRangingParams(@NonNull android.ranging.uwb.DlTdoaRangingParams);
+    method @FlaggedApi("com.android.ranging.flags.ranging_location_enabled") @NonNull public android.ranging.raw.RawRangingDevice.Builder setLocationRangingParams(@NonNull android.ranging.location.LocationRangingParams);
     method @NonNull public android.ranging.raw.RawRangingDevice.Builder setRangingDevice(@NonNull android.ranging.RangingDevice);
     method @NonNull public android.ranging.raw.RawRangingDevice.Builder setRttRangingParams(@NonNull android.ranging.wifi.rtt.RttRangingParams);
     method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") @NonNull public android.ranging.raw.RawRangingDevice.Builder setRttStationRangingParams(@NonNull android.ranging.wifi.rtt.RttStationRangingParams);
     method @NonNull public android.ranging.raw.RawRangingDevice.Builder setUwbRangingParams(@NonNull android.ranging.uwb.UwbRangingParams);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @NonNull public android.ranging.raw.RawRangingDevice.Builder setWifiPdRangingParams(@NonNull android.ranging.wifi.pd.WifiPdRangingParams);
   }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class RawResponderRangingConfig extends android.ranging.RangingConfig implements android.os.Parcelable {
@@ -353,7 +534,7 @@ package android.ranging.raw {
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.raw.RawResponderRangingConfig> CREATOR;
   }
 
-  public static final class RawResponderRangingConfig.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class RawResponderRangingConfig.Builder {
     ctor public RawResponderRangingConfig.Builder();
     method @NonNull public android.ranging.raw.RawResponderRangingConfig build();
     method @NonNull public android.ranging.raw.RawResponderRangingConfig.Builder setRawRangingDevice(@NonNull android.ranging.raw.RawRangingDevice);
@@ -362,6 +543,40 @@ package android.ranging.raw {
 }
 
 package android.ranging.uwb {
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class DlTdoaRangingParams implements android.os.Parcelable {
+    method @NonNull public static android.ranging.uwb.DlTdoaRangingParams createFromFiraConfigPacket(@NonNull byte[], @Nullable byte[]);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public static android.ranging.uwb.DlTdoaRangingParams createFromFiraConfigPackets(@NonNull java.util.List<byte[]>);
+    method public int describeContents();
+    method @NonNull public android.ranging.uwb.UwbComplexChannel getComplexChannel();
+    method @NonNull public android.ranging.uwb.UwbAddress getDeviceAddress();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public static byte[] getDlTdoaRangingRoundsFiraPacket(@NonNull java.util.List<byte[]>, int);
+    method public int getMeasurementVersion();
+    method public int getRangingIntervalMillis();
+    method @Nullable public byte[] getRangingRoundIndexes();
+    method public int getSessionId();
+    method @Nullable public byte[] getSessionKeyInfo();
+    method public int getSlotDuration();
+    method public int getSlotsPerRangingRound();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.uwb.DlTdoaRangingParams> CREATOR;
+    field public static final int MEASUREMENT_VERSION_1 = 1; // 0x1
+    field public static final int MEASUREMENT_VERSION_2 = 2; // 0x2
+    field public static final int MEASUREMENT_VERSION_UNKNOWN = 2147483647; // 0x7fffffff
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final class DlTdoaRangingParams.Builder {
+    ctor public DlTdoaRangingParams.Builder(int);
+    method @NonNull public android.ranging.uwb.DlTdoaRangingParams build();
+    method @NonNull public android.ranging.uwb.DlTdoaRangingParams.Builder setComplexChannel(@NonNull android.ranging.uwb.UwbComplexChannel);
+    method @NonNull public android.ranging.uwb.DlTdoaRangingParams.Builder setDeviceAddress(@NonNull android.ranging.uwb.UwbAddress);
+    method @NonNull public android.ranging.uwb.DlTdoaRangingParams.Builder setMeasurementVersion(int);
+    method @NonNull public android.ranging.uwb.DlTdoaRangingParams.Builder setRangingIntervalMillis(@IntRange(from=1) int);
+    method @NonNull public android.ranging.uwb.DlTdoaRangingParams.Builder setRangingRoundIndexes(@NonNull byte[]);
+    method @NonNull public android.ranging.uwb.DlTdoaRangingParams.Builder setSessionKeyInfo(@NonNull byte[]);
+    method @NonNull public android.ranging.uwb.DlTdoaRangingParams.Builder setSlotDuration(int);
+    method @NonNull public android.ranging.uwb.DlTdoaRangingParams.Builder setSlotsPerRangingRound(@IntRange(from=1) int);
+  }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class UwbAddress implements android.os.Parcelable {
     method @NonNull public static android.ranging.uwb.UwbAddress createRandomShortAddress();
@@ -402,7 +617,7 @@ package android.ranging.uwb {
     field public static final int UWB_PREAMBLE_CODE_INDEX_9 = 9; // 0x9
   }
 
-  public static final class UwbComplexChannel.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class UwbComplexChannel.Builder {
     ctor public UwbComplexChannel.Builder();
     method @NonNull public android.ranging.uwb.UwbComplexChannel build();
     method @NonNull public android.ranging.uwb.UwbComplexChannel.Builder setChannel(int);
@@ -412,15 +627,18 @@ package android.ranging.uwb {
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class UwbRangingCapabilities implements android.os.Parcelable {
     method public int describeContents();
     method @NonNull public java.time.Duration getMinimumRangingInterval();
-    method @NonNull public java.util.List<java.lang.Integer> getSupportedChannels();
-    method @NonNull public java.util.List<java.lang.Integer> getSupportedConfigIds();
-    method @NonNull public java.util.List<java.lang.Integer> getSupportedNotificationConfigurations();
-    method @NonNull public java.util.List<java.lang.Integer> getSupportedPreambleIndexes();
-    method @NonNull public java.util.List<java.lang.Integer> getSupportedRangingUpdateRates();
-    method @NonNull public java.util.List<java.lang.Integer> getSupportedSlotDurations();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") @NonNull public java.util.List<Integer> getSupportedAntennaModes();
+    method @NonNull public java.util.List<Integer> getSupportedChannels();
+    method @NonNull public java.util.List<Integer> getSupportedConfigIds();
+    method @NonNull public java.util.List<Integer> getSupportedNotificationConfigurations();
+    method @NonNull public java.util.List<Integer> getSupportedPreambleIndexes();
+    method @NonNull public java.util.List<Integer> getSupportedRangingUpdateRates();
+    method @NonNull public java.util.List<Integer> getSupportedSlotDurations();
     method public boolean isAzimuthalAngleSupported();
     method public boolean isBackgroundRangingSupported();
     method public boolean isDistanceMeasurementSupported();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public boolean isDlTdoaRangingIndexesUpdateSupported();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public boolean isDlTdoaSupported();
     method public boolean isElevationAngleSupported();
     method public boolean isRangingIntervalReconfigurationSupported();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
@@ -452,7 +670,7 @@ package android.ranging.uwb {
     field public static final int SUB_SESSION_UNDEFINED = -1; // 0xffffffff
   }
 
-  public static final class UwbRangingParams.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class UwbRangingParams.Builder {
     ctor public UwbRangingParams.Builder(int, int, @NonNull android.ranging.uwb.UwbAddress, @NonNull android.ranging.uwb.UwbAddress);
     method @NonNull public android.ranging.uwb.UwbRangingParams build();
     method @NonNull public android.ranging.uwb.UwbRangingParams.Builder setComplexChannel(@NonNull android.ranging.uwb.UwbComplexChannel);
@@ -461,6 +679,66 @@ package android.ranging.uwb {
     method @NonNull public android.ranging.uwb.UwbRangingParams.Builder setSlotDuration(int);
     method @NonNull public android.ranging.uwb.UwbRangingParams.Builder setSubSessionId(int);
     method @NonNull public android.ranging.uwb.UwbRangingParams.Builder setSubSessionKeyInfo(@NonNull byte[]);
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class UwbSpecificData implements android.os.Parcelable {
+    method public int describeContents();
+    method public int getNonLineOfSight();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.uwb.UwbSpecificData> CREATOR;
+    field public static final int LOS = 0; // 0x0
+    field public static final int LOS_UNDETERMINED = 255; // 0xff
+    field public static final int NLOS = 1; // 0x1
+  }
+
+}
+
+package android.ranging.wifi.pd {
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class WifiPdRangingCapabilities implements android.os.Parcelable {
+    method public int describeContents();
+    method @NonNull public java.time.Duration get80211azNtbMinRangingInterval();
+    method @NonNull public java.time.Duration get80211mcMinRangingInterval();
+    method public int getMaxChannelWidth();
+    method public int getMaxPreamble();
+    method @NonNull public android.net.MacAddress getProximityDetectionMacAddress();
+    method @IntRange(from=2400, to=7125) @NonNull public java.util.Set<Integer> getSupportedDiscoveryChannelFrequenciesMhz();
+    method @NonNull public java.util.Set<Integer> getSupportedPasnModes();
+    method public int getTechnology();
+    method public boolean is80211azNtbSupported();
+    method public boolean is80211mcSupported();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field public static final int AUTHENTICATED_PASN_MODE = 1; // 0x1
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.wifi.pd.WifiPdRangingCapabilities> CREATOR;
+    field public static final int UNAUTHENTICATED_PASN_MODE = 0; // 0x0
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class WifiPdRangingParams implements android.os.Parcelable {
+    method public int describeContents();
+    method public int getChannelWidth();
+    method @Nullable public byte[] getDeviceIk();
+    method @IntRange(from=2400, to=7125) public int getDiscoveryChannelFrequencyMhz();
+    method public int getPasnMode();
+    method @Nullable public String getPassword();
+    method @NonNull public android.net.MacAddress getPeerMacAddress();
+    method public int getPreambleType();
+    method public int getRangingUpdateRate();
+    method public boolean isResponder80211azNtbSupported();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.wifi.pd.WifiPdRangingParams> CREATOR;
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final class WifiPdRangingParams.Builder {
+    ctor public WifiPdRangingParams.Builder(@NonNull android.net.MacAddress);
+    method @NonNull public android.ranging.wifi.pd.WifiPdRangingParams build();
+    method @NonNull public android.ranging.wifi.pd.WifiPdRangingParams.Builder setChannelWidth(int);
+    method @NonNull public android.ranging.wifi.pd.WifiPdRangingParams.Builder setDeviceIk(@Nullable byte[]);
+    method @NonNull public android.ranging.wifi.pd.WifiPdRangingParams.Builder setDiscoveryChannelFrequencyMhz(@IntRange(from=2400, to=7125) int);
+    method @NonNull public android.ranging.wifi.pd.WifiPdRangingParams.Builder setPasnMode(int);
+    method @NonNull public android.ranging.wifi.pd.WifiPdRangingParams.Builder setPassword(@Nullable String);
+    method @NonNull public android.ranging.wifi.pd.WifiPdRangingParams.Builder setPreambleType(int);
+    method @NonNull public android.ranging.wifi.pd.WifiPdRangingParams.Builder setRangingUpdateRate(int);
+    method @NonNull public android.ranging.wifi.pd.WifiPdRangingParams.Builder setResponder80211azNtbSupported(boolean);
   }
 
 }
@@ -484,12 +762,18 @@ package android.ranging.wifi.rtt {
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.wifi.rtt.RttRangingParams> CREATOR;
   }
 
-  public static final class RttRangingParams.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_rtt_enabled") public static final class RttRangingParams.Builder {
     ctor public RttRangingParams.Builder(@NonNull String);
     method @NonNull public android.ranging.wifi.rtt.RttRangingParams build();
     method @NonNull public android.ranging.wifi.rtt.RttRangingParams.Builder setMatchFilter(@NonNull byte[]);
     method @NonNull public android.ranging.wifi.rtt.RttRangingParams.Builder setPeriodicRangingHwFeatureEnabled(boolean);
     method @NonNull public android.ranging.wifi.rtt.RttRangingParams.Builder setRangingUpdateRate(int);
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public final class RttStationRangingCapabilities implements android.os.Parcelable {
+    method public int describeContents();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.wifi.rtt.RttStationRangingCapabilities> CREATOR;
   }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") public final class RttStationRangingParams implements android.os.Parcelable {
@@ -502,11 +786,29 @@ package android.ranging.wifi.rtt {
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.wifi.rtt.RttStationRangingParams> CREATOR;
   }
 
-  public static final class RttStationRangingParams.Builder {
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") public static final class RttStationRangingParams.Builder {
     ctor public RttStationRangingParams.Builder(@NonNull String);
     method @NonNull public android.ranging.wifi.rtt.RttStationRangingParams build();
     method @NonNull public android.ranging.wifi.rtt.RttStationRangingParams.Builder setChannelWidth(int);
     method @NonNull public android.ranging.wifi.rtt.RttStationRangingParams.Builder setRangingUpdateRate(int);
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class WifiRttSpecificData implements android.os.Parcelable {
+    method public int describeContents();
+    method public double getDistanceStandardDeviationMeters();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public int getI2rTxLtfRepetitions();
+    method @NonNull public byte[] getLci();
+    method public int getMeasurementBandwidth();
+    method public int getMeasurementChannelFrequencyMHz();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public java.time.Duration getNtbMaxMeasurementTime();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public java.time.Duration getNtbMinMeasurementTime();
+    method public int getNumAttemptedMeasurements();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public int getNumRxSpatialStreams();
+    method public int getNumSuccessfulMeasurements();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public int getNumTxSpatialStreams();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public int getR2iTxLtfRepetitions();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.wifi.rtt.WifiRttSpecificData> CREATOR;
   }
 
 }

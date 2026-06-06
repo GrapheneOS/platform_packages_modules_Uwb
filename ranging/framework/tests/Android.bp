@@ -23,8 +23,8 @@ package {
 android_test {
     name: "RangingFrameworkTests",
     defaults: ["framework-ranging-test-defaults"],
-    sdk_version: "system_server_current",
-    target_sdk_version: "36",
+    sdk_version: "module_current",
+    min_sdk_version: "36",
     certificate: "platform",
     srcs: ["**/*.java"],
 
@@ -37,10 +37,13 @@ android_test {
         "androidx.test.runner",
         "mockito-target-minus-junit4",
         "mockito-target-extended-minus-junit4",
+        "ranging_aconfig_flags_lib",
+        "flag-junit",
     ],
 
     test_suites: [
         "general-tests",
         "mts-uwb",
     ],
+    jarjar_rules: ":ranging-jarjar-rules",
 }

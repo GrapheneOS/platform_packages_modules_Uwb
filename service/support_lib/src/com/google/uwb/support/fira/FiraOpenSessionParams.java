@@ -147,6 +147,7 @@ public class FiraOpenSessionParams extends FiraParams {
     private final int mMtuSize;
     private final int mInterFrameInterval;
     private final int mDlTdoaBlockStriding;
+    private final int mDlTdoaRrsPerBlock;
     private final int mUlTdoaTxIntervalMs;
     private final int mUlTdoaRandomWindowMs;
     @UlTdoaDeviceIdType private final int mUlTdoaDeviceIdType;
@@ -161,6 +162,7 @@ public class FiraOpenSessionParams extends FiraParams {
     @SecureRangingNefaLevel private final int mSecureRangingNefaLevel;
     private final int mSecureRangingCswLength;
     private final int mApplicationDataEndpoint;
+    @DlTdoaMeasurementVersion private final int mDlTdoaMeasurementVersion;
 
     private static final int BUNDLE_VERSION_1 = 1;
     private static final int BUNDLE_VERSION_CURRENT = BUNDLE_VERSION_1;
@@ -258,6 +260,7 @@ public class FiraOpenSessionParams extends FiraParams {
     private static final String KEY_INTER_FRAME_INTERVAL =
             "inter_frame_interval";
     private static final String KEY_DLTDOA_BLOCK_STRIDING = "dltdoa_block_striding";
+    private static final String KEY_DLTDOA_RRS_PER_BLOCK = "dltdoa_rrs_per_block";
     private static final String UL_TDOA_TX_INTERVAL = "ul_tdoa_tx_interval";
     private static final String UL_TDOA_RANDOM_WINDOW = "ul_tdoa_random_window";
     private static final String UL_TDOA_DEVICE_ID_TYPE = "ul_tdoa_device_id_type";
@@ -275,6 +278,7 @@ public class FiraOpenSessionParams extends FiraParams {
     private static final String KEY_SECURE_RANGING_CSW_LENGTH = "secure_ranging_csw_length";
     private static final String KEY_APPLICATION_DATA_ENDPOINT = "application_data_endpoint";
     private static final String KEY_ANTENNA_MODE = "antenna_mode";
+    private static final String KEY_DLTDOA_MEASUREMENT_VERSION = "dltdoa_measurement_version";
 
     private FiraOpenSessionParams(
             FiraProtocolVersion protocolVersion,
@@ -352,6 +356,7 @@ public class FiraOpenSessionParams extends FiraParams {
             int mtuSize,
             int interFrameInterval,
             int dlTdoaBlockStriding,
+            int dlTdoaRrsPerBlock,
             int ulTdoaTxIntervalMs,
             int ulTdoaRandomWindowMs,
             int ulTdoaDeviceIdType,
@@ -365,7 +370,8 @@ public class FiraOpenSessionParams extends FiraParams {
             int sessionOffsetInMicroSecond,
             @SecureRangingNefaLevel int secureRangingNefaLevel,
             int secureRangingCswLength,
-            int applicationDataEndpoint) {
+            int applicationDataEndpoint,
+            int dltdoaMeasurementVersion) {
         mProtocolVersion = protocolVersion;
         mSessionId = sessionId;
         mSessionType = sessionType;
@@ -441,6 +447,7 @@ public class FiraOpenSessionParams extends FiraParams {
         mMtuSize = mtuSize;
         mInterFrameInterval = interFrameInterval;
         mDlTdoaBlockStriding = dlTdoaBlockStriding;
+        mDlTdoaRrsPerBlock = dlTdoaRrsPerBlock;
         mUlTdoaTxIntervalMs = ulTdoaTxIntervalMs;
         mUlTdoaRandomWindowMs = ulTdoaRandomWindowMs;
         mUlTdoaDeviceIdType = ulTdoaDeviceIdType;
@@ -455,6 +462,7 @@ public class FiraOpenSessionParams extends FiraParams {
         mSecureRangingNefaLevel = secureRangingNefaLevel;
         mSecureRangingCswLength = secureRangingCswLength;
         mApplicationDataEndpoint = applicationDataEndpoint;
+        mDlTdoaMeasurementVersion = dltdoaMeasurementVersion;
     }
 
     @Override
@@ -790,6 +798,10 @@ public class FiraOpenSessionParams extends FiraParams {
         return mDlTdoaBlockStriding;
     }
 
+    public int getDlTdoaRrsPerBlock() {
+        return mDlTdoaRrsPerBlock;
+    }
+
     public int getUlTdoaTxIntervalMs() {
         return mUlTdoaTxIntervalMs;
     }
@@ -847,6 +859,10 @@ public class FiraOpenSessionParams extends FiraParams {
         return mApplicationDataEndpoint;
     }
 
+    public int getDlTdoaMeasurementVersion() {
+        return mDlTdoaMeasurementVersion;
+    }
+
     @Nullable
     private static int[] byteArrayToIntArray(@Nullable byte[] bytes) {
         if (bytes == null) {
@@ -899,6 +915,7 @@ public class FiraOpenSessionParams extends FiraParams {
         if (mRangingRoundUsage == RANGING_ROUND_USAGE_DL_TDOA
                 && mDeviceRole == RANGING_DEVICE_DT_TAG) {
             bundle.putInt(KEY_DLTDOA_BLOCK_STRIDING, mDlTdoaBlockStriding);
+            bundle.putInt(KEY_DLTDOA_RRS_PER_BLOCK, mDlTdoaRrsPerBlock);
         }
 
         bundle.putLong(KEY_INITIATION_TIME_MS, mInitiationTime);
@@ -996,6 +1013,7 @@ public class FiraOpenSessionParams extends FiraParams {
         bundle.putInt(KEY_SECURE_RANGING_NEFA_LEVEL, mSecureRangingNefaLevel);
         bundle.putInt(KEY_SECURE_RANGING_CSW_LENGTH, mSecureRangingCswLength);
         bundle.putInt(KEY_APPLICATION_DATA_ENDPOINT, mApplicationDataEndpoint);
+        bundle.putInt(KEY_DLTDOA_MEASUREMENT_VERSION, mDlTdoaMeasurementVersion);
         return bundle;
     }
 
@@ -1041,6 +1059,7 @@ public class FiraOpenSessionParams extends FiraParams {
                 .setSlotsPerRangingRound(bundle.getInt(KEY_SLOTS_PER_RANGING_ROUND))
                 .setRangingIntervalMs(bundle.getInt(KEY_RANGING_INTERVAL_MS))
                 .setBlockStrideLength(bundle.getInt(KEY_BLOCK_STRIDE_LENGTH))
+                .setDlTdoaRrsPerBlock(bundle.getInt(KEY_DLTDOA_RRS_PER_BLOCK, 0))
                 .setHoppingMode(bundle.getInt(KEY_HOPPING_MODE))
                 .setMaxRangingRoundRetries(bundle.getInt(KEY_MAX_RANGING_ROUND_RETRIES))
                 .setSessionPriority(bundle.getInt(KEY_SESSION_PRIORITY))
@@ -1080,7 +1099,7 @@ public class FiraOpenSessionParams extends FiraParams {
                 .setIsDiagnosticsEnabled(bundle.getBoolean(KEY_IS_DIAGNOSTICS_ENABLED, false))
                 .setDiagramsFrameReportsFieldsFlags((byte)
                         bundle.getInt(KEY_DIAGRAMS_FRAME_REPORTS_FIELDS_FLAGS, 0))
-                .setAntennaMode((byte) bundle.getInt(KEY_ANTENNA_MODE, ANTENNA_MODE_OMNI))
+                .setAntennaMode((byte) bundle.getInt(KEY_ANTENNA_MODE, ANTENNA_MODE_UNSET))
                 .setIsKeyRotationEnabled(bundle.getBoolean(KEY_IS_KEY_ROTATION_ENABLED))
                 .setKeyRotationRate(bundle.getInt(KEY_KEY_ROTATION_RATE))
                 .setAoaResultRequest(bundle.getInt(KEY_AOA_RESULT_REQUEST))
@@ -1139,9 +1158,12 @@ public class FiraOpenSessionParams extends FiraParams {
                         ? SECURE_RANGING_CSW_LENGTH_DEFAULT
                         : bundle.getInt(KEY_SECURE_RANGING_CSW_LENGTH))
                 .setApplicationDataEndpoint(bundle.getInt(
-                        KEY_APPLICATION_DATA_ENDPOINT, APPLICATION_DATA_ENDPOINT_DEFAULT));
+                        KEY_APPLICATION_DATA_ENDPOINT, APPLICATION_DATA_ENDPOINT_DEFAULT))
+                .setDlTdoaMeasurementVersion(bundle.getInt(
+                        KEY_DLTDOA_MEASUREMENT_VERSION, 1));
 
         if (builder.isTimeScheduledTwrSession()) {
+
             long[] destAddresses = bundle.getLongArray(KEY_DEST_ADDRESS_LIST);
             if (destAddresses != null) {
                 List<UwbAddress> destAddressList = new ArrayList<>();
@@ -1304,7 +1326,7 @@ public class FiraOpenSessionParams extends FiraParams {
         private byte mDiagramsFrameReportsFieldsFlags = 0;
 
         /** Defaults to omni mode **/
-        @AntennaMode private byte mAntennaMode = ANTENNA_MODE_OMNI;
+        @AntennaMode private byte mAntennaMode = (byte) ANTENNA_MODE_UNSET;
 
         /** UCI spec default: no key rotation */
         private boolean mIsKeyRotationEnabled = false;
@@ -1381,6 +1403,9 @@ public class FiraOpenSessionParams extends FiraParams {
         /** UCI spec default: no dltdoa block striding. */
         private int mDlTdoaBlockStriding = 0;
 
+        /** UCI spec default: no dltdoa rrs per block. */
+        private int mDlTdoaRrsPerBlock = 0;
+
         /** Ul-TDoA Tx Interval in Milliseconds */
         private int mUlTdoaTxIntervalMs = 2000;
 
@@ -1415,10 +1440,14 @@ public class FiraOpenSessionParams extends FiraParams {
         private int mSecureRangingNefaLevel = SECURE_RANGING_NEFA_LEVEL_DEFAULT;
 
         private int mSecureRangingCswLength = SECURE_RANGING_CSW_LENGTH_DEFAULT;
-
         private int mApplicationDataEndpoint = APPLICATION_DATA_ENDPOINT_DEFAULT;
 
-        public Builder() {}
+        @DlTdoaMeasurementVersion
+        private int mDlTdoaMeasurementVersion = DL_TDOA_MEASUREMENT_VERSION_1;
+
+        public Builder() {
+        }
+
 
         public Builder(@NonNull Builder builder) {
             mProtocolVersion.set(builder.mProtocolVersion.get());
@@ -1498,6 +1527,7 @@ public class FiraOpenSessionParams extends FiraParams {
             mMtuSize = builder.mMtuSize;
             mInterFrameInterval = builder.mInterFrameInterval;
             mDlTdoaBlockStriding = builder.mDlTdoaBlockStriding;
+            mDlTdoaRrsPerBlock = builder.mDlTdoaRrsPerBlock;
             mUlTdoaTxIntervalMs = builder.mUlTdoaTxIntervalMs;
             mUlTdoaRandomWindowMs = builder.mUlTdoaRandomWindowMs;
             mUlTdoaDeviceIdType = builder.mUlTdoaDeviceIdType;
@@ -1591,6 +1621,7 @@ public class FiraOpenSessionParams extends FiraParams {
             mMtuSize = params.mMtuSize;
             mInterFrameInterval = params.mInterFrameInterval;
             mDlTdoaBlockStriding = params.mDlTdoaBlockStriding;
+            mDlTdoaRrsPerBlock = params.mDlTdoaRrsPerBlock;
             mUlTdoaTxIntervalMs = params.mUlTdoaTxIntervalMs;
             mUlTdoaRandomWindowMs = params.mUlTdoaRandomWindowMs;
             mUlTdoaDeviceIdType = params.mUlTdoaDeviceIdType;
@@ -1605,6 +1636,7 @@ public class FiraOpenSessionParams extends FiraParams {
             mSecureRangingNefaLevel = params.mSecureRangingNefaLevel;
             mSecureRangingCswLength = params.mSecureRangingCswLength;
             mApplicationDataEndpoint = params.mApplicationDataEndpoint;
+            mDlTdoaMeasurementVersion = params.mDlTdoaMeasurementVersion;
         }
 
         public FiraOpenSessionParams.Builder setProtocolVersion(FiraProtocolVersion version) {
@@ -1702,6 +1734,11 @@ public class FiraOpenSessionParams extends FiraParams {
 
         public FiraOpenSessionParams.Builder setBlockStrideLength(int blockStrideLength) {
             mBlockStrideLength = blockStrideLength;
+            return this;
+        }
+
+        public FiraOpenSessionParams.Builder setDlTdoaRrsPerBlock(int dlTdoaRrsPerBlock) {
+            mDlTdoaRrsPerBlock = dlTdoaRrsPerBlock;
             return this;
         }
 
@@ -2191,6 +2228,12 @@ public class FiraOpenSessionParams extends FiraParams {
             return this;
         }
 
+        public FiraOpenSessionParams.Builder setDlTdoaMeasurementVersion(
+                int dlTdoaMeasurementVersion) {
+            mDlTdoaMeasurementVersion = dlTdoaMeasurementVersion;
+            return this;
+        }
+
         @SuppressLint("NewApi") // UwbManager#toBytes is supported from API 31.
         private void checkAddress() {
             checkArgument(
@@ -2234,8 +2277,10 @@ public class FiraOpenSessionParams extends FiraParams {
         }
 
         private void checkStsConfig() {
-            if (mStsConfig == STS_CONFIG_STATIC) {
+            if (mStsConfig == STS_CONFIG_STATIC &&
+                    mSessionType != SESSION_TYPE_HUS_PRIMARY_SESSION) {
                 // These two fields are used by Static STS only.
+                // Not available for HUS primary session.
                 checkArgument(mVendorId != null);
                 checkArgument(mVendorId.length == 2);
                 checkArgument(mStaticStsIV != null);
@@ -2461,6 +2506,7 @@ public class FiraOpenSessionParams extends FiraParams {
                     mMtuSize,
                     mInterFrameInterval,
                     mDlTdoaBlockStriding,
+                    mDlTdoaRrsPerBlock,
                     mUlTdoaTxIntervalMs,
                     mUlTdoaRandomWindowMs,
                     mUlTdoaDeviceIdType,
@@ -2474,7 +2520,8 @@ public class FiraOpenSessionParams extends FiraParams {
                     mSessionOffsetInMicroSeconds,
                     mSecureRangingNefaLevel,
                     mSecureRangingCswLength,
-                    mApplicationDataEndpoint);
+                    mApplicationDataEndpoint,
+                    mDlTdoaMeasurementVersion);
         }
     }
 }

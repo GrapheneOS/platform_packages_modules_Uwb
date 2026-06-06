@@ -58,10 +58,12 @@ java_defaults {
         "modules-utils-preconditions",
         "modules-utils-build",
         "uwb_aconfig_flags_lib",
+        "ranging_aconfig_flags_lib",
     ],
     libs: [
         "androidx.annotation_annotation",
         "unsupportedappusage", // for android.compat.annotation.UnsupportedAppUsage
+        "framework-bluetooth.stubs.module_lib",
     ],
     srcs: [
         ":framework-uwb-updatable-sources",

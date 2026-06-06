@@ -161,12 +161,10 @@ def reset_wifi_state(
     ad: android device object.
   """
   ad.ranging.setWifiEnabled(False)
-  time.sleep(2)
-  asserts.assert_false(ad.ranging.isWifiEnabled(), 'Wifi did not stop')
+  asserts.assert_true(_is_technology_state(ad, RangingTechnology.WIFI_RTT, False, timeout_s=60),
+                        "Wifi RTT is not disabled while resetting")
+
   ad.ranging.setWifiEnabled(True)
-  time.sleep(2)
-  asserts.assert_true(ad.ranging.isWifiEnabled(), 'Wifi did not stop')
-  # Check for WIFI RTT availability
   asserts.assert_true(_is_technology_state(ad, RangingTechnology.WIFI_RTT, True, timeout_s=60),
                       "Wifi RTT is not enabled in ranging API")
 
@@ -238,3 +236,27 @@ def set_screen_state(
   ad.adb.shell([
       "svc", "power", "stayon", "true" if on else "false",
   ])
+
+
+def set_location_service(ad: android_device.AndroidDevice, new_state: bool):
+  """Set Location service on/off in Settings->Location
+
+  Args:
+      ad: android device object.
+      new_state: new state for "Location service".
+          If new_state is False, turn off location service.
+          If new_state if True, set location service to "High accuracy".
+  """
+  ad.adb.shell("content insert --uri "
+               " content://com.google.settings/partner --bind "
+               "name:s:network_location_opt_in --bind value:s:1")
+  ad.adb.shell("content insert --uri "
+               " content://com.google.settings/partner --bind "
+               "name:s:use_location_for_services --bind value:s:1")
+  if new_state:
+    ad.adb.shell("settings put secure location_mode 3")
+    ad.adb.shell("settings put secure location_providers_allowed +gps")
+    ad.adb.shell("settings put secure location_providers_allowed +wifi")
+    ad.adb.shell("settings put secure location_providers_allowed +network")
+  else:
+    ad.adb.shell("settings put secure location_mode 0")

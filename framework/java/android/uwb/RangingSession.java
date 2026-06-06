@@ -18,6 +18,7 @@ package android.uwb;
 
 import android.Manifest;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.RequiresPermission;
@@ -51,8 +52,6 @@ import java.util.concurrent.Executor;
  * {@link RangingSession.Callback#onOpened(RangingSession)}. If opening a session fails, the failure
  * is reported through {@link RangingSession.Callback#onOpenFailed(int, PersistableBundle)} with the
  * failure reason.
- *
- * @hide
  */
 @SystemApi
 public final class RangingSession implements AutoCloseable {
@@ -92,9 +91,8 @@ public final class RangingSession implements AutoCloseable {
      * Interface for receiving {@link RangingSession} events
      */
     public interface Callback {
-        /**
-         * @hide
-         */
+
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {
                 REASON_UNKNOWN,
@@ -203,9 +201,7 @@ public final class RangingSession implements AutoCloseable {
         @FlaggedApi("com.android.uwb.flags.reason_inband_session_stop")
         int REASON_INBAND_SESSION_STOP = 16;
 
-        /**
-         * @hide
-         */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {
                 CONTROLEE_FAILURE_REASON_MAX_CONTROLEE_REACHED,
@@ -219,9 +215,7 @@ public final class RangingSession implements AutoCloseable {
          */
         int CONTROLEE_FAILURE_REASON_MAX_CONTROLEE_REACHED = 0;
 
-        /**
-         * @hide
-         */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {
                 DATA_FAILURE_REASON_DATA_SIZE_TOO_LARGE,
@@ -235,8 +229,8 @@ public final class RangingSession implements AutoCloseable {
 
         /**
          * Indicates Controlee device role values.
-         * @hide
          */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {
                 CONTROLEE_DEVICE_ROLE_INITIATOR,
@@ -504,9 +498,8 @@ public final class RangingSession implements AutoCloseable {
          * @param deviceRole The new device role assigned to the controlee.
          *          Must be one of {@link #CONTROLEE_DEVICE_ROLE_INITIATOR} or
          *          {@link #CONTROLEE_DEVICE_ROLE_RESPONDER}.
-         *
-         * @hide
          */
+        @Hide
         default void onControleeRoleChanged(@ControleeDeviceRole int deviceRole) {}
 
         /**
@@ -655,17 +648,13 @@ public final class RangingSession implements AutoCloseable {
         default void onRemoteLogicalLinkRequested(@NonNull LogicalLinkConnectionRequest linkInfo) {}
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public RangingSession(Executor executor, Callback callback, IUwbAdapter adapter,
             SessionHandle sessionHandle) {
         this(executor, callback, adapter, sessionHandle, /* chipId= */ null);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public RangingSession(Executor executor, Callback callback, IUwbAdapter adapter,
             SessionHandle sessionHandle, String chipId) {
         mState = State.INIT;
@@ -676,9 +665,7 @@ public final class RangingSession implements AutoCloseable {
         mChipId = chipId;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public boolean isOpen() {
         return mState == State.IDLE || mState == State.ACTIVE;
     }
@@ -1044,7 +1031,7 @@ public final class RangingSession implements AutoCloseable {
     /**
      * Query max application data size which can be sent by UWBS in one ranging round.
      *
-     * @throws IllegalStateException, when the ranging session is not in the appropriate state for
+     * @throws IllegalStateException when the ranging session is not in the appropriate state for
      * this API to be called.
      * @return max application data size
      */
@@ -1237,9 +1224,7 @@ public final class RangingSession implements AutoCloseable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingOpened() {
         if (mState == State.CLOSED) {
             Log.w(mTag, "onRangingOpened invoked for a closed session");
@@ -1251,9 +1236,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onOpened(this));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingOpenFailed(@Callback.Reason int reason,
             @NonNull PersistableBundle params) {
         if (mState == State.CLOSED) {
@@ -1266,9 +1249,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onOpenFailed(reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingStarted(@NonNull PersistableBundle parameters) {
         if (mState == State.CLOSED) {
             Log.w(mTag, "onRangingStarted invoked for a closed session");
@@ -1280,9 +1261,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onStarted(parameters));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingStartFailed(@Callback.Reason int reason,
             @NonNull PersistableBundle params) {
         if (mState == State.CLOSED) {
@@ -1294,9 +1273,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onStartFailed(reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingReconfigured(@NonNull PersistableBundle params) {
         if (mState == State.CLOSED) {
             Log.w(mTag, "onRangingReconfigured invoked for a closed session");
@@ -1307,9 +1284,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onReconfigured(params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingReconfigureFailed(@Callback.Reason int reason,
             @NonNull PersistableBundle params) {
         if (mState == State.CLOSED) {
@@ -1321,9 +1296,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onReconfigureFailed(reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingStopped(@Callback.Reason int reason,
             @NonNull PersistableBundle params) {
         if (mState == State.CLOSED) {
@@ -1336,9 +1309,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onStopped(reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingStopFailed(@Callback.Reason int reason,
             @NonNull PersistableBundle params) {
         if (mState == State.CLOSED) {
@@ -1350,9 +1321,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onStopFailed(reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingClosed(@Callback.Reason int reason,
             @NonNull PersistableBundle parameters) {
         mState = State.CLOSED;
@@ -1360,9 +1329,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onClosed(reason, parameters));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingResult(@NonNull RangingReport report) {
         if (!isOpen()) {
             Log.w(mTag, "onRangingResult invoked for non-open session");
@@ -1373,9 +1340,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onReportReceived(report));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onControleeAdded(@NonNull PersistableBundle params) {
         if (!isOpen()) {
             Log.w(mTag, "onControleeAdded invoked for non-open session");
@@ -1386,9 +1351,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onControleeAdded(params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onControleeAddFailed(@Callback.ControleeFailureReason int reason,
             @NonNull PersistableBundle params) {
         if (!isOpen()) {
@@ -1400,9 +1363,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onControleeAddFailed(reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onControleeRemoved(@NonNull PersistableBundle params) {
         if (!isOpen()) {
             Log.w(mTag, "onControleeRemoved invoked for non-open session");
@@ -1413,9 +1374,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onControleeRemoved(params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onControleeRemoveFailed(@Callback.ControleeFailureReason int reason,
             @NonNull PersistableBundle params) {
         if (!isOpen()) {
@@ -1427,9 +1386,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onControleeRemoveFailed(reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingPaused(@NonNull PersistableBundle params) {
         if (!isOpen()) {
             Log.w(mTag, "onRangingPaused invoked for non-open session");
@@ -1440,9 +1397,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onPaused(params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingPauseFailed(@Callback.Reason int reason,
             @NonNull PersistableBundle params) {
         if (!isOpen()) {
@@ -1454,9 +1409,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onPauseFailed(reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingResumed(@NonNull PersistableBundle params) {
         if (!isOpen()) {
             Log.w(mTag, "onRangingResumed invoked for non-open session");
@@ -1467,9 +1420,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onResumed(params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingResumeFailed(@Callback.Reason int reason,
             @NonNull PersistableBundle params) {
         if (!isOpen()) {
@@ -1481,9 +1432,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onResumeFailed(reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onDataSent(@NonNull UwbAddress remoteDeviceAddress,
             @NonNull PersistableBundle params) {
         if (!isOpen()) {
@@ -1495,9 +1444,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onDataSent(remoteDeviceAddress, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onDataSendFailed(@NonNull UwbAddress remoteDeviceAddress,
             @Callback.DataFailureReason int reason, @NonNull PersistableBundle params) {
         if (!isOpen()) {
@@ -1509,9 +1456,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onDataSendFailed(remoteDeviceAddress, reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onDataReceived(@NonNull UwbAddress remoteDeviceAddress,
             @NonNull PersistableBundle params, @NonNull byte[] data) {
         if (!isOpen()) {
@@ -1523,9 +1468,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onDataReceived(remoteDeviceAddress, params, data));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onDataReceiveFailed(@NonNull UwbAddress remoteDeviceAddress,
             @Callback.DataFailureReason int reason, @NonNull PersistableBundle params) {
         if (!isOpen()) {
@@ -1537,9 +1480,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onDataReceiveFailed(remoteDeviceAddress, reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onDataTransferPhaseConfigured(@NonNull PersistableBundle params) {
         if (!isOpen()) {
             Log.w(mTag, "onDataTransferPhaseConfigured invoked for non-open session");
@@ -1550,9 +1491,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onDataTransferPhaseConfigured(params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onDataTransferPhaseConfigFailed(@Callback.Reason int reason,
             @NonNull PersistableBundle params) {
         if (!isOpen()) {
@@ -1564,9 +1503,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onDataTransferPhaseConfigFailed(reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onLogicalLinkCreated(LogicalLinkCreationParams params, int connectId) {
         if (!isOpen()) {
             Log.w(mTag, "onLogicalLinkCreated invoked for non-open session");
@@ -1579,9 +1516,7 @@ public final class RangingSession implements AutoCloseable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onLogicalLinkCreationFailed(LogicalLinkCreationParams params, int status) {
         if (!isOpen()) {
             Log.w(mTag, "onLogicalLinkCreationFailed invoked for non-open session");
@@ -1594,9 +1529,7 @@ public final class RangingSession implements AutoCloseable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onLogicalLinkClosed(int connectId, int reason) {
         if (!isOpen()) {
             Log.w(mTag, "onLogicalLinkClosed invoked for non-open session");
@@ -1609,9 +1542,7 @@ public final class RangingSession implements AutoCloseable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onLogicalLinkClosureFailed(int connectId, int status) {
         if (!isOpen()) {
             Log.w(mTag, "onLogicalLinkClosureFailed invoked for non-open session");
@@ -1624,9 +1555,7 @@ public final class RangingSession implements AutoCloseable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRemoteLogicalLinkRequested(LogicalLinkConnectionRequest linkInfo) {
         if (!isOpen()) {
             Log.w(mTag, "onRemoteLogicalLinkRequested invoked for non-open session");
@@ -1638,9 +1567,8 @@ public final class RangingSession implements AutoCloseable {
             executeCallback(() -> mCallback.onRemoteLogicalLinkRequested(linkInfo));
         }
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public void onControleeRoleChanged(@Callback.ControleeDeviceRole int deviceRole) {
         if (!isOpen()) {
             Log.w(mTag, "onControleeRoleChanged invoked for non-open session");
@@ -1651,9 +1579,7 @@ public final class RangingSession implements AutoCloseable {
             executeCallback(() -> mCallback.onControleeRoleChanged(deviceRole));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onServiceDiscovered(@NonNull PersistableBundle params) {
         if (!isOpen()) {
             Log.w(mTag, "onServiceDiscovered invoked for non-open session");
@@ -1664,9 +1590,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onServiceDiscovered(params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onServiceConnected(@NonNull PersistableBundle params) {
         if (!isOpen()) {
             Log.w(mTag, "onServiceConnected invoked for non-open session");
@@ -1677,9 +1601,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onServiceConnected(params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onRangingRoundsUpdateDtTagStatus(@NonNull PersistableBundle params) {
         if (!isOpen()) {
             Log.w(mTag, "onDlTDoARangingRoundsUpdateStatus invoked for non-open session");
@@ -1692,9 +1614,7 @@ public final class RangingSession implements AutoCloseable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onHybridSessionControllerConfigured(@NonNull PersistableBundle params) {
         if (!isOpen()) {
             Log.w(mTag, "onHybridSessionControllerConfigured invoked for non-open session");
@@ -1705,9 +1625,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onHybridSessionControllerConfigured(params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onHybridSessionControllerConfigurationFailed(@Callback.Reason int reason,
             @NonNull PersistableBundle params) {
         if (!isOpen()) {
@@ -1722,9 +1640,7 @@ public final class RangingSession implements AutoCloseable {
                 reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onHybridSessionControleeConfigured(@NonNull PersistableBundle params) {
         if (!isOpen()) {
             Log.w(mTag, "onHybridSessionControleeConfigured invoked for non-open session");
@@ -1735,9 +1651,7 @@ public final class RangingSession implements AutoCloseable {
         executeCallback(() -> mCallback.onHybridSessionControleeConfigured(params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void onHybridSessionControleeConfigurationFailed(@Callback.Reason int reason,
             @NonNull PersistableBundle params) {
         if (!isOpen()) {
@@ -1752,9 +1666,7 @@ public final class RangingSession implements AutoCloseable {
                 reason, params));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     private void executeCallback(@NonNull Runnable runnable) {
         final long identity = Binder.clearCallingIdentity();
         try {

@@ -101,7 +101,7 @@ def verify_peer_found(ranging_dut: uwb_ranging_decorator.UwbRangingDecorator,
   """
   ranging_dut.ad.log.info("Look for peer: %s" % peer_addr)
   start_time = time.time()
-  while not ranging_dut.is_uwb_peer_found(peer_addr, session):
+  while not ranging_dut.is_uwb_peer_found(peer_addr, session, timeout=timeout):
     if time.time() - start_time > timeout:
       asserts.fail("UWB peer with address %s not found" % peer_addr)
   logging.info("Peer %s found in %s seconds", peer_addr,
@@ -121,6 +121,29 @@ def set_airplane_mode(ad: android_device.AndroidDevice, state: bool):
     time.sleep(0.5)
     if time.time() - start_time > WAIT_TIME_SEC:
       asserts.fail("Failed to set airplane mode to: %s" % state)
+
+
+def set_bt_state_and_verify(
+    ad: android_device.AndroidDevice,
+    state: bool
+):
+  """Sets BT state to on or off and verifies it.
+
+  Args:
+    ad: android device object.
+    state: bool, True for BT on, False for off.
+  """
+  if state and not ad.bluetooth.isBluetoothOn():
+    ad.bluetooth.enableBluetooth()
+  elif not state and ad.bluetooth.isBluetoothOn() :
+    ad.bluetooth.disableBluetooth()
+
+  start_time = time.time()
+  while ad.bluetooth.isBluetoothOn() != state:
+    if time.time() - start_time > 10:
+        asserts.fail(f"Failed to set Bluetooth to {state}")
+    time.sleep(0.5)
+  ad.bluetooth.reset()
 
 
 def get_airplane_mode(ad: android_device.AndroidDevice) -> bool:

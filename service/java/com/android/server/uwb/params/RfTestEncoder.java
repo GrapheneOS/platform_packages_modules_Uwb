@@ -16,6 +16,10 @@
 
 package com.android.server.uwb.params;
 
+import static com.google.uwb.support.fira.FiraParams.SECURE_RANGING_CSW_LENGTH_DEFAULT;
+import static com.google.uwb.support.fira.FiraParams.SECURE_RANGING_NEFA_LEVEL_DEFAULT;
+import static com.google.uwb.support.rftest.RfTestParams.NO_STS_DETECT_BITMAP;
+
 import android.uwb.UwbAddress;
 
 import com.android.modules.utils.build.SdkLevel;
@@ -57,8 +61,12 @@ public class RfTestEncoder extends TlvEncoder {
                 .putByte(ConfigParam.PHR_RANGING_BIT, (byte) params.getPhrRangingBit())
                 .putInt(ConfigParam.RMARKER_TX_START, params.getRmarkerTxStart())
                 .putInt(ConfigParam.RMARKER_RX_START, params.getRmarkerRxStart())
-                .putByte(ConfigParam.STS_INDEX_AUTO_INCR, (byte) params.getStsIndexAutoIncr())
-                .putByte(ConfigParam.STS_DETECT_BITMAP, (byte) params.getStsDetectBitmap());
+                .putByte(ConfigParam.STS_INDEX_AUTO_INCR, (byte) params.getStsIndexAutoIncr());
+
+        if (params.getStsDetectBitmap() != NO_STS_DETECT_BITMAP) {
+            tlvBufferBuilder.putByte(ConfigParam.STS_DETECT_BITMAP,
+                    (byte) params.getStsDetectBitmap());
+        }
 
         return tlvBufferBuilder.build();
     }
@@ -83,6 +91,15 @@ public class RfTestEncoder extends TlvEncoder {
                 .putByte(ConfigParam.PREAMBLE_DURATION, (byte) params.getPreambleDuration())
                 .putByte(ConfigParam.PRF_MODE, (byte) params.getPrfMode())
                 .putByte(ConfigParam.NUMBER_OF_STS_SEGMENTS, (byte) params.getStsSegmentCount());
+
+        if ((params.getSecureRangingNefaLevel() != SECURE_RANGING_NEFA_LEVEL_DEFAULT
+                || params.getSecureRangingCswLength() != SECURE_RANGING_CSW_LENGTH_DEFAULT)) {
+            tlvBufferBuilder
+                    .putByte(ConfigParam.SECURE_RANGING_NEFA_LEVEL,
+                            (byte) params.getSecureRangingNefaLevel())
+                    .putByte(ConfigParam.SECURE_RANGING_CSW_LENGTH,
+                            (byte) params.getSecureRangingCswLength());
+        }
 
         if (params.getDestAddressList().size() > 0) {
             // Allocate a ByteBuffer to hold all addresses

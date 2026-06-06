@@ -22,6 +22,7 @@ import static com.android.server.uwb.UwbTestUtils.PEER_SHORT_MAC_ADDRESS;
 import static com.android.server.uwb.UwbTestUtils.PERSISTABLE_BUNDLE;
 import static com.android.server.uwb.data.UwbUciConstants.MAC_ADDRESSING_MODE_SHORT;
 import static com.android.server.uwb.data.UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA;
+import static com.android.server.uwb.data.UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA_V2;
 import static com.android.server.uwb.data.UwbUciConstants.RANGING_MEASUREMENT_TYPE_OWR_AOA;
 import static com.android.server.uwb.data.UwbUciConstants.RANGING_MEASUREMENT_TYPE_TWO_WAY;
 import static com.android.server.uwb.data.UwbUciConstants.STATUS_CODE_FAILED;
@@ -411,6 +412,22 @@ public class UwbSessionNotificationManagerTest {
     }
 
     @Test
+    public void testOnRangingResult_forDlTDoAV2() throws Exception {
+        Pair<UwbRangingData, RangingReport> testRangingDataAndRangingReport =
+                UwbTestUtils.generateRangingDataAndRangingReport(
+                        PEER_SHORT_MAC_ADDRESS, MAC_ADDRESSING_MODE_SHORT,
+                        RANGING_MEASUREMENT_TYPE_DL_TDOA_V2,
+                        true, true, false, false, TEST_ELAPSED_NANOS);
+        mUwbSessionNotificationManager.onRangingResult(
+                mUwbSession, testRangingDataAndRangingReport.first);
+        verify(mIUwbRangingCallbacks).onRangingResult(
+                mSessionHandle, testRangingDataAndRangingReport.second);
+        verify(mUwbMetrics).logRangingResult(
+                any(UwbSessionManager.UwbSession.class), eq(testRangingDataAndRangingReport.first),
+                eq(testRangingDataAndRangingReport.second.getMeasurements().get(0)));
+    }
+
+    @Test
     public void testOnRangingResult_badRangingDataForOwrAoa() throws Exception {
         UwbRangingData testRangingData = UwbTestUtils.generateBadOwrAoaMeasurementRangingData(
                 MAC_ADDRESSING_MODE_SHORT, PEER_SHORT_MAC_ADDRESS);
@@ -707,11 +724,11 @@ public class UwbSessionNotificationManagerTest {
     @Test
     public void testOnDataSendFailed() throws Exception {
         mUwbSessionNotificationManager.onDataSendFailed(mUwbSession, PEER_EXTENDED_UWB_ADDRESS,
-                STATUS_CODE_FAILED, PERSISTABLE_BUNDLE);
+                UwbUciConstants.STATUS_CODE_DATA_TRANSFER_ERROR_DATA_TRANSFER, PERSISTABLE_BUNDLE);
 
         verify(mIUwbRangingCallbacks).onDataSendFailed(eq(mSessionHandle), eq(
                         PEER_EXTENDED_UWB_ADDRESS),
-                eq(STATUS_CODE_FAILED), eq(PERSISTABLE_BUNDLE));
+                eq(RangingChangeReason.PROTOCOL_SPECIFIC), eq(PERSISTABLE_BUNDLE));
     }
 
     @Test

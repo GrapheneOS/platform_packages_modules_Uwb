@@ -17,6 +17,7 @@
 package android.ranging.uwb;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.os.Parcel;
@@ -48,9 +49,8 @@ public final class UwbComplexChannel implements Parcelable {
 
     /**
      * UWB Channel selections
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef(
@@ -86,9 +86,8 @@ public final class UwbComplexChannel implements Parcelable {
 
     /**
      * UWB preamble selections
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef(

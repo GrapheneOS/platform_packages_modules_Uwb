@@ -87,6 +87,7 @@ public class RangingFrameworkTest {
     private Context mMockContext;
     private static final int UID = Process.myUid();
     private static final String PACKAGE_NAME = "com.uwb.test";
+    private static final String FAKE_MAC_ADDRESS = "00:00:00:00:00:00";
     private static final AttributionSource ATTRIBUTION_SOURCE =
             new AttributionSource.Builder(UID).setPackageName(PACKAGE_NAME).build();
     @Mock(answer = Answers.RETURNS_DEEP_STUBS)
@@ -459,7 +460,7 @@ public class RangingFrameworkTest {
                 rangingCapabilities.getTechnologyAvailability().getOrDefault(
                         RangingManager.BLE_RSSI,
                         RangingCapabilities.NOT_SUPPORTED).intValue(), RangingCapabilities.ENABLED);
-
+        assertTrue(rangingCapabilities.isTechnologyEnabled(RangingManager.BLE_RSSI));
     }
 
     private static Executor getExecutor() {

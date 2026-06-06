@@ -49,18 +49,20 @@ import android.util.Log;
 
 import com.android.server.uwb.advertisement.UwbAdvertiseManager;
 import com.android.server.uwb.data.ServiceProfileData;
+import com.android.server.uwb.data.UwbVendorUciResponse;
 import com.android.server.uwb.jni.NativeUwbManager;
 import com.android.server.uwb.multchip.UwbMultichipData;
 import com.android.server.uwb.pm.ProfileManager;
-import com.android.uwb.flags.FeatureFlags;
+import com.android.server.uwb.timesync.UwbTimesyncManager;
+import com.android.uwb.flags.Flags;
 import com.android.uwb.fusion.UwbFilterEngine;
 import com.android.uwb.fusion.filtering.IFilter;
 import com.android.uwb.fusion.filtering.MedAvgFilter;
 import com.android.uwb.fusion.filtering.MedAvgRotationFilter;
 import com.android.uwb.fusion.filtering.PositionFilterImpl;
 import com.android.uwb.fusion.pose.GyroPoseSource;
-import com.android.uwb.fusion.pose.IPoseSource;
 import com.android.uwb.fusion.pose.IntegPoseSource;
+import com.android.uwb.fusion.pose.PoseSourceBase;
 import com.android.uwb.fusion.pose.RotationPoseSource;
 import com.android.uwb.fusion.pose.SixDofPoseSource;
 import com.android.uwb.fusion.primers.AoaPrimer;
@@ -94,6 +96,7 @@ public class UwbInjector {
     private final UwbContext mContext;
     private final Looper mLooper;
     private final PermissionManager mPermissionManager;
+    private final UwbTimesyncManager mUwbTimesyncManager;
     private final UserManager mUserManager;
     private final UwbConfigStore mUwbConfigStore;
     private final ProfileManager mProfileManager;
@@ -107,12 +110,11 @@ public class UwbInjector {
     private final UwbMultichipData mUwbMultichipData;
     private final SystemBuildProperties mSystemBuildProperties;
     private final UwbDiagnostics mUwbDiagnostics;
-    private IPoseSource mDefaultPoseSource;
+    private PoseSourceBase mDefaultPoseSource;
     private final ReentrantLock mPoseLock = new ReentrantLock();
     private int mPoseSourceRefCount = 0;
 
     private final UwbSessionManager mUwbSessionManager;
-    private final FeatureFlags mFeatureFlags;
 
     public UwbInjector(@NonNull UwbContext context) {
         // Create UWB service thread.
@@ -154,11 +156,11 @@ public class UwbInjector {
                 mUwbCountryCode, mUwbSessionManager, uwbConfigurationManager, this, mLooper);
         mSystemBuildProperties = new SystemBuildProperties();
         mUwbDiagnostics = new UwbDiagnostics(mContext, this, mSystemBuildProperties);
-        mFeatureFlags = new com.android.uwb.flags.FeatureFlagsImpl();
+        mUwbTimesyncManager = new UwbTimesyncManager(mContext, mNativeUwbManager, this);
     }
 
-    public FeatureFlags getFeatureFlags() {
-        return mFeatureFlags;
+    public boolean dataTransferPhaseConfig() {
+        return Flags.dataTransferPhaseConfig();
     }
 
     public Looper getUwbServiceLooper() {
@@ -222,6 +224,10 @@ public class UwbInjector {
 
     public UwbSessionManager getUwbSessionManager() {
         return mUwbSessionManager;
+    }
+
+    public UwbTimesyncManager getUwbTimesyncManager() {
+        return mUwbTimesyncManager;
     }
 
     /**
@@ -485,20 +491,51 @@ public class UwbInjector {
         }
     }
 
+    /* Runs a FutureTask<UwbVendorUciResponse> on a single-threaded executor with a timeout */
+    public UwbVendorUciResponse runTaskOnSingleThreadExecutorUci(
+            FutureTask<UwbVendorUciResponse> task,
+            int timeoutMs)
+            throws InterruptedException, TimeoutException, ExecutionException {
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        executor.submit(task);
+        try {
+            return task.get(timeoutMs, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            executor.shutdownNow();
+            throw e;
+        }
+    }
+
     public boolean isMulticastListNtfV2Supported() {
-        return mContext.getResources().getBoolean(
-                        com.android.uwb.resources.R.bool.is_multicast_list_update_ntf_v2_supported);
+        if (mContext.getResources() != null) {
+            return mContext.getResources().getBoolean(
+                    com.android.uwb.resources.R.bool.is_multicast_list_update_ntf_v2_supported);
+        } else {
+            return false;
+        }
     }
 
     public boolean isMulticastListRspV2Supported() {
-        return mContext.getResources().getBoolean(
-                        com.android.uwb.resources.R.bool.is_multicast_list_update_rsp_v2_supported);
+        if (mContext.getResources() != null) {
+            return mContext.getResources().getBoolean(
+                    com.android.uwb.resources.R.bool.is_multicast_list_update_rsp_v2_supported);
+        } else {
+            return false;
+        }
+    }
+
+    public boolean isAospTimesyncSupported() {
+        return mDeviceConfigFacade.isAospTimesyncSupported();
     }
 
     public boolean isCccSupportedTwoByteConfigIdLittleEndian() {
-        return mContext.getResources().getBoolean(
-                com.android.uwb.resources.R.bool.ccc_two_byte_config_id_little_endian_supported
-        );
+        if (mContext.getResources() != null) {
+            return mContext.getResources().getBoolean(
+                    com.android.uwb.resources.R.bool.ccc_two_byte_config_id_little_endian_supported
+            );
+        } else {
+            return false;
+        }
     }
 
     private boolean isPrivilegedApp(int uid, String packageName) {
@@ -530,7 +567,7 @@ public class UwbInjector {
      * to the pose source, one will be created based on the device configuration. This may
      * @return A shared or new pose source, or null if one is not configured or available.
      */
-    public IPoseSource acquirePoseSource() {
+    public PoseSourceBase acquirePoseSource() {
         mPoseLock.lock();
         try {
             // Keep our ref counts accurate because isEnableFilters can change at runtime.
@@ -598,7 +635,7 @@ public class UwbInjector {
      *
      * @return A fully configured filter engine, or null if filtering is disabled.
      */
-    public UwbFilterEngine createFilterEngine(IPoseSource poseSource) {
+    public UwbFilterEngine createFilterEngine(PoseSourceBase poseSource) {
         DeviceConfigFacade cfg = getDeviceConfigFacade();
         if (!cfg.isEnableFilters()) {
             return null;

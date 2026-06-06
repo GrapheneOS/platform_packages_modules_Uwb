@@ -20,6 +20,7 @@ import static android.annotation.RestrictedForEnvironment.ENVIRONMENT_SDK_RUNTIM
 
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -65,9 +66,8 @@ public final class RangingManager {
 
     /**
      * The interface Ranging technology.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef({
@@ -76,6 +76,8 @@ public final class RangingManager {
             WIFI_NAN_RTT,
             BLE_RSSI,
             WIFI_STA_RTT,
+            WIFI_PD,
+            LOCATION,
     })
     public @interface RangingTechnology {}
     /**
@@ -89,7 +91,7 @@ public final class RangingManager {
     public static final int BLE_CS = 1;
 
     /**
-     * WiFi Round Trip Time (WiFi-RTT) technology.
+     * WiFi Round Trip Time (WiFi-NAN-RTT 802.11mc) technology.
      */
     public static final int WIFI_NAN_RTT = 2;
 
@@ -99,14 +101,29 @@ public final class RangingManager {
     public static final int BLE_RSSI = 3;
 
     /**
-     * WiFi Round Trip Time (WiFi-RTT 8011MC) technology.
+     * WiFi Round Trip Time (WiFi-STA-AP-RTT 8011.mc) technology.
      */
     @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_25Q4)
     public static final int WIFI_STA_RTT = 4;
 
     /**
-     * @hide
+     * WiFi Alliance Wi-Fi Proximity Detection (Wi-Fi PD) technology.
      */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    public static final int WIFI_PD = 5;
+
+    /**
+     * Fused Location Provider (FLP) location-based ranging technology.
+     *
+     * <p>Requires {@code android.Manifest.permission.ACCESS_FINE_LOCATION} permission. If location
+     * ranging is initiated or active while the calling application is in the background, {@code
+     * android.Manifest.permission.ACCESS_BACKGROUND_LOCATION} is also required; otherwise, location
+     * updates will be dynamically paused in the background.
+     */
+    @FlaggedApi(Flags.FLAG_RANGING_LOCATION_ENABLED)
+    public static final int LOCATION = 6;
+
+    @Hide
     public RangingManager(@NonNull Context context, @NonNull IRangingAdapter adapter) {
         mContext = context;
         mRangingAdapter = adapter;

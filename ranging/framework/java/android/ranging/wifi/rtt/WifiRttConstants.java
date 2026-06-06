@@ -16,13 +16,14 @@
 
 package android.ranging.wifi.rtt;
 
+import android.annotation.Hide;
+
 import androidx.annotation.IntDef;
 
 /**
  * Wifi Rtt ranging constants.
- *
- * @hide
  */
+@Hide
 public final class WifiRttConstants {
 
     /**

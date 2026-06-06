@@ -20,6 +20,7 @@ import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_FREQUENT;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_INFREQUENT;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_NORMAL;
 
+import android.bluetooth.BluetoothDevice;
 import android.ranging.RangingDevice;
 import android.ranging.RangingPreference;
 import android.ranging.SessionConfig;
@@ -27,16 +28,18 @@ import android.ranging.ble.rssi.BleRssiRangingParams;
 import android.ranging.raw.RawRangingDevice;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.android.server.ranging.RangingTechnology;
-import com.android.server.ranging.session.RangingSessionConfig;
+import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
 
 import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 
 import java.time.Duration;
 import java.util.Objects;
 
-public class BleRssiConfig implements RangingSessionConfig.UnicastTechnologyConfig {
+public class BleRssiConfig implements TechnologyConfig {
     private static final String TAG = BleRssiConfig.class.getSimpleName();
 
     public static final ImmutableMap<@RawRangingDevice.RangingUpdateRate Integer, Duration>
@@ -49,6 +52,7 @@ public class BleRssiConfig implements RangingSessionConfig.UnicastTechnologyConf
     private final BleRssiRangingParams mRangingParams;
 
     private final RangingDevice mPeerDevice;
+    private final BluetoothDevice mPeerBluetoothDevice;
 
     @RangingPreference.DeviceRole
     private final int mDeviceRole;
@@ -56,11 +60,13 @@ public class BleRssiConfig implements RangingSessionConfig.UnicastTechnologyConf
     public BleRssiConfig(int deviceRole,
             BleRssiRangingParams bleRssiRangingParams,
             SessionConfig sessionConfig,
-            RangingDevice peerDevice) {
+            RangingDevice peerDevice,
+            @Nullable BluetoothDevice peerBluetoothDevice) {
         mDeviceRole = deviceRole;
         mRangingParams = bleRssiRangingParams;
         mSessionConfig = sessionConfig;
         mPeerDevice = peerDevice;
+        mPeerBluetoothDevice = peerBluetoothDevice;
     }
 
     @Override
@@ -76,14 +82,28 @@ public class BleRssiConfig implements RangingSessionConfig.UnicastTechnologyConf
         return mRangingParams;
     }
 
+    public BluetoothDevice getPeerBluetoothDevice() {
+        return mPeerBluetoothDevice;
+    }
+
+    @Override
+    public Duration getRangingInterval() {
+        return switch (getRangingParams().getRangingUpdateRate()) {
+            case UPDATE_RATE_NORMAL -> Duration.ofSeconds(1);
+            case UPDATE_RATE_INFREQUENT -> Duration.ofSeconds(3);
+            case UPDATE_RATE_FREQUENT -> Duration.ofMillis(500);
+            default -> throw new IllegalStateException("Unknown update rate");
+        };
+    }
+
     @Override
     public @RangingPreference.DeviceRole int getDeviceRole() {
         return mDeviceRole;
     }
 
     @Override
-    public @NonNull RangingDevice getPeerDevice() {
-        return mPeerDevice;
+    public @NonNull ImmutableSet<RangingDevice> getPeerDevices() {
+        return ImmutableSet.of(mPeerDevice);
     }
 
     @Override
@@ -97,6 +117,8 @@ public class BleRssiConfig implements RangingSessionConfig.UnicastTechnologyConf
                 + mDeviceRole
                 + ", mPeerDevice="
                 + mPeerDevice
+                + ", mPeerBluetoothDevice="
+                + mPeerBluetoothDevice
                 + " }";
     }
 

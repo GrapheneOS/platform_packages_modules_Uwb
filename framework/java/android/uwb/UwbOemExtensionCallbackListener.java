@@ -16,6 +16,7 @@
 
 package android.uwb;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Binder;
 import android.os.PersistableBundle;
@@ -32,9 +33,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/**
- * @hide
- */
+@Hide
 public final class UwbOemExtensionCallbackListener extends IUwbOemExtensionCallback.Stub {
 
     private static final String TAG = "Uwb.UwbOemExtensionCallback";

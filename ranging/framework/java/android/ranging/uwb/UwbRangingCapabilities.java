@@ -17,12 +17,14 @@
 package android.ranging.uwb;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.ranging.DataNotificationConfig.NotificationConfigType;
 import android.ranging.RangingCapabilities.TechnologyCapabilities;
 import android.ranging.RangingManager;
+import android.ranging.SessionConfig.AntennaMode;
 import android.ranging.raw.RawRangingDevice.RangingUpdateRate;
 import android.ranging.uwb.UwbComplexChannel.UwbChannel;
 import android.ranging.uwb.UwbComplexChannel.UwbPreambleCodeIndex;
@@ -58,6 +60,9 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
     private final List<Integer> mSupportedPreambleIndexes;
     private final boolean mHasBackgroundRangingSupport;
     private final String mCountryCode;
+    private final boolean mSupportsDlTdoa;
+    private final List<Integer> mSupportedAntennaModes;
+    private final boolean mSupportsDlTdoaRangingIndexesUpdate;
 
     private UwbRangingCapabilities(Builder builder) {
         mSupportsDistance = builder.mSupportsDistance;
@@ -73,6 +78,9 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
         mSupportedPreambleIndexes = builder.mSupportedPreambleIndexes;
         mHasBackgroundRangingSupport = builder.mHasBackgroundRangingSupport;
         mCountryCode = builder.mCountryCode;
+        mSupportsDlTdoa = builder.mSupportsDlTdoa;
+        mSupportedAntennaModes = builder.mSupportedAntennaModes;
+        mSupportsDlTdoaRangingIndexesUpdate = builder.mSupportsDlTdoaRangingIndexesUpdate;
     }
 
     private UwbRangingCapabilities(Parcel in) {
@@ -95,6 +103,10 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
         in.readList(mSupportedPreambleIndexes, Integer.class.getClassLoader(), Integer.class);
         mHasBackgroundRangingSupport = in.readByte() != 0;
         mCountryCode = in.readString();
+        mSupportsDlTdoa = in.readBoolean();
+        mSupportedAntennaModes = new ArrayList<>();
+        in.readList(mSupportedAntennaModes, Integer.class.getClassLoader(), Integer.class);
+        mSupportsDlTdoaRangingIndexesUpdate = in.readBoolean();
     }
 
     @NonNull
@@ -111,9 +123,7 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
                 }
             };
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public @RangingManager.RangingTechnology int getTechnology() {
         return RangingManager.UWB;
@@ -245,17 +255,49 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
 
     /**
      * Get the 2-letter ISO 3166 country code.
-     *
-     * @hide
      */
+    @Hide
     @NonNull
     public String getCountryCode() {
         return mCountryCode;
     }
 
     /**
-     * @hide
+     * Whether Downlink time difference of arrival (DL-TDOA) is supported.
+     *
+     * @return true if DL-TDOA is supported.
      */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    public boolean isDlTdoaSupported() {
+        return mSupportsDlTdoa;
+    }
+
+    /**
+     * Gets the list of supported antenna modes.
+     *
+     * @return a list of supported antenna modes.
+     */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    @NonNull
+    @AntennaMode
+    public List<Integer> getSupportedAntennaModes() {
+        return List.copyOf(mSupportedAntennaModes);
+    }
+
+    /**
+     * Whether Downlink time difference of arrival (DL-TDOA) dynamic ranging round indexes update
+     * is supported. If true, apps can use
+     * {@link android.ranging.RangingSession#updateDlTdoaRangingRoundsFiraPacket(List)} to
+     * update the ranging round indexes for an ongoing DL-TDoA session.
+     *
+     * @return true if dynamic update is supported.
+     */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public boolean isDlTdoaRangingIndexesUpdateSupported() {
+        return mSupportsDlTdoaRangingIndexesUpdate;
+    }
+
+    @Hide
     @Override
     public int describeContents() {
         return 0;
@@ -276,13 +318,15 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
         dest.writeList(mSupportedPreambleIndexes);
         dest.writeByte((byte) (mHasBackgroundRangingSupport ? 1 : 0));
         dest.writeString(mCountryCode);
+        dest.writeBoolean(mSupportsDlTdoa);
+        dest.writeList(mSupportedAntennaModes);
+        dest.writeBoolean(mSupportsDlTdoaRangingIndexesUpdate);
     }
 
     /**
      * Builder for {@link UwbRangingCapabilities}
-     *
-     * @hide
      */
+    @Hide
     public static class Builder {
         private boolean mSupportsDistance;
         private boolean mSupportsAzimuthalAngle;
@@ -297,6 +341,9 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
         private List<Integer> mSupportedPreambleIndexes;
         private boolean mHasBackgroundRangingSupport;
         private String mCountryCode;
+        private boolean mSupportsDlTdoa = false;
+        private List<Integer> mSupportedAntennaModes;
+        private boolean mSupportsDlTdoaRangingIndexesUpdate = false;
 
         /**
          * Sets supports distance.
@@ -461,6 +508,46 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
         }
 
         /**
+         * @param supportsDlTdoa whether DL-TDOA is supported.
+         * @return this builder instance for method chaining.
+         */
+        @NonNull
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+        public Builder setDlTdoaSupported(boolean supportsDlTdoa) {
+            this.mSupportsDlTdoa = supportsDlTdoa;
+            return this;
+        }
+
+        /**
+         * Sets supported antenna modes.
+         *
+         * @param supportedAntennaModes the supported antenna modes
+         * @return the supported antenna modes
+         * @throws IllegalArgumentException if the provided list is null.
+         */
+        @NonNull
+        public Builder setSupportedAntennaModes(@NonNull List<Integer> supportedAntennaModes) {
+            this.mSupportedAntennaModes = supportedAntennaModes;
+            return this;
+        }
+
+        /**
+         * @param supportsDlTdoaRangingIndexesUpdate whether DL-TDOA dynamic ranging round indexes
+         * update is supported by. If true, apps can use
+         * {@link android.ranging.RangingSession#updateDlTdoaRangingRoundsFiraPacket(List)} to
+         *  update ranging round indexes dynamically for an ongoing DL-TDoA session.
+         *
+         * @return this builder instance for method chaining.
+         */
+        @NonNull
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        public Builder setDlTdoaRangingIndexesUpdateSupported(
+                boolean supportsDlTdoaRangingIndexesUpdate) {
+            this.mSupportsDlTdoaRangingIndexesUpdate = supportsDlTdoaRangingIndexesUpdate;
+            return this;
+        }
+
+        /**
          * Build uwb ranging capabilities.
          *
          * @return the uwb ranging capabilities
@@ -500,6 +587,12 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
                 + mHasBackgroundRangingSupport
                 + ", mCountryCode="
                 + mCountryCode
+                + ", mSupportsDlTdoa="
+                + mSupportsDlTdoa
+                + ", mSupportedAntennaModes="
+                + mSupportedAntennaModes
+                + ", mSupportsDlTdoaRangingIndexesUpdate="
+                + mSupportsDlTdoaRangingIndexesUpdate
                 + " }";
     }
 }

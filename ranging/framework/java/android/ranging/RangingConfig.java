@@ -17,6 +17,7 @@
 package android.ranging;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.SuppressLint;
 import android.os.Parcelable;
@@ -44,9 +45,8 @@ import java.lang.annotation.RetentionPolicy;
 @FlaggedApi(Flags.FLAG_RANGING_STACK_ENABLED)
 @SuppressLint({"ParcelCreator", "ParcelNotFinal"})
 public abstract class RangingConfig implements Parcelable {
-    /**
-     * @hide
-     */
+
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             RANGING_SESSION_RAW,
@@ -65,9 +65,7 @@ public abstract class RangingConfig implements Parcelable {
     @RangingSessionType
     private int mRangingSessionType;
 
-    /**
-     * @hide
-     */
+    @Hide
     protected void setRangingSessionType(@RangingSessionType int rangingSessionType) {
         mRangingSessionType = rangingSessionType;
     }

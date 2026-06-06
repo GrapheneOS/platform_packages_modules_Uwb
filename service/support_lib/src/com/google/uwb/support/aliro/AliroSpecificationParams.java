@@ -58,6 +58,8 @@ public class AliroSpecificationParams extends AliroParams {
     private final int mUwbsMaxPPM;
     @MacModeRound
     private final List<Integer> mMacModes;
+    private final boolean mTimesyncAccuracyVerified;
+    private final boolean mAospTimesyncSupported;
 
     private static final String KEY_PROTOCOL_VERSIONS = "protocol_versions";
     private static final String KEY_UWB_CONFIGS = "uwb_configs";
@@ -72,6 +74,10 @@ public class AliroSpecificationParams extends AliroParams {
     private static final String KEY_HOPPING_SEQUENCES = "hopping_sequences";
     private static final String KEY_UWBS_MAX_PPM = "uwbs_max_ppm";
     private static final String KEY_MAC_MODES = "mac_modes";
+    private static final String KEY_TIMESYNC_ACCURACY_VERIFIED =
+            "timesync_accuracy_verified";
+    private static final String KEY_AOSP_TIMESYNC_SUPPORTED =
+            "aosp_timesync_supported";
 
     public static final int DEFAULT_MAX_RANGING_SESSIONS_NUMBER = 1;
 
@@ -88,7 +94,9 @@ public class AliroSpecificationParams extends AliroParams {
             @HoppingConfigMode List<Integer> hoppingConfigModes,
             @HoppingSequence List<Integer> hoppingSequences,
             int uwbsMaxPPM,
-            @MacModeRound List<Integer> macModes) {
+            @MacModeRound List<Integer> macModes,
+            boolean timesyncAccuracyVerified,
+            boolean aospTimesyncSupported) {
         mProtocolVersions = protocolVersions;
         mUwbConfigs = uwbConfigs;
         mPulseShapeCombos = pulseShapeCombos;
@@ -102,6 +110,8 @@ public class AliroSpecificationParams extends AliroParams {
         mHoppingSequences = hoppingSequences;
         mUwbsMaxPPM = uwbsMaxPPM;
         mMacModes = macModes;
+        mTimesyncAccuracyVerified = timesyncAccuracyVerified;
+        mAospTimesyncSupported = aospTimesyncSupported;
     }
 
     @Override
@@ -133,6 +143,8 @@ public class AliroSpecificationParams extends AliroParams {
         bundle.putIntArray(KEY_HOPPING_SEQUENCES, toIntArray(mHoppingSequences));
         bundle.putInt(KEY_UWBS_MAX_PPM, mUwbsMaxPPM);
         bundle.putIntArray(KEY_MAC_MODES, toIntArray(mMacModes));
+        bundle.putBoolean(KEY_TIMESYNC_ACCURACY_VERIFIED, mTimesyncAccuracyVerified);
+        bundle.putBoolean(KEY_AOSP_TIMESYNC_SUPPORTED, mAospTimesyncSupported);
         return bundle;
     }
 
@@ -205,6 +217,11 @@ public class AliroSpecificationParams extends AliroParams {
             builder.addMacMode(mode);
         }
 
+        builder.setTimesyncAccuracyVerified(
+                bundle.getBoolean(KEY_TIMESYNC_ACCURACY_VERIFIED, false));
+        builder.setAospTimesyncSupported(
+                bundle.getBoolean(KEY_AOSP_TIMESYNC_SUPPORTED, true));
+
         return builder.build();
     }
 
@@ -271,6 +288,13 @@ public class AliroSpecificationParams extends AliroParams {
         return mUwbsMaxPPM;
     }
 
+    public boolean isTimesyncAccuracyVerified() {
+        return mTimesyncAccuracyVerified;
+    }
+
+    public boolean isAospTimesyncSupported() {
+        return mAospTimesyncSupported;
+    }
 
     @MacModeRound
     public List<Integer> getMacModes() {
@@ -293,7 +317,10 @@ public class AliroSpecificationParams extends AliroParams {
                 && otherSpecificationParams.mHoppingConfigModes.equals(mHoppingConfigModes)
                 && otherSpecificationParams.mHoppingSequences.equals(mHoppingSequences)
                 && otherSpecificationParams.mUwbsMaxPPM == mUwbsMaxPPM
-                && otherSpecificationParams.mMacModes.equals(mMacModes);
+                && otherSpecificationParams.mMacModes.equals(mMacModes)
+                && otherSpecificationParams.mAospTimesyncSupported == mAospTimesyncSupported
+                && otherSpecificationParams.mTimesyncAccuracyVerified
+                    == mTimesyncAccuracyVerified;
         }
         return false;
     }
@@ -315,6 +342,8 @@ public class AliroSpecificationParams extends AliroParams {
                 mHoppingSequences.hashCode(),
                 mUwbsMaxPPM,
                 mMacModes.hashCode(),
+                mTimesyncAccuracyVerified ? 1 : 0,
+                mAospTimesyncSupported ? 1 : 0,
             });
     }
 
@@ -334,6 +363,8 @@ public class AliroSpecificationParams extends AliroParams {
         private int mUwbsMaxPPM = 0;
         @MacModeRound
         private List<Integer> mMacModes = new ArrayList<>();
+        private boolean mTimesyncAccuracyVerified = false;
+        private boolean mAospTimesyncSupported = true;
 
         public Builder addProtocolVersion(@NonNull AliroProtocolVersion version) {
             mProtocolVersions.add(version);
@@ -424,6 +455,16 @@ public class AliroSpecificationParams extends AliroParams {
             return this;
         }
 
+        public Builder setTimesyncAccuracyVerified(boolean timesyncAccuracyVerified) {
+            mTimesyncAccuracyVerified = timesyncAccuracyVerified;
+            return this;
+        }
+
+        public Builder setAospTimesyncSupported(boolean aospTimesyncSupported) {
+            mAospTimesyncSupported = aospTimesyncSupported;
+            return this;
+        }
+
         public AliroSpecificationParams build() {
             if (mProtocolVersions.size() == 0) {
                 throw new IllegalStateException("No protocol versions set");
@@ -466,7 +507,9 @@ public class AliroSpecificationParams extends AliroParams {
                     mHoppingConfigModes,
                     mHoppingSequences,
                     mUwbsMaxPPM,
-                    mMacModes);
+                    mMacModes,
+                    mTimesyncAccuracyVerified,
+                    mAospTimesyncSupported);
         }
     }
 }

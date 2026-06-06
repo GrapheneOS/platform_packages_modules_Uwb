@@ -22,13 +22,14 @@ import static android.permission.PermissionManager.PERMISSION_GRANTED;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
-import android.annotation.SuppressLint;
 import android.app.ActivityManager;
+import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.AttributionSource;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.os.Binder;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -36,28 +37,48 @@ import android.os.Looper;
 import android.os.Process;
 import android.os.UserHandle;
 import android.permission.PermissionManager;
+import android.ranging.RangingCapabilities;
+import android.ranging.RangingPreference;
+import android.ranging.SessionConfig;
+import android.ranging.SessionHandle;
+import android.ranging.oob.OobInitiatorRangingConfig;
 import android.util.Log;
 
-import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.ranging.CapabilitiesProvider.CapabilitiesAdapter;
 import com.android.server.ranging.blerssi.BleRssiAdapter;
 import com.android.server.ranging.blerssi.BleRssiCapabilitiesAdapter;
+import com.android.server.ranging.blerssi.BleRssiConfigSelector;
+import com.android.server.ranging.common.NoOpRangingAdapter;
 import com.android.server.ranging.cs.CsAdapter;
 import com.android.server.ranging.cs.CsCapabilitiesAdapter;
+import com.android.server.ranging.cs.CsConfigSelector;
+import com.android.server.ranging.location.LocationAdapter;
+import com.android.server.ranging.location.LocationCapabilitiesAdapter;
+import com.android.server.ranging.location.LocationConfigSelector;
 import com.android.server.ranging.oob.OobController;
+import com.android.server.ranging.oob.packets.DeviceType;
 import com.android.server.ranging.rtt.RttAdapter;
 import com.android.server.ranging.rtt.RttCapabilitiesAdapter;
+import com.android.server.ranging.rtt.RttConfigSelector;
 import com.android.server.ranging.rtt.RttStationCapabilitiesAdapter;
-import com.android.server.ranging.session.RangingSessionConfig;
+import com.android.server.ranging.rtt.RttStationConfigSelector;
+import com.android.server.ranging.session.ConfigurationManager;
+import com.android.server.ranging.telemetry.TelemetryManager;
 import com.android.server.ranging.uwb.UwbAdapter;
 import com.android.server.ranging.uwb.UwbCapabilitiesAdapter;
+import com.android.server.ranging.uwb.UwbConfigSelector;
+import com.android.server.ranging.wifipd.WifiPdAdapter;
+import com.android.server.ranging.wifipd.WifiPdCapabilitiesAdapter;
+import com.android.server.ranging.wifipd.WifiPdConfigSelector;
 
+import com.google.common.collect.ImmutableMap;
 import com.google.common.util.concurrent.ListeningExecutorService;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 public class RangingInjector {
 
@@ -66,9 +87,19 @@ public class RangingInjector {
     private static final int APP_INFO_FLAGS_SYSTEM_APP =
             ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP;
 
+    private static final ImmutableMap<DeviceType, Integer> DEVICE_TYPE_POWER_RANK =
+            ImmutableMap.of(
+                    DeviceType.Tablet, 0,
+                    DeviceType.Phone, 1,
+                    DeviceType.Wearable, 2,
+                    DeviceType.Hearable, 3,
+                    DeviceType.Tag, 4,
+                    DeviceType.Unknown, 5);
+
     private final Context mContext;
     private final RangingServiceManager mRangingServiceManager;
     private final OobController mOobController;
+    private final TelemetryManager mTelemetryManager;
 
     private final CapabilitiesProvider mCapabilitiesProvider;
     private final PermissionManager mPermissionManager;
@@ -77,9 +108,6 @@ public class RangingInjector {
 
     private final Handler mAlarmHandler;
     private final DeviceConfigFacade mDeviceConfigFacade;
-
-    @SuppressLint("StaticFieldLeak")
-    private static RangingInjector sInstance;
 
     public RangingInjector(@NonNull Context context) {
         HandlerThread rangingHandlerThread = new HandlerThread("RangingServiceHandler");
@@ -91,19 +119,30 @@ public class RangingInjector {
                 mContext.getSystemService(ActivityManager.class),
                 mLooper);
         mOobController = new OobController(this);
+        mTelemetryManager = new TelemetryManager(this);
         mPermissionManager = context.getSystemService(PermissionManager.class);
         mAlarmHandler = new Handler(mLooper);
         mDeviceConfigFacade = new DeviceConfigFacade(new Handler(mLooper), mContext);
-        sInstance = this;
     }
 
-     public static RangingInjector getInstance() {
-        return Objects.requireNonNull(sInstance);
+    /**
+     * @param method name of the method to call in {@link com.android.ranging.flags.Flags}.
+     */
+    public static boolean isFlagEnabled(String method) {
+        Class<com.android.ranging.flags.Flags> c = com.android.ranging.flags.Flags.class;
+        return RangingInjector.isFlagEnabled(c, method);
     }
 
-    @VisibleForTesting
-    public  static void setInstance(RangingInjector rangingInjector) {
-        sInstance = rangingInjector;
+    public static <C> boolean isFlagEnabled(Class<C> c, String method) {
+        try {
+            return (boolean) c.getDeclaredMethod(method).invoke(null);
+        } catch (NoSuchMethodException e) {
+            Log.w(TAG, "Could not find flag " + c + "#" + method);
+            return false;
+        } catch (InvocationTargetException | IllegalAccessException e) {
+            Log.e(TAG, "Could not access flag " + c + "#" + method + ": " + e);
+            return false;
+        }
     }
 
     public Context getContext() {
@@ -130,30 +169,37 @@ public class RangingInjector {
         return mDeviceConfigFacade;
     }
 
+    public TelemetryManager getTelemetryManager() {
+        return mTelemetryManager;
+    }
+
     /**
      * Create a new adapter for a technology.
      */
     public @NonNull RangingAdapter createAdapter(
             @NonNull AttributionSource attributionSource,
-            @NonNull RangingSessionConfig.TechnologyConfig config,
-            @NonNull ListeningExecutorService executor
+            @NonNull ConfigurationManager.TechnologyConfig config,
+            @NonNull ListeningExecutorService executor,
+            @NonNull Object lock
     ) {
-        switch (config.getTechnology()) {
-            case UWB:
-                return new UwbAdapter(
-                        mContext, this, attributionSource, executor, config.getDeviceRole());
-            case CS:
-                return new CsAdapter(mContext, this);
-            case RTT:
-            case RTT_STATION:
-                return new RttAdapter(
-                   mContext, this, executor, config.getDeviceRole(), config.getTechnology());
-            case RSSI:
-                return new BleRssiAdapter(mContext, this);
-            default:
-                throw new IllegalArgumentException(
-                        "Adapter does not exist for technology " + config.getTechnology());
-        }
+        return switch (config.getTechnology()) {
+            case UWB -> new UwbAdapter(
+                    mContext, this, attributionSource, executor, lock, config.getDeviceRole());
+            case CS -> config.getDeviceRole() == RangingPreference.DEVICE_ROLE_INITIATOR
+                    ? new CsAdapter(mContext, this, lock)
+                    : new NoOpRangingAdapter(RangingTechnology.CS, lock);
+            case RTT, RTT_STATION -> new RttAdapter(
+                    mContext, this, executor, lock, config.getDeviceRole(),
+                    config.getTechnology());
+            case RSSI -> config.getDeviceRole() == RangingPreference.DEVICE_ROLE_INITIATOR
+                    ? new BleRssiAdapter(mContext, this, lock)
+                    : new NoOpRangingAdapter(RangingTechnology.RSSI, lock);
+            case WIFI_PD -> new WifiPdAdapter(mContext, this, attributionSource, executor, lock,
+                    config.getDeviceRole());
+            case LOCATION -> new LocationAdapter(mContext, this);
+            default -> throw new IllegalArgumentException(
+                    "Adapter does not exist for technology " + config.getTechnology());
+        };
     }
 
     public @NonNull CapabilitiesAdapter createCapabilitiesAdapter(
@@ -162,19 +208,46 @@ public class RangingInjector {
     ) {
         switch (technology) {
             case UWB:
-                return new UwbCapabilitiesAdapter(mContext, listener);
+                return new UwbCapabilitiesAdapter(mContext, listener, this);
             case CS:
-                return new CsCapabilitiesAdapter(mContext, listener);
+                return new CsCapabilitiesAdapter(mContext, listener, this);
             case RTT:
-                return new RttCapabilitiesAdapter(mContext, listener);
+                return new RttCapabilitiesAdapter(mContext, listener, this);
             case RSSI:
-                return new BleRssiCapabilitiesAdapter(mContext, listener);
+                return new BleRssiCapabilitiesAdapter(mContext, listener, this);
             case RTT_STATION:
-                return new RttStationCapabilitiesAdapter(mContext, listener);
+                return new RttStationCapabilitiesAdapter(mContext, listener, this);
+            case WIFI_PD:
+                return new WifiPdCapabilitiesAdapter(mContext, listener, this);
+            case LOCATION:
+                return new LocationCapabilitiesAdapter(mContext, listener, this);
             default:
                 throw new IllegalArgumentException(
                         "CapabilitiesAdapter does not exist for technology " + technology);
         }
+    }
+
+    public @NonNull ConfigurationManager.ConfigSelector createConfigSelector(
+            @NonNull RangingTechnology technology, @NonNull SessionHandle sessionHandle,
+            @NonNull SessionConfig sessionConfig, @NonNull OobInitiatorRangingConfig oobConfig
+    ) {
+        RangingCapabilities capabilities = getCapabilitiesProvider().getCapabilities();
+        return switch (technology) {
+            case RangingTechnology.UWB -> new UwbConfigSelector(
+                    sessionConfig, oobConfig, sessionHandle, capabilities.getUwbCapabilities(),
+                    getDeviceType(), this);
+            case RangingTechnology.CS -> new CsConfigSelector(
+                    sessionConfig, oobConfig, capabilities.getCsCapabilities());
+            case RangingTechnology.RTT -> new RttConfigSelector(
+                    sessionConfig, oobConfig, capabilities.getRttRangingCapabilities());
+            case RangingTechnology.RSSI -> new BleRssiConfigSelector(
+                    sessionConfig, oobConfig);
+            case RangingTechnology.RTT_STATION -> new RttStationConfigSelector(
+                    sessionConfig, oobConfig, capabilities.getRttStationRangingCapabilities());
+            case RangingTechnology.WIFI_PD -> new WifiPdConfigSelector(
+                    sessionConfig, oobConfig, capabilities.getWifiPdRangingCapabilities());
+            case RangingTechnology.LOCATION -> new LocationConfigSelector(sessionConfig, oobConfig);
+        };
     }
 
     public void enforceRangingPermissionForPreflight(
@@ -311,6 +384,7 @@ public class RangingInjector {
     public void setOverridePackageImportance(String packageName, int importance) {
         sOverridePackageImportance.put(packageName, importance);
     }
+
     public void resetOverridePackageImportance(String packageName) {
         sOverridePackageImportance.remove(packageName);
     }
@@ -331,9 +405,51 @@ public class RangingInjector {
         }
     }
 
+    /**
+     * Check whether the given {@link BluetoothDevice} is bonded or not.
+     * @param device to check
+     * @return true if bonded, false otherwise
+     */
+    public boolean isRemoteDeviceBluetoothBonded(@Nullable BluetoothDevice device) {
+        if (device == null) return false;
+        return device.getBondState() == BOND_BONDED;
+    }
+
     public boolean isRangingTechnologyEnabled(RangingTechnology rangingTechnology) {
         return Arrays.asList(getDeviceConfigFacade().getTechnologyPreferenceList()).contains(
-                rangingTechnology.toString()
-        );
+                rangingTechnology.toString());
+    }
+
+    public List<RangingTechnology> getTechnologyRanking() {
+        return Arrays.stream(mDeviceConfigFacade.getTechnologyPreferenceList())
+                .map(RangingTechnology::fromName)
+                .toList();
+    }
+
+    public DeviceType getDeviceType() {
+        PackageManager pm = mContext.getPackageManager();
+        if (pm.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
+            return DeviceType.Wearable;
+        } else if (pm.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
+                || pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+        ) {
+            return DeviceType.Phone;
+        } else if (isTablet()) {
+            return DeviceType.Tablet;
+        } else {
+            return DeviceType.Unknown;
+        }
+    }
+
+    private boolean isTablet() {
+        Configuration c = mContext.getResources().getConfiguration();
+        boolean isTablet = (c.screenLayout & Configuration.SCREENLAYOUT_SIZE_MASK)
+                > Configuration.SCREENLAYOUT_SIZE_LARGE;
+        boolean isSmallTablet = c.smallestScreenWidthDp > 600;
+        return isTablet || isSmallTablet;
+    }
+
+    public int getDeviceTypePowerRank(DeviceType deviceType) {
+        return DEVICE_TYPE_POWER_RANK.get(deviceType);
     }
 }

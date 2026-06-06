@@ -195,6 +195,7 @@ public class UwbUciConstants {
     public static final byte RANGING_MEASUREMENT_TYPE_TWO_WAY = 0X01;
     public static final byte RANGING_MEASUREMENT_TYPE_DL_TDOA = 0x02;
     public static final byte RANGING_MEASUREMENT_TYPE_OWR_AOA = 0x03;
+    public static final byte RANGING_MEASUREMENT_TYPE_DL_TDOA_V2 = 0x06;
 
     public static final byte MAC_ADDRESSING_MODE_SHORT = 0x00;
     public static final byte MAC_ADDRESSING_MODE_EXTENDED = 0x01;
@@ -237,6 +238,10 @@ public class UwbUciConstants {
             FiraParams.STATUS_CODE_ERROR_ADDRESS_ALREADY_PRESENT;
     public static final int STATUS_CODE_OK_NEGATIVE_DISTANCE_REPORT =
             FiraParams.STATUS_CODE_OK_NEGATIVE_DISTANCE_REPORT;
+    public static final int STATUS_CODE_ERROR_CMT3_SEGMENTATION_NOT_POSSIBLE =
+            FiraParams.STATUS_CODE_ERROR_CMT3_SEGMENTATION_NOT_POSSIBLE;
+    public static final int STATUS_CODE_ERROR_PHASE_DURATION_CHANGE_PROHIBITED =
+            FiraParams.STATUS_CODE_ERROR_PHASE_DURATION_CHANGE_PROHIBITED;
     /* UWB Ranging Session Specific Status Codes */
     public static final int STATUS_CODE_RANGING_TX_FAILED =
             FiraParams.STATUS_CODE_RANGING_TX_FAILED;
@@ -270,7 +275,7 @@ public class UwbUciConstants {
     public static final int STATUS_CODE_ANDROID_REGULATION_UWB_OFF = STATUS_REGULATION_UWB_OFF;
 
     /**
-     * Table 28: Status codes in the DATA_TRANSFER_STATUS_NTF.
+     * Table 36: Status codes in the DATA_TRANSFER_STATUS_NTF.
      */
     public static final int STATUS_CODE_DATA_TRANSFER_REPETITION_OK =
             FiraParams.STATUS_CODE_DATA_TRANSFER_NTF_REPETITION_OK;
@@ -278,6 +283,22 @@ public class UwbUciConstants {
             FiraParams.STATUS_CODE_DATA_TRANSFER_NTF_OK;
     public static final int STATUS_CODE_DATA_TRANSFER_ERROR_DATA_TRANSFER =
             FiraParams.STATUS_CODE_DATA_TRANSFER_NTF_ERROR_DATA_TRANSFER;
+    public static final int STATUS_CODE_DATA_TRANSFER_NTF_ERROR_NO_CREDIT_AVAILABLE =
+            FiraParams.STATUS_CODE_DATA_TRANSFER_NTF_ERROR_NO_CREDIT_AVAILABLE;
+    public static final int STATUS_CODE_DATA_TRANSFER_NTF_ERROR_REJECTED =
+            FiraParams.STATUS_CODE_DATA_TRANSFER_NTF_ERROR_REJECTED;
+    public static final int STATUS_CODE_DATA_TRANSFER_NTF_SESSION_TYPE_NOT_SUPPORTED =
+            FiraParams.STATUS_CODE_DATA_TRANSFER_NTF_SESSION_TYPE_NOT_SUPPORTED;
+    public static final int STATUS_CODE_DATA_TRANSFER_NTF_ERROR_DATA_TRANSFER_IS_ONGOING =
+            FiraParams.STATUS_CODE_DATA_TRANSFER_NTF_ERROR_DATA_TRANSFER_IS_ONGOING;
+    public static final int STATUS_CODE_DATA_TRANSFER_NTF_STATUS_INVALID_FORMAT =
+            FiraParams.STATUS_CODE_DATA_TRANSFER_NTF_STATUS_INVALID_FORMAT;
+    public static final int STATUS_CODE_DATA_TRANSFER_NTF_STATUS_INVALID_LL_CONNECT_ID =
+            FiraParams.STATUS_CODE_DATA_TRANSFER_NTF_STATUS_INVALID_LL_CONNECT_ID;
+    public static final int STATUS_CODE_DATA_TRANSFER_NTF_STATUS_SDU_SIZE_ERROR =
+            FiraParams.STATUS_CODE_DATA_TRANSFER_NTF_STATUS_SDU_SIZE_ERROR;
+    public static final int STATUS_CODE_DATA_TRANSFER_NTF_STATUS_ERROR_RANGING_ROUND_IS_SUSPENDED =
+            FiraParams.STATUS_CODE_DATA_TRANSFER_NTF_STATUS_ERROR_RANGING_ROUND_IS_SUSPENDED;
 
     /**
      * Table TBD: Status codes in the DATA_TRANSFER_PHASE_CONFIGURATION_NTF
@@ -314,8 +335,14 @@ public class UwbUciConstants {
             (byte) LogicalLinkCreationParams.LINK_LAYER_MODE_CONNECTIONLESS_NON_SECURE;
     public static final byte LINK_LAYER_MODE_CONNECTIONLESS_SECURE =
             (byte) LogicalLinkCreationParams.LINK_LAYER_MODE_CONNECTIONLESS_SECURE;
+    public static final byte LINK_LAYER_MODE_CONNECTION_ORIENTED_NON_SECURE =
+            (byte) LogicalLinkCreationParams.LINK_LAYER_MODE_CONNECTION_ORIENTED_NON_SECURE;
+    public static final byte LINK_LAYER_MODE_CONNECTION_ORIENTED_SECURE =
+            (byte) LogicalLinkCreationParams.LINK_LAYER_MODE_CONNECTION_ORIENTED_SECURE;
     public static final byte LINK_LAYER_MODE_CONNECTIONLESS_UWBS_TO_UWBS =
             (byte) LogicalLinkCreationParams.LINK_LAYER_MODE_CONNECTIONLESS_UWBS_TO_UWBS;
+    public static final byte LINK_LAYER_MODE_CONNECTION_ORIENTED_UWBS_UWBS =
+            (byte) LogicalLinkCreationParams.LINK_LAYER_MODE_CONNECTION_ORIENTED_UWBS_UWBS;
 
     /**
      * Table 42: Status code of LOGICAL_LINK_CREATE_NTF
@@ -350,6 +377,8 @@ public class UwbUciConstants {
             LogicalLinkConnectionParams.CONTROL_FIELD_LINK_TIMEOUT;
     public static final int CONTROL_FIELD_PORT =
             LogicalLinkConnectionParams.CONTROL_FIELD_PORT;
+    public static final int CONTROL_FIELD_MAX_TRANSCEIVE_LL_SDU_SIZE =
+            LogicalLinkConnectionParams.CONTROL_FIELD_MAX_TRANSCEIVE_LL_SDU_SIZE;
 
     /* Used by DATA_TRANSFER_PHASE_CONFIG and Hybrid config updates */
     public static final int SHORT_MAC_ADDRESS = 0;

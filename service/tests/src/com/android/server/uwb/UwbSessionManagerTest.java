@@ -58,12 +58,20 @@ import static com.android.server.uwb.data.UwbUciConstants.STATUS_CODE_DATA_TRANS
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.uwb.support.fira.FiraParams.PARTICIPATION_AS_DEFINED_DEVICE_ROLE;
+import static com.google.uwb.support.fira.FiraParams.PREAMBLE_DURATION_T64_SYMBOLS;
+import static com.google.uwb.support.fira.FiraParams.PRF_MODE_BPRF;
 import static com.google.uwb.support.fira.FiraParams.PROTOCOL_NAME;
+import static com.google.uwb.support.fira.FiraParams.RFRAME_CONFIG_SP3;
 import static com.google.uwb.support.fira.FiraParams.RangeDataNtfConfigCapabilityFlag.HAS_RANGE_DATA_NTF_CONFIG_DISABLE;
 import static com.google.uwb.support.fira.FiraParams.RangeDataNtfConfigCapabilityFlag.HAS_RANGE_DATA_NTF_CONFIG_ENABLE;
 import static com.google.uwb.support.fira.FiraParams.SESSION_TYPE_RANGING;
 import static com.google.uwb.support.fira.FiraParams.STATUS_CODE_OK;
+import static com.google.uwb.support.radar.RadarParams.BITS_PER_SAMPLES_32;
+import static com.google.uwb.support.radar.RadarParams.NUMBER_OF_BURSTS_DEFAULT;
 import static com.google.uwb.support.radar.RadarParams.RADAR_DATA_TYPE_RADAR_SWEEP_SAMPLES;
+import static com.google.uwb.support.radar.RadarParams.SAMPLES_PER_SWEEP_DEFAULT;
+import static com.google.uwb.support.radar.RadarParams.SESSION_PRIORITY_DEFAULT;
+import static com.google.uwb.support.radar.RadarParams.SWEEP_OFFSET_DEFAULT;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -156,6 +164,7 @@ import com.google.uwb.support.fira.FiraSpecificationParams;
 import com.google.uwb.support.generic.GenericSpecificationParams;
 import com.google.uwb.support.radar.RadarOpenSessionParams;
 import com.google.uwb.support.radar.RadarParams;
+import com.google.uwb.support.radar.RadarRangingStartedParams;
 import com.google.uwb.support.rftest.RfTestParams;
 import com.google.uwb.support.rftest.RfTestStartSessionParams;
 
@@ -181,6 +190,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class UwbSessionManagerTest {
     private static final String TEST_CHIP_ID = "testChipId";
@@ -265,7 +275,8 @@ public class UwbSessionManagerTest {
                     .setMacModeOffset(0)
                     .setStsConfig(FiraParams.STS_CONFIG_PROVISIONED)
                     .setSessionKey(new byte[]{0x5, 0x78, 0x5, 0x78, 0x5, 0x78, 0x5, 0x78, 0x5,
-                            0x78, 0x5, 0x78, 0x5, 0x78, 0x5, 0x78})
+                            0x78, 0x5, 0x78, 0x5, 0x78, 0x5, 0x78, 0x5, 0x78, 0x5, 0x78, 0x5, 0x78,
+                            0x5, 0x78, 0x5, 0x78, 0x5, 0x78, 0x5, 0x78, 0x5, 0x78})
                     .build();
     private static final CccOpenRangingParams CCC_OPEN_RANGING_PARAMS_DEFAULT =
             new CccOpenRangingParams.Builder()
@@ -285,6 +296,29 @@ public class UwbSessionManagerTest {
                 .setHoppingConfigMode(CccParams.HOPPING_CONFIG_MODE_NONE)
                 .setHoppingSequence(CccParams.HOPPING_SEQUENCE_DEFAULT)
                 .build();
+
+    private static final RadarRangingStartedParams RADAR_RANGING_STARTED_PARAMS =
+            new RadarRangingStartedParams.Builder()
+                    .setBurstPeriod(64)
+                    .setSweepPeriod(4800)
+                    .setSweepsPerBurst(16)
+                    .setSamplesPerSweep(SAMPLES_PER_SWEEP_DEFAULT)
+                    .setChannelNumber(FiraParams.UWB_CHANNEL_9)
+                    .setSweepOffset(SWEEP_OFFSET_DEFAULT)
+                    .setRframeConfig(RFRAME_CONFIG_SP3)
+                    .setPreambleDuration(PREAMBLE_DURATION_T64_SYMBOLS)
+                    .setPreambleCodeIndex(11)
+                    .setSessionPriority(SESSION_PRIORITY_DEFAULT)
+                    .setBitsPerSample(BITS_PER_SAMPLES_32)
+                    .setPrfMode(PRF_MODE_BPRF)
+                    .setNumberOfBursts(NUMBER_OF_BURSTS_DEFAULT)
+                    .setRadarDataType(RADAR_DATA_TYPE_RADAR_SWEEP_SAMPLES)
+                    .setAntennaBitmap(0x108)
+                    .setGpioBitmap(0xC)
+                    .setTxPower(24)
+                    .setRxGain(30)
+                    .build();
+
 
     private FiraHybridSessionControllerConfig mHybridControllerParams =
             new FiraHybridSessionControllerConfig.Builder()
@@ -977,6 +1011,8 @@ public class UwbSessionManagerTest {
         mUwbSessionManager.mSessionTable.put(mock(SessionHandle.class), mockUwbSession);
         when(mockUwbSession.getWaitObj()).thenReturn(mock(WaitObj.class));
         when(mockUwbSession.getSessionState()).thenReturn(UwbUciConstants.UWB_SESSION_STATE_ACTIVE);
+        AtomicReference<UwbSession.State> apiState = new AtomicReference<>(UwbSession.State.ACTIVE);
+        doReturn(apiState).when(mockUwbSession).getApiState();
 
         mUwbSessionManager.onSessionStatusNotificationReceived(
                 TEST_SESSION_ID, SESSION_TOKEN,
@@ -988,6 +1024,7 @@ public class UwbSessionManagerTest {
         verify(mUwbSessionNotificationManager).onRangingStoppedWithUciReasonCode(
                 eq(mockUwbSession),
                 eq(UwbUciConstants.REASON_MAX_RANGING_ROUND_RETRY_COUNT_REACHED));
+        assertThat(apiState.get()).isEqualTo(UwbSession.State.STOPPED);
     }
 
     @Test
@@ -997,6 +1034,9 @@ public class UwbSessionManagerTest {
         mUwbSessionManager.mSessionTable.put(mock(SessionHandle.class), mockUwbSession);
         when(mockUwbSession.getWaitObj()).thenReturn(mock(WaitObj.class));
         when(mockUwbSession.getSessionState()).thenReturn(UwbUciConstants.UWB_SESSION_STATE_ACTIVE);
+        when(mockUwbSession.getProtocolName()).thenReturn(PROTOCOL_NAME);
+        AtomicReference<UwbSession.State> apiState = new AtomicReference<>(UwbSession.State.ACTIVE);
+        doReturn(apiState).when(mockUwbSession).getApiState();
 
         mUwbSessionManager.onSessionStatusNotificationReceived(
                 TEST_SESSION_ID, SESSION_TOKEN,
@@ -1007,6 +1047,7 @@ public class UwbSessionManagerTest {
         verify(mockUwbSession).setSessionState(eq(UwbUciConstants.UWB_SESSION_STATE_IDLE));
         verify(mUwbSessionNotificationManager, never()).onRangingStoppedWithUciReasonCode(
                 any(), anyInt());
+        assertThat(apiState.get()).isEqualTo(UwbSession.State.STOPPED);
     }
 
     @Test
@@ -1472,6 +1513,7 @@ public class UwbSessionManagerTest {
         doReturn(UwbUciConstants.UWB_SESSION_STATE_ACTIVE)
                 .when(mUwbSessionManager).getCurrentSessionState(anyInt());
         doReturn(RfTestParams.PROTOCOL_NAME).when(mockUwbSession).getProtocolName();
+        doReturn(new AtomicReference<>(UwbSession.State.ACTIVE)).when(mockUwbSession).getApiState();
 
         mUwbSessionManager.stopRanging(mock(SessionHandle.class));
 
@@ -1502,6 +1544,7 @@ public class UwbSessionManagerTest {
         when(mockUwbSession.getProtocolName()).thenReturn(FiraParams.PROTOCOL_NAME);
         doReturn(UwbUciConstants.UWB_SESSION_STATE_ACTIVE)
                 .when(mUwbSessionManager).getCurrentSessionState(anyInt());
+        doReturn(new AtomicReference<>(UwbSession.State.ACTIVE)).when(mockUwbSession).getApiState();
 
         mUwbSessionManager.stopRanging(mock(SessionHandle.class));
 
@@ -1523,6 +1566,8 @@ public class UwbSessionManagerTest {
         doReturn(PROTOCOL_NAME).when(mockUwbSession).getProtocolName();
         doReturn(0).when(mockUwbSession).getCurrentFiraRangingIntervalMs();
         doNothing().when(mockUwbSession).stopTimers();
+        AtomicReference<UwbSession.State> apiState = new AtomicReference<>(UwbSession.State.ACTIVE);
+        doReturn(apiState).when(mockUwbSession).getApiState();
 
         // Setup the UwbSession to have the peer device's MacAddress stored (which happens when
         // a valid RANGE_DATA_NTF with an OWR AoA Measurement is received).
@@ -1533,6 +1578,7 @@ public class UwbSessionManagerTest {
         mTestLooper.dispatchNext();
 
         verify(mUwbAdvertiseManager).removeAdvertiseTarget(PEER_EXTENDED_MAC_ADDRESS_LONG);
+        assertThat(apiState.get()).isEqualTo(UwbSession.State.STOPPING);
     }
 
     @Test
@@ -1545,6 +1591,7 @@ public class UwbSessionManagerTest {
         when(mockUwbSession.getProtocolName()).thenReturn(FiraParams.PROTOCOL_NAME);
         doReturn(UwbUciConstants.UWB_SESSION_STATE_IDLE)
                 .when(mUwbSessionManager).getCurrentSessionState(anyInt());
+        doReturn(new AtomicReference(UwbSession.State.STOPPED)).when(mockUwbSession).getApiState();
 
         mUwbSessionManager.stopRanging(mock(SessionHandle.class));
 
@@ -1562,11 +1609,14 @@ public class UwbSessionManagerTest {
         when(mockUwbSession.getProtocolName()).thenReturn(FiraParams.PROTOCOL_NAME);
         doReturn(UwbUciConstants.UWB_SESSION_STATE_ERROR)
                 .when(mUwbSessionManager).getCurrentSessionState(anyInt());
+        AtomicReference<UwbSession.State> apiState = new AtomicReference<>(UwbSession.State.ACTIVE);
+        doReturn(apiState).when(mockUwbSession).getApiState();
 
         mUwbSessionManager.stopRanging(mock(SessionHandle.class));
 
         verify(mUwbSessionNotificationManager).onRangingStopFailed(any(),
                 eq(UwbUciConstants.STATUS_CODE_REJECTED));
+        assertThat(apiState.get()).isEqualTo(UwbSession.State.ACTIVE);
     }
 
     @Test
@@ -4875,7 +4925,7 @@ public class UwbSessionManagerTest {
         expectedMacAddressBuf.put(getComputedMacAddress(macAddressBytes));
         firaDataTransferPhaseManagementList.add(
                 new FiraDataTransferPhaseConfig.FiraDataTransferPhaseManagementList(
-                        uwbAddress, new byte[] { (byte) 0x10 }, (byte) 0x01));
+                        uwbAddress, new byte[] {0x10, 0x20 }, (byte) 0x01));
 
         // Setup Phase #2
         macAddressBytes = new byte[]{0x44, 0x33};
@@ -4883,7 +4933,7 @@ public class UwbSessionManagerTest {
         expectedMacAddressBuf.put(getComputedMacAddress(macAddressBytes));
         firaDataTransferPhaseManagementList.add(
                 new FiraDataTransferPhaseConfig.FiraDataTransferPhaseManagementList(
-                uwbAddress, new byte[] {(byte) 0x20, 0x30}, (byte) 0x00)); //Invalid slot bit map
+                uwbAddress, new byte[] {0x20, 0x30}, (byte) 0x00));
         FiraDataTransferPhaseConfig firaDataTransferPhaseConfig =
                 new FiraDataTransferPhaseConfig.Builder()
                    .setDtpcmRepetition((byte) dtpcmRepetition)
@@ -4922,7 +4972,7 @@ public class UwbSessionManagerTest {
         expectedMacAddressBuf.put(getComputedMacAddress(macAddressBytes));
         firaDataTransferPhaseManagementList.add(
                 new FiraDataTransferPhaseConfig.FiraDataTransferPhaseManagementList(
-                uwbAddress, new byte[] {(byte) 0x10}, (byte) 0x01));
+                uwbAddress, new byte[] {0x10, 0x20}, (byte) 0x01));
 
         // Size of dtpml-Size is 2 but only one set of configs are provided
         FiraDataTransferPhaseConfig firaDataTransferPhaseConfig =
@@ -4956,7 +5006,7 @@ public class UwbSessionManagerTest {
         when(uwbSession.getSessionType()).thenReturn(
                 UwbUciConstants.SESSION_TYPE_RANGING_AND_IN_BAND_DATA);
         when(mNativeUwbManager.createLogicalLink(anyInt(), anyByte(), any(), anyByte(),
-                anyString())).thenReturn(response);
+                anyByte(), anyString())).thenReturn(response);
         when(response.getStatus()).thenReturn(UwbUciConstants.STATUS_CODE_OK);
 
         mUwbSessionManager.createLogicalLink(uwbSession.getSessionHandle(), params);
@@ -4976,7 +5026,7 @@ public class UwbSessionManagerTest {
 
         when(uwbSession.getDeviceType()).thenReturn(UwbUciConstants.DEVICE_TYPE_CONTROLLER);
         when(mNativeUwbManager.createLogicalLink(anyInt(), anyByte(), any(), anyByte(),
-                anyString())).thenReturn(null);
+                anyByte(), anyString())).thenReturn(null);
 
         mUwbSessionManager.createLogicalLink(uwbSession.getSessionHandle(), params);
         mTestLooper.dispatchNext();
@@ -4999,7 +5049,7 @@ public class UwbSessionManagerTest {
         when(uwbSession.getSessionType()).thenReturn(
                 UwbUciConstants.SESSION_TYPE_RANGING_AND_IN_BAND_DATA);
         when(mNativeUwbManager.createLogicalLink(anyInt(), anyByte(), any(), anyByte(),
-                anyString())).thenReturn(response);
+                anyByte(), anyString())).thenReturn(response);
         when(response.getStatus()).thenReturn(UwbUciConstants.STATUS_CODE_OK);
 
         mUwbSessionManager.createLogicalLink(uwbSession.getSessionHandle(), params);
@@ -5010,7 +5060,7 @@ public class UwbSessionManagerTest {
                 uwbSession);
 
         mUwbSessionManager.onLogicalLinkCreateNotification(connectId,
-                UwbUciConstants.LOGICAL_LINK_STATUS_ACCEPTED);
+                UwbUciConstants.LOGICAL_LINK_STATUS_ACCEPTED, 0, 0);
 
         verify(mUwbSessionNotificationManager).onLogicalLinkCreated(eq(uwbSession), eq(params),
                 eq(connectId));
@@ -5026,10 +5076,57 @@ public class UwbSessionManagerTest {
         when(mUwbSessionManager.getUwbSessionByConnectionIdentifier((int) connectId))
                 .thenReturn(null);
 
-        mUwbSessionManager.onLogicalLinkCreateNotification(connectId, status);
+        mUwbSessionManager.onLogicalLinkCreateNotification(connectId, status, 0x00, 0x00);
 
         verify(mUwbSessionNotificationManager, never()).onLogicalLinkCreated(any(), any(),
                 anyInt());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(com.android.uwb.flags.Flags.FLAG_UWB_FIRA_3_0_25Q4)
+    public void testCreateLogicalLink_CachedParamsUsed() throws Exception {
+        assumeTrue(com.android.uwb.flags.Flags.uwbFira3025q4());
+
+        UwbSession uwbSession = prepareExistingUwbSession();
+        LogicalLinkCreationParams params = new LogicalLinkCreationParams.Builder(
+                LogicalLinkCreationParams.LINK_LAYER_MODE_CONNECTION_ORIENTED_SECURE,
+                UwbAddress.fromBytes(new byte[] {0x11, 0x22})).build();
+        UwbLogicalLinkCreateResponse response = mock(UwbLogicalLinkCreateResponse.class);
+
+        int connectId = UwbTestUtils.LOGICAL_LINK_CONNECT_ID;
+        int maxSduSizeLength = 2;
+        int maxSduSizeValue = 0x54; // transmit size index 4, receive size index 5
+
+        // First, receive the notification which should cache the parameters.
+        // Session and LogicalLinkInfo are not found at this point.
+        when(mUwbSessionManager.getUwbSessionByConnectionIdentifier(connectId)).thenReturn(null);
+        mUwbSessionManager.onLogicalLinkCreateNotification(connectId,
+                UwbUciConstants.LOGICAL_LINK_STATUS_ACCEPTED, maxSduSizeLength, maxSduSizeValue);
+
+        // Next, trigger logical link creation.
+        when(uwbSession.getDeviceType()).thenReturn(UwbUciConstants.DEVICE_TYPE_CONTROLLER);
+        when(uwbSession.getSessionType()).thenReturn(
+                UwbUciConstants.SESSION_TYPE_RANGING_AND_IN_BAND_DATA);
+        when(mNativeUwbManager.createLogicalLink(anyInt(), anyByte(), any(), anyByte(),
+                anyByte(), anyString())).thenReturn(response);
+        when(response.getStatus()).thenReturn(UwbUciConstants.STATUS_CODE_OK);
+        when(response.getLogicalLinkConnectId()).thenReturn(connectId);
+
+        mUwbSessionManager.createLogicalLink(uwbSession.getSessionHandle(), params);
+        mTestLooper.dispatchNext();
+
+        // Verify that onLogicalLinkCreated was called with the cached and updated parameters.
+        ArgumentCaptor<LogicalLinkCreationParams> paramsCaptor =
+                ArgumentCaptor.forClass(LogicalLinkCreationParams.class);
+        verify(mUwbSessionNotificationManager).onLogicalLinkCreated(eq(uwbSession),
+                paramsCaptor.capture(), eq(connectId));
+
+        LogicalLinkCreationParams resultParams = paramsCaptor.getValue();
+        assertThat(resultParams.getLogicalLinkClassLength()).isEqualTo(maxSduSizeLength);
+        assertThat(resultParams.getMaxSduSizeValue() & 0x0F).isEqualTo(maxSduSizeValue & 0x0F);
+        assertThat((resultParams.getMaxSduSizeValue() >> 4) & 0x0F)
+                .isEqualTo((maxSduSizeValue >> 4) & 0x0F);
+        assertThat(resultParams.getDestinationAddress()).isEqualTo(params.getDestinationAddress());
     }
 
     @Test
@@ -5047,7 +5144,7 @@ public class UwbSessionManagerTest {
         when(uwbSession.getSessionType()).thenReturn(
                 UwbUciConstants.SESSION_TYPE_RANGING_AND_IN_BAND_DATA);
         when(mNativeUwbManager.createLogicalLink(anyInt(), anyByte(), any(), anyByte(),
-                anyString())).thenReturn(response);
+                anyByte(), anyString())).thenReturn(response);
         when(response.getStatus()).thenReturn(UwbUciConstants.STATUS_CODE_OK);
         when(response.getLogicalLinkConnectId()).thenReturn(connectId);
 
@@ -5138,7 +5235,7 @@ public class UwbSessionManagerTest {
         when(mUwbSessionManager.getUwbSession(sessionId)).thenReturn(mockUwbSession);
 
         mUwbSessionManager.onRemoteLogicalLinkRequested(sessionId,
-                UwbTestUtils.LOGICAL_LINK_CONNECT_ID, 0x01, new byte[] { 0x11, 0x22 });
+                UwbTestUtils.LOGICAL_LINK_CONNECT_ID, 0x01, new byte[] { 0x11, 0x22 }, 0x00, 0x00);
 
         verify(mUwbSessionNotificationManager).onRemoteLogicalLinkRequested(any(), any());
     }
@@ -5153,7 +5250,7 @@ public class UwbSessionManagerTest {
         when(mUwbSessionManager.getUwbSession(sessionId)).thenReturn(null);
 
         mUwbSessionManager.onRemoteLogicalLinkRequested(sessionId,
-                UwbTestUtils.LOGICAL_LINK_CONNECT_ID, 0x01, sourceAddress);
+                UwbTestUtils.LOGICAL_LINK_CONNECT_ID, 0x01, sourceAddress, 0x00, 0x00);
 
         verify(mUwbSessionNotificationManager, never()).onRemoteLogicalLinkRequested(any(), any());
     }
@@ -5636,7 +5733,9 @@ public class UwbSessionManagerTest {
         UwbSession mockUwbSession = mock(UwbSession.class);
         SessionHandle mockSessionHandle = mock(SessionHandle.class);
         mUwbSessionManager.mSessionTable.put(mockSessionHandle, mockUwbSession);
-
+        doReturn(0).when(mockUwbSession).getSessionId();
+        doReturn(new AtomicReference<>(UwbSession.State.ACTIVE))
+                .when(mockUwbSession).getApiState();
         mUwbSessionManager.deInitSession(mockSessionHandle);
 
         assertThat(mTestLooper.nextMessage().what).isEqualTo(5); // SESSION_DEINIT
@@ -5667,10 +5766,13 @@ public class UwbSessionManagerTest {
         doReturn(true).when(mUwbSessionManager).isExistedSession(any());
         doReturn(TEST_SESSION_ID).when(mUwbSessionManager).getSessionId(any());
         doReturn(TEST_SESSION_ID).when(mockUwbSession).getSessionId();
+        AtomicReference<UwbSession.State> apiState = new AtomicReference<>(UwbSession.State.ACTIVE);
+        doReturn(apiState).when(mockUwbSession).getApiState();
 
         mUwbSessionManager.deInitSession(mockSessionHandle);
         mTestLooper.dispatchNext();
 
+        assertThat(apiState.get()).isEqualTo(UwbSession.State.CLOSING);
         verify(mUwbAdvertiseManager).removeAdvertiseTarget(PEER_EXTENDED_MAC_ADDRESS_LONG);
     }
 
@@ -5735,7 +5837,6 @@ public class UwbSessionManagerTest {
         // stop processing.
         mUwbSessionManager.deInitSession(uwbSession.getSessionHandle());
         mUwbSessionManager.deInitSession(uwbSession.getSessionHandle());
-        mTestLooper.dispatchNext();
         mTestLooper.dispatchNext();
 
         // Verify the DeInit steps.
@@ -6019,6 +6120,12 @@ public class UwbSessionManagerTest {
                 .when(uwbSession).getSessionState();
         when(mNativeUwbManager.startRanging(eq(TEST_SESSION_ID), anyString()))
                 .thenReturn((byte) UwbUciConstants.STATUS_CODE_OK);
+        when(mUwbConfigurationManager.getAppConfigurations(
+                eq(TEST_SESSION_ID), anyString(), any(), any(), eq(TEST_CHIP_ID),
+                any()))
+                .thenReturn(new Pair<>(UwbUciConstants.STATUS_CODE_OK,
+                        new RadarRangingStartedParams.Builder(RADAR_RANGING_STARTED_PARAMS)
+                                .build()));
 
         mUwbSessionManager.startRanging(
                 uwbSession.getSessionHandle(), uwbSession.getParams());
@@ -6035,6 +6142,44 @@ public class UwbSessionManagerTest {
         mUwbSessionManager.onRadarDataMessageReceived(uwbRadarData);
         verify(mUwbSessionNotificationManager)
                 .onRadarDataMessageReceived(uwbSession, uwbRadarData);
+    }
+
+    @Test
+    public void clearSessions_success() {
+        // Setup a session for the first attribution source.
+        UwbSession uwbSession1 = mock(UwbSession.class);
+        SessionHandle sessionHandle1 = new SessionHandle(1, ATTRIBUTION_SOURCE, 1);
+        when(uwbSession1.getSessionHandle()).thenReturn(sessionHandle1);
+        when(uwbSession1.getAttributionSource()).thenReturn(ATTRIBUTION_SOURCE);
+        mUwbSessionManager.mSessionTable.put(sessionHandle1, uwbSession1);
+        doReturn(new AtomicReference<>(UwbSession.State.ACTIVE))
+                .when(uwbSession1).getApiState();
+
+        // Setup a session for the second attribution source (should not be removed).
+        UwbSession uwbSession2 = mock(UwbSession.class);
+        SessionHandle sessionHandle2 = new SessionHandle(2, ATTRIBUTION_SOURCE_2, 2);
+        when(uwbSession2.getSessionHandle()).thenReturn(sessionHandle2);
+        when(uwbSession2.getAttributionSource()).thenReturn(ATTRIBUTION_SOURCE_2);
+        mUwbSessionManager.mSessionTable.put(sessionHandle2, uwbSession2);
+
+        // Setup a third session for the same attribution source as the first (should be removed).
+        UwbSession uwbSession3 = mock(UwbSession.class);
+        SessionHandle sessionHandle3 = new SessionHandle(3, ATTRIBUTION_SOURCE, 3);
+        when(uwbSession3.getSessionHandle()).thenReturn(sessionHandle3);
+        when(uwbSession3.getAttributionSource()).thenReturn(ATTRIBUTION_SOURCE);
+        mUwbSessionManager.mSessionTable.put(sessionHandle3, uwbSession3);
+        doReturn(new AtomicReference<>(UwbSession.State.ACTIVE))
+                .when(uwbSession3).getApiState();
+
+        // Clear sessions for the first attribution source.
+        mUwbSessionManager.clearSessions(ATTRIBUTION_SOURCE);
+
+        // Verify that deInitSession is called for the first and third sessions.
+        verify(mUwbSessionManager).deInitSession(eq(sessionHandle1));
+        verify(mUwbSessionManager).deInitSession(eq(sessionHandle3));
+
+        // Verify that deInitSession is not called for the second session.
+        verify(mUwbSessionManager, never()).deInitSession(eq(sessionHandle2));
     }
 
     private UwbSessionManager.ReceivedDataInfo buildReceivedDataInfo(long macAddress) {

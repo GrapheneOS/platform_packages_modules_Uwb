@@ -61,6 +61,7 @@ public class OobBleClient implements TransportHandle {
     public void sendData(byte[] data) {
         try {
             mSocket.getOutputStream().write(data);
+            mSocket.getOutputStream().flush();
         } catch (IOException e) {
             printLog("Failed to send data " + e);
             mReceiveExecutor.execute(() -> {
@@ -115,6 +116,7 @@ public class OobBleClient implements TransportHandle {
                     }
                 } catch (IOException e) {
                     printLog("Failed to read data " + e);
+                    break;
                 }
             }
             printLog("Server connection thread interrupted");

@@ -21,6 +21,7 @@ import android.ranging.IRangingCapabilitiesCallback;
 import android.ranging.IRangingCallbacks;
 import android.ranging.SessionHandle;
 import android.ranging.RangingPreference;
+import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
 import android.ranging.oob.OobHandle;
@@ -36,6 +37,8 @@ interface IRangingAdapter {
                  in RangingPreference rangingPreference, in IRangingCallbacks callbacks);
 
     void reconfigureRangingInterval(in SessionHandle sessionHandle, int intervalSkipCount);
+
+    void updateRangingRoundsDtTag(in SessionHandle sessionHandle, in byte[] rangingRoundIndexes);
 
     void addRawDevice(in SessionHandle sessionHandle, in RawResponderRangingConfig rangingConfig);
 
@@ -54,4 +57,9 @@ interface IRangingAdapter {
     void deviceOobReconnected(in OobHandle oobHandle);
     void deviceOobClosed(in OobHandle oobHandle);
     void registerOobSendDataListener(in IOobSendDataListener oobSendDataListener);
+
+    void updateForegroundStateForTesting(in SessionHandle sessionHandle, boolean appInForeground);
+
+    void injectDataForTesting(in SessionHandle sessionHandle, in RangingDevice rangingDevice,
+            in List<RangingData> rangingData);
 }

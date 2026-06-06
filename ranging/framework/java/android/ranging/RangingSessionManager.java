@@ -16,6 +16,7 @@
 
 package android.ranging;
 
+import android.annotation.Hide;
 import android.content.AttributionSource;
 import android.os.Process;
 import android.os.RemoteException;
@@ -27,9 +28,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
-/**
- * @hide
- */
+@Hide
 public final class RangingSessionManager extends IRangingCallbacks.Stub {
 
     private static final String TAG = "RangingSessionManager";
@@ -108,6 +107,16 @@ public final class RangingSessionManager extends IRangingCallbacks.Stub {
     }
 
     @Override
+    public void onDlTdoaResults(SessionHandle session, RangingDevice peer, DlTdoaMeasurement data) {
+        Log.v(TAG, "onDlTdoaResults - sessionHandle: " + session + " peer: " + peer.toString());
+        if (!mSessions.containsKey(session)) {
+            Log.e(TAG, "SessionHandle not found");
+            return;
+        }
+        mSessions.get(session).onDlTdoaResults(peer, data);
+    }
+
+    @Override
     public void onStopped(SessionHandle session, RangingDevice peer, int technology) {
         Log.v(TAG, "onStopped - sessionHandle: " + session + " technology: " + technology);
         if (!mSessions.containsKey(session)) {
@@ -125,6 +134,28 @@ public final class RangingSessionManager extends IRangingCallbacks.Stub {
             return;
         }
         mSessions.get(session).onClosed(reason);
+    }
+
+    @Override
+    public void onMotionReceived(SessionHandle session, RangingDevice peer, MotionState motion) {
+        Log.v(TAG, "onMotionReceived - sessionHandle: " + session + " peer: " + peer
+                + " motion: " + motion);
+        if (!mSessions.containsKey(session)) {
+            Log.e(TAG, "SessionHandle not found");
+            return;
+        }
+        mSessions.get(session).onMotionReceived(peer, motion);
+    }
+
+    @Override
+    public void onRangingRoundsUpdateDtTagStatus(SessionHandle session,
+            byte[] rangingRoundIndexes) {
+        Log.v(TAG, "onRangingRoundsUpdateDtTagStatus - sessionHandle: " + session);
+        if (!mSessions.containsKey(session)) {
+            Log.e(TAG, "SessionHandle not found");
+            return;
+        }
+        mSessions.get(session).onDtRangingRoundsUpdated(rangingRoundIndexes);
     }
 
     /**
@@ -162,7 +193,7 @@ public final class RangingSessionManager extends IRangingCallbacks.Stub {
      * @param oobHandle uniquely identifiers a session/device pair for OOB communication.
      */
     public void deviceOobDisconnected(OobHandle oobHandle) {
-        Log.v(TAG, "deviceOobReconnected - " + oobHandle);
+        Log.v(TAG, "deviceOobDisconnected - " + oobHandle);
         try {
             mRangingAdapter.deviceOobDisconnected(oobHandle);
         } catch (RemoteException e) {

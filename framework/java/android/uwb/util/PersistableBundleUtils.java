@@ -16,6 +16,7 @@
 
 package android.uwb.util;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.compat.annotation.UnsupportedAppUsage;
@@ -39,7 +40,7 @@ import java.util.TreeSet;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
-/** @hide */
+@Hide
 public class PersistableBundleUtils {
 //    private static final String LIST_KEY_FORMAT = "LIST_ITEM_%d";
 //    private static final String COLLECTION_SIZE_KEY = "COLLECTION_LENGTH";

@@ -29,6 +29,7 @@ import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.OobData;
 import android.bluetooth.le.ScanCallback;
+import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
 import android.content.BroadcastReceiver;
@@ -37,6 +38,7 @@ import android.content.IntentFilter;
 import android.os.ParcelUuid;
 import android.util.Log;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 
@@ -79,9 +81,18 @@ public final class BluetoothGattMultiDevicesClient {
     }
 
     public BluetoothDevice connect(String uuid) {
+        mServer = scan(uuid);
+        if (mServer == null) {
+            return null;
+        }
+        return connectToAddress(mServer.getAddress());
+    }
+
+    public BluetoothDevice scan(String uuid) {
         // Scan for the peer
         var serverFoundBlocker = new CountDownLatch(1);
         var scanner = mBluetoothAdapter.getBluetoothLeScanner();
+        final BluetoothDevice[] foundDevice = new BluetoothDevice[1];
         var callback =
                 new ScanCallback() {
                     @Override
@@ -90,18 +101,19 @@ public final class BluetoothGattMultiDevicesClient {
                         Log.v(TAG, "Found uuids " + uuids);
                         if (uuids != null
                                 && uuids.contains(new ParcelUuid(UUID.fromString(uuid)))) {
-                            mServer = result.getDevice();
+                            foundDevice[0] = result.getDevice();
                             serverFoundBlocker.countDown();
                         }
                     }
                 };
         scanner.startScan(
-            null,
-            new ScanSettings.Builder()
-                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-                .setLegacy(false)
-                .build(),
-            callback);
+                List.of(new ScanFilter.Builder().setServiceUuid(
+                        new ParcelUuid(UUID.fromString(uuid))).build()),
+                new ScanSettings.Builder()
+                        .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                        .setLegacy(false)
+                        .build(),
+                callback);
         boolean timeout = false;
         try {
             timeout = !serverFoundBlocker.await(CALLBACK_TIMEOUT_SEC, SECONDS);
@@ -114,12 +126,20 @@ public final class BluetoothGattMultiDevicesClient {
             Log.e(TAG, "Did not discover server");
             return null;
         }
+        return foundDevice[0];
+    }
 
+    public BluetoothDevice connectToAddress(String address) {
+        return connectToDevice(mBluetoothAdapter.getRemoteDevice(address));
+    }
+
+    public BluetoothDevice connectToDevice(BluetoothDevice device) {
+        mServer = device;
         // Connect to the peer
         mConnectionBlocker = new CountDownLatch(1);
         mWaitForConnectionState = BluetoothProfile.STATE_CONNECTED;
         mBluetoothGatt = mServer.connectGatt(mContext, false, mGattCallback, TRANSPORT_LE);
-        timeout = false;
+        boolean timeout = false;
         try {
             timeout = !mConnectionBlocker.await(CALLBACK_TIMEOUT_SEC, SECONDS);
         } catch (InterruptedException e) {
@@ -130,7 +150,17 @@ public final class BluetoothGattMultiDevicesClient {
             Log.e(TAG, "Did not connect to server");
             return null;
         }
+        Log.i(TAG, "mServer: " + mServer + " connected");
         return mServer;
+    }
+
+    public boolean isRemoteDeviceBonded() {
+        if (mServer == null) {
+            Log.w(TAG, "mServer is null ");
+            return false;
+        }
+        Log.i(TAG, "getBondState " + mServer.getBondState());
+        return mServer.getBondState() == BluetoothDevice.BOND_BONDED;
     }
 
     public boolean containsService(String uuid) {
@@ -144,6 +174,15 @@ public final class BluetoothGattMultiDevicesClient {
         }
 
         return mBluetoothGatt.getService(UUID.fromString(uuid)) != null;
+    }
+
+    public void setPreferredPhy(int txPhy, int rxPhy, int phyOptions) {
+        if (mBluetoothGatt == null) {
+            throw new IllegalStateException("BluetoothGatt is null");
+        }
+        Log.i(TAG, "setPreferredPhy: txPhy=" + txPhy + ", rxPhy=" + rxPhy + ", phyOptions="
+                + phyOptions);
+        mBluetoothGatt.setPreferredPhy(txPhy, rxPhy, phyOptions);
     }
 
     public boolean disconnect(String uuid) {

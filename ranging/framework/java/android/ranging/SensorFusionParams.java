@@ -17,6 +17,7 @@
 package android.ranging;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -105,7 +106,7 @@ public final class SensorFusionParams implements Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     @Override
     public String toString() {
         return "SensorFusionParams{ "
@@ -114,9 +115,7 @@ public final class SensorFusionParams implements Parcelable {
                 + " }";
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -124,9 +123,7 @@ public final class SensorFusionParams implements Parcelable {
         return mSensorFusionEnabled == that.mSensorFusionEnabled;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Override
     public int hashCode() {
         return Boolean.hashCode(mSensorFusionEnabled);

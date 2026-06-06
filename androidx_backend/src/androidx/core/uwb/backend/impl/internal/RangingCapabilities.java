@@ -143,8 +143,6 @@ public class RangingCapabilities {
 
     /**
      * Gets the supported range data notification configs.
-     *
-     * @hide
      */
     public List<Integer> getSupportedNtfConfigs() {
         return mSupportedNtfConfigs;

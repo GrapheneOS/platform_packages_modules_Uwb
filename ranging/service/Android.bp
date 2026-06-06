@@ -33,6 +33,7 @@ filegroup {
         "java/**/*.java",
         ":service-uwb-shared-with-ranging-srcs",
         ":statslog-ranging-java-gen",
+        ":ranging-oob-packets",
     ],
 }
 
@@ -45,11 +46,7 @@ java_library {
     srcs: [":service-ranging-srcs"],
     sdk_version: "system_server_current",
 
-    plugins: [
-        "auto_value_plugin",
-    ],
     libs: [
-        "androidx.annotation_annotation",
         "error_prone_annotations",
         "framework-annotations-lib",
         "framework-configinfrastructure.stubs.module_lib",
@@ -57,6 +54,7 @@ java_library {
         "framework-wifi.stubs.module_lib",
         "framework-bluetooth.stubs.module_lib",
         "framework-location.stubs.module_lib",
+        "framework-connectivity.stubs.module_lib",
         "ServiceUwbResources",
     ],
 
@@ -64,18 +62,21 @@ java_library {
         "guava",
         "modules-utils-shell-command-handler",
         "modules-utils-handlerexecutor",
-        // TODO: migrate away from auto value if possible.
-        "auto_value_annotations",
-        "framework-ranging-pre-jarjar",
+        "framework-ranging-lib",
         "com.uwb.fusion",
         "ranging_rtt_backend",
         "ranging_uwb_backend",
-        "ranging_flags_lib",
+        "ranging_aconfig_flags_lib",
+        "wifi_aconfig_flags_lib",
+        "bluetooth_exported_flags_java_lib",
     ],
 
     apex_available: [
         "com.android.uwb",
     ],
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }
 
 // service-ranging static library
@@ -120,6 +121,29 @@ java_library {
     ],
 }
 
+// Oob packet generation
+//// ============================================================
+gensrcs {
+    name: "ranging-oob-packets",
+    tools: [
+        "pdlc",
+        "google-java-format",
+        "soong_zip",
+    ],
+    srcs: ["oob/oob_packets.pdl"],
+    cmd: "$(location pdlc) " +
+        "--output-format java $(in) " +
+        "--output-dir $(genDir)/pdl " +
+        "--java-package com.android.server.ranging.oob.packets " +
+
+        "&& $(location google-java-format) --aosp --replace " +
+        "$(genDir)/pdl/com/android/server/ranging/oob/packets/* " +
+
+        "&& $(location soong_zip) -jar " +
+        "-o $(out) -C $(genDir)/pdl -D $(genDir)/pdl",
+    output_extension: "srcjar",
+}
+
 // Metrics logging
 // ============================================================
 genrule {
@@ -128,7 +152,7 @@ genrule {
     cmd: "$(location stats-log-api-gen) " +
         "--java $(out) " +
         "--module ranging " +
-        "--javaPackage com.android.server.ranging.metrics " +
+        "--javaPackage com.android.server.ranging.telemetry " +
         "--javaClass RangingStatsLog",
     out: ["com/android/server/ranging/metrics/RangingStatsLog.java"],
 }
