@@ -1,6 +1,7 @@
 """Uwb base test."""
 
 import logging
+import os
 import re
 
 from mobly import base_test
@@ -48,6 +49,16 @@ class UwbBaseTest(base_test.BaseTestClass):
     self._record_all()
 
   def on_fail(self, record):
+    skip_bug_report = os.environ.get("SKIP_BUG_REPORT", "0").lower() in (
+        "1",
+        "true",
+    )
+    enable_log_upload = os.environ.get(
+        "ENABLE_ATEST_LOG_UPLOADING", "1"
+    ).lower() not in ("0", "false")
+    if skip_bug_report or not enable_log_upload:
+      logging.info("Skipping bug report generation on failure.")
+      return
     test_name = record.test_name
     # Single device test
     if hasattr(self, "dut"):
