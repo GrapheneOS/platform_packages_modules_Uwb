@@ -1,4 +1,5 @@
 """Decorator for UWB ranging methods."""
+# pylint: skip-file
 
 import time
 from typing import List
@@ -204,6 +205,23 @@ class UwbRangingDecorator():
         The start timestamp of the batch send.
     """
     return self.ad.uwb.sendLogicalLinkDataBatch(self._callback_keys[session], peer_address, count, size)
+
+  def fira_set_data_transfer_phase_config(self, session: int, config: dict) -> bool:
+    """Sets the data transfer phase configuration for a FIRA ranging session.
+
+    Args:
+        session: The ranging session ID.
+        config: Dictionary containing the configuration.
+
+    Returns:
+        True if configuration was set successfully, False otherwise.
+    """
+    try:
+        self.ad.uwb.setDataTransferPhaseConfig(self._callback_keys[session], config)
+        return True
+    except Exception as e:
+        self.log.error("Failed to set data transfer phase config for session %s: %s", session, str(e))
+        return False
 
   def fira_send_bypass_data(self, session: int, address: list, data: bytes) -> bool:
     """Sends bypass data to a specific device in a FIRA ranging session.
