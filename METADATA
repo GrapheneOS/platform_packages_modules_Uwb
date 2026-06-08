@@ -1,0 +1,10 @@
+name: "packages_modules_Uwb"
+description: "UWB mainline module and ranging app project"
+third_party {
+  license_type: NOTICE
+  identifier {
+    type: "PrebuiltByAlphabet"
+    version: "DEV"
+    value: "ranging/test_app/prebuilt/RangingTestApp.apk"
+  }
+}
