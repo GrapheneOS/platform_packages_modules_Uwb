@@ -17,6 +17,9 @@
 package com.android.ranging.rangingtestapp;
 
 public interface BleConnection {
+    java.util.UUID CCCD_UUID =
+            java.util.UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
+
     default int waitForPsm() {
         throw new UnsupportedOperationException("waitForPsm not implemented");
     }
