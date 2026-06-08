@@ -452,9 +452,18 @@ class UwbRangingDecorator():
       session: ranging session.
       timeout: timeout for stop to complete.
     """
-    self.clear_ranging_session_callback_events(session)
-    self.ad.uwb.stopRangingSession(self._callback_keys[session])
-    self.verify_callback_received("Stopped", session, timeout)
+    handler = self._event_handlers[session]
+    events = handler.getAll("RangingSessionCallback")
+    already_stopped = False
+    for event in events:
+      if event.data.get("rangingSessionEvent") == "Stopped":
+        already_stopped = True
+        self.ad.log.debug("Session %s already stopped (found in cache)" % session)
+        break
+
+    if not already_stopped:
+      self.ad.uwb.stopRangingSession(self._callback_keys[session])
+      self.verify_callback_received("Stopped", session, timeout)
 
   def close_ranging(self, session: int = 0):
     """Closes ranging session.
