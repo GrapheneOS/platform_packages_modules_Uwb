@@ -125,6 +125,7 @@ public class PacsControleeSessionTest {
         when(mGenericSpecificationParams.getFiraSpecificationParams()).thenReturn(
                 mFiraSpecificationParams);
         when(mContext.createContext(any())).thenReturn(mContext);
+        when(mContext.getMainExecutor()).thenReturn(mLooper.getNewExecutor());
         when(mContext.getSystemService(BluetoothManager.class))
                 .thenReturn(mMockBluetoothManager);
         when(mServiceProfileInfo.getServiceAdfOid()).thenReturn(
