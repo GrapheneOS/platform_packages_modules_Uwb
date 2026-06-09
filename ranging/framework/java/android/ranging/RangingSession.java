@@ -38,7 +38,6 @@ import android.ranging.raw.RawInitiatorRangingConfig;
 import android.ranging.raw.RawRangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
 import android.ranging.uwb.DlTdoaRangingParams;
-import java.util.concurrent.Executors;
 import android.util.Log;
 
 import com.android.ranging.flags.Flags;
@@ -94,18 +93,40 @@ public final class RangingSession implements AutoCloseable {
 
     /**
      * Starts the ranging session with the provided ranging preferences.
+     *
      * <p>The {@link Callback#onOpened()} will be called when the session finishes starting.
      *
-     * <p>The provided {@link RangingPreference} determines the configuration for the session.
-     * A {@link CancellationSignal} is returned to allow the caller to cancel the session
-     * if needed. If the session is canceled, the {@link #close()} method will be invoked
-     * automatically to release resources.
+     * <p>The provided {@link RangingPreference} determines the configuration for the session. A
+     * {@link CancellationSignal} is returned to allow the caller to cancel the session if needed.
+     * If the session is canceled, the {@link #close()} method will be invoked automatically to
+     * release resources.
+     *
+     * <p>This method conditionally requires one or more permissions depending on the
+     * technologies configured in the {@code rangingPreference}:
+     * <ul>
+     *     <li>{@link Manifest.permission#RANGING} is required for UWB, BLE, or RTT ranging
+     *     sessions.</li>
+     *     <li>{@link Manifest.permission#ACCESS_FINE_LOCATION} is required for Location-based or
+     *     UWB DL-TDoA ranging sessions.</li>
+     *     <li>{@link Manifest.permission#ACCESS_BACKGROUND_LOCATION} is additionally required if
+     *     Location-based or UWB DL-TDoA ranging is initiated or continues while the application is
+     *     in the background.</li>
+     * </ul>
      *
      * @param rangingPreference {@link RangingPreference} the preferences for configuring the
-     *                          ranging session.
+     *     ranging session.
      * @return a {@link CancellationSignal} to close the session.
      */
-    @RequiresPermission(Manifest.permission.RANGING)
+    // Adding an annotation that affects the Javadoc, for example RequiresPermission,
+    // RestrictedForEnvironment, etc. is not supported by the flagging infra.
+    @SuppressWarnings("UnflaggedApi")
+    @RequiresPermission(
+            anyOf = {
+                Manifest.permission.RANGING,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+            },
+            conditional = true)
     @NonNull
     public CancellationSignal start(@NonNull RangingPreference rangingPreference) {
         if (rangingPreference.getRangingParams().getRangingSessionType()
