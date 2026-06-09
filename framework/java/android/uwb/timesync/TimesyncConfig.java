@@ -17,6 +17,7 @@
 package android.uwb.timesync;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.SystemApi;
 import android.os.Parcel;
@@ -31,7 +32,7 @@ public final class TimesyncConfig implements Parcelable {
     private final boolean mIsTimesyncSupported;
     private final boolean mIsTimesyncAccuracyVerified;
 
-    /** @hide */
+    @Hide
     public TimesyncConfig(boolean isTimesyncSupported, boolean isTimesyncAccuracyVerified) {
         mIsTimesyncSupported = isTimesyncSupported;
         mIsTimesyncAccuracyVerified = isTimesyncAccuracyVerified;
