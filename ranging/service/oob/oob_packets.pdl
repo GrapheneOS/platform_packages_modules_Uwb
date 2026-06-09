@@ -7,7 +7,8 @@ little_endian_packets
 enum Version: 8 {
     V1 = 1,
     V2 = 2,
-    CURRENT = 3,
+    V3 = 3,
+    CURRENT = 4,
     FUTURE = ..,
 }
 
@@ -99,9 +100,15 @@ struct UwbCapabilities: Capabilities(technology = UWB) {
     roles: 8,
 }
 
-struct BleCsCapabilities: Capabilities(technology = BLE_CS) {
+struct BleCsCapabilitiesV1: Capabilities(technology = BLE_CS) {
     security_levels: 8,
     address: 8[6],
+}
+
+struct BleCsCapabilitiesV4: Capabilities(technology = BLE_CS) {
+    security_levels: 8,
+    address: 8[6],
+    gatt_service_uuid: 8[16],
 }
 
 enum WifiBand: 8 {

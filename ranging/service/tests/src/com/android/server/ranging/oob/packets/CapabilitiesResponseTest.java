@@ -180,7 +180,7 @@ public final class CapabilitiesResponseTest {
         UwbCapabilities uwbCapabilities = (UwbCapabilities) response.getCapabilities()[0];
         assertThat(uwbCapabilities.getAddress()).isEqualTo(new byte[] {0x08, 0x09});
 
-        BleCsCapabilities csCapabilities = (BleCsCapabilities) response.getCapabilities()[1];
+        BleCsCapabilitiesV1 csCapabilities = (BleCsCapabilitiesV1) response.getCapabilities()[1];
         assertThat(csCapabilities.getAddress()).isEqualTo(macAddressToBytes("01:02:03:04:05:06"));
 
     }

@@ -60,7 +60,7 @@ import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.common.EmptyTechnologyConfig;
 import com.android.server.ranging.location.LocationConfig;
-import com.android.server.ranging.oob.packets.BleCsCapabilities;
+import com.android.server.ranging.oob.packets.BleCsCapabilitiesV1;
 import com.android.server.ranging.oob.packets.BleCsConfiguration;
 import com.android.server.ranging.oob.packets.BleRssiCapabilities;
 import com.android.server.ranging.oob.packets.BleRssiConfiguration;
@@ -159,7 +159,7 @@ public class OobResponderProtocol {
                     .getSystemService(BluetoothManager.class).getAdapter();
             String localBluetoothAddress = (bluetoothAdapter != null) ?
                     bluetoothAdapter.getAddress() : FAKE_BLE_ADDRESS;
-            capabilities.add(new BleCsCapabilities.Builder()
+            capabilities.add(new BleCsCapabilitiesV1.Builder()
                     .setAddress(macAddressToBytes(privateAddressIfUserBuild(localBluetoothAddress)))
                     .setSecurityLevels((byte) bitset(cs.getSupportedSecurityLevels()))
                     .build());

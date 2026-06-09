@@ -44,7 +44,6 @@ import com.android.server.ranging.session.Peer.PeerInfo;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 public class OobInitiatorProtocol {
@@ -128,22 +127,26 @@ public class OobInitiatorProtocol {
         TechnologySet technologies = technologyBitset(configurations.stream().map(
                 c -> RangingTechnology.fromByte(c.getTechnology().toByte())).toList());
         Version peerVersion = mPeerVersions.get(peer);
-        // V3 adds motion indicator support.
-        if (Objects.equals(peerVersion, Version.Current)) {
-            return new ConfigurationRequestV3.Builder()
-                    .setVersion(peerVersion)
-                    .setTechnologiesToConfigure(technologies)
-                    .setTechnologiesToStart(technologies)
-                    .setConfigs(configurations.toArray(new Configuration[0]))
-                    .setSupportedMotion(supportedMotion)
-                    .build();
-        } else {
-            return new ConfigurationRequestV1.Builder()
-                    .setTechnologiesToConfigure(technologies)
-                    .setTechnologiesToStart(technologies)
-                    .setConfigs(configurations.toArray(new Configuration[0]))
-                    .build();
-        }
+        int peerVersionInt = Byte.toUnsignedInt(peerVersion.toByte());
+        // Use ConfigurationRequestV3 for OOB V3 & V4 (Current).
+        // ConfigurationRequestV3 adds motion indicator support.
+        return switch (peerVersionInt) {
+            case 1, 2 ->
+                    new ConfigurationRequestV1.Builder()
+                            .setTechnologiesToConfigure(technologies)
+                            .setTechnologiesToStart(technologies)
+                            .setConfigs(configurations.toArray(new Configuration[0]))
+                            .build();
+
+            default ->
+                    new ConfigurationRequestV3.Builder()
+                            .setVersion(peerVersion)
+                            .setTechnologiesToConfigure(technologies)
+                            .setTechnologiesToStart(technologies)
+                            .setConfigs(configurations.toArray(new Configuration[0]))
+                            .setSupportedMotion(supportedMotion)
+                            .build();
+        };
     }
 
     public byte[] getStopRequest(RangingDevice peer, Set<RangingTechnology> technologies) {
