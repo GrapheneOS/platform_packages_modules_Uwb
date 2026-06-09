@@ -66,6 +66,12 @@ public class ConfigurationManager {
                 @NonNull DeviceType deviceType
         ) throws ConfigSelectionException;
 
+        /**
+         * Some technologies have config parameters that must be shared for both the local and
+         * remote devices, such as session-specific identifiers.
+         */
+        public void selectCommonConfig() throws ConfigSelectionException {}
+
         public abstract @NonNull Set<TechnologyConfig> selectLocalConfigs(
                 @NonNull Set<RangingDevice> peers
         ) throws ConfigSelectionException;
@@ -127,9 +133,26 @@ public class ConfigurationManager {
         }
     }
 
+    /**
+     * Indicate that all proceeding calls to {@link #getLocalConfigs(Map)} and
+     * {@link #getRemoteConfigs(RangingDevice, Set)} should produce configurations for a single
+     * ranging session in the underlying technology.
+     *
+     * <p>Some technologies use session-specific identifiers that must be regenerated for each
+     * session. This method will regenerate those identifiers.
+     */
+    public void configureForNewSession(Set<RangingTechnology> technologies)
+            throws ConfigSelectionException {
+        for (RangingTechnology technology : technologies) {
+            if (mConfigSelectors.containsKey(technology)) {
+                mConfigSelectors.get(technology).selectCommonConfig();
+            }
+        }
+    }
+
     ImmutableSet<TechnologyConfig> getLocalConfigs(
-            Map<RangingTechnology, Set<RangingDevice>> peersByTechnology
-    ) throws ConfigSelectionException {
+            Map<RangingTechnology, Set<RangingDevice>> peersByTechnology)
+            throws ConfigSelectionException {
         ImmutableSet.Builder<TechnologyConfig> configs = new ImmutableSet.Builder<>();
         for (RangingTechnology technology : peersByTechnology.keySet()) {
             if (mConfigSelectors.containsKey(technology)) {
