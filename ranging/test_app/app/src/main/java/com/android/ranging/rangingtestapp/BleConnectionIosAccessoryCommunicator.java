@@ -47,7 +47,7 @@ import java.util.UUID;
 public class BleConnectionIosAccessoryCommunicator {
     // Standard UUID for the Client Characteristic Configuration Descriptor
     static final UUID CLIENT_CHARACTERISTIC_CONFIGURATION_DESCRIPTOR_UUID =
-            UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
+            BleConnection.CCCD_UUID;
 
     static final UUID APPLICATION_SERVICE_UUID =
             UUID.fromString("6E400001-B5A3-F393-E0A9-E50E24DCCA9E");

@@ -282,9 +282,7 @@ public class BleConnectionPeripheralViewModel extends AndroidViewModel implement
                         }
                         if (descriptor
                                 .getUuid()
-                                .equals(
-                                        java.util.UUID.fromString(
-                                                "00002902-0000-1000-8000-00805f9b34fb"))) {
+                                .equals(BleConnection.CCCD_UUID)) {
                             if (value != null && value.length > 0 && value[0] == 0x01) {
                                 printLog(
                                         "Client subscribed to notifications! Pushing initial PSM: "
@@ -311,7 +309,7 @@ public class BleConnectionPeripheralViewModel extends AndroidViewModel implement
                         BluetoothGattCharacteristic.PERMISSION_READ);
         psmCharacteristic.addDescriptor(
                 new BluetoothGattDescriptor(
-                        java.util.UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"),
+                        BleConnection.CCCD_UUID,
                         BluetoothGattDescriptor.PERMISSION_READ
                                 | BluetoothGattDescriptor.PERMISSION_WRITE));
         boolean success = bluetoothGattService.addCharacteristic(psmCharacteristic);

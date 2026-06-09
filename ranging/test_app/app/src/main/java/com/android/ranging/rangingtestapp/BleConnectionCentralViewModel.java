@@ -22,6 +22,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCallback;
+import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattCharacteristic;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
@@ -216,6 +217,16 @@ public class BleConnectionCentralViewModel extends AndroidViewModel implements B
                                     return;
                                 }
                                 gatt.setCharacteristicNotification(characteristic, true);
+                                BluetoothGattDescriptor descriptor =
+                                        characteristic.getDescriptor(
+                                                BleConnection.CCCD_UUID);
+                                if (descriptor != null) {
+                                    descriptor.setValue(
+                                            BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                                    gatt.writeDescriptor(descriptor);
+                                } else {
+                                    printLog("Failed to get CCCD descriptor");
+                                }
                             }
                         }
                     } else {
