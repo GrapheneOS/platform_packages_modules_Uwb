@@ -127,5 +127,9 @@ python_test_host {
         ":uwb_snippet",
         "README.md",
     ],
-    defaults: ["RangingMultiDevicePythonDefaults"],
+    // defaults: ["RangingMultiDevicePythonDefaults"], // disable for now
+    libs: [
+        "mobly",
+        "platform-test-py-annotations",
+    ],
 }
