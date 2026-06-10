@@ -63,7 +63,7 @@ import com.android.server.ranging.oob.OobController.ConnectionClosedException;
 import com.android.server.ranging.oob.OobController.OobConnection;
 import com.android.server.ranging.oob.OobInitiatorProtocol;
 import com.android.server.ranging.oob.OobInitiatorProtocol.PeerCapabilities;
-import com.android.server.ranging.oob.packets.BleCsCapabilities;
+import com.android.server.ranging.oob.packets.BleCsCapabilitiesV1;
 import com.android.server.ranging.oob.packets.Capabilities;
 import com.android.server.ranging.oob.packets.Configuration;
 import com.android.server.ranging.oob.packets.LocationUpdate;
@@ -403,7 +403,7 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
                         }, mOobExecutor));
     }
 
-    // Remove BleCsCapabilities for devices that are not bonded.
+    // Remove BleCsCapabilitiesV1 for devices that are not bonded.
     private PeerCapabilities filterPeerBtCapabilities(
             RangingDevice peer, PeerCapabilities capabilities) {
         Map<Technology, Capabilities> filteredCapabilities = new HashMap<>(
@@ -426,7 +426,7 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
             if (peerBluetoothDevice != null) {
                 Log.v(TAG, "Checking BLE bond based on the provided BluetoothDevice");
             }
-            BleCsCapabilities bleCsCapabilities = (BleCsCapabilities) filteredCapabilities.get(
+            BleCsCapabilitiesV1 bleCsCapabilities = (BleCsCapabilitiesV1) filteredCapabilities.get(
                     Technology.BleCs);
 
             boolean usingUserProvidedAddress = false;
@@ -471,7 +471,7 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
                         + RangingUtils.toAnonymizedMacAddress(
                                 matchedBluetoothDevice.getIdentityAddress()));
                 bleCsCapabilities =
-                        new BleCsCapabilities.Builder()
+                        new BleCsCapabilitiesV1.Builder()
                             .setSecurityLevels(bleCsCapabilities.getSecurityLevels())
                             .setAddress(macAddressToBytes(matchedBluetoothDevice.getAddress()))
                             .build();

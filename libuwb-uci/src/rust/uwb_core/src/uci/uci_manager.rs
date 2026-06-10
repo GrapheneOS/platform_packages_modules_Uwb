@@ -19,7 +19,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use log::{debug, error, info, warn};
 use num_traits::FromPrimitive;
-use tokio::sync::{Mutex, mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, Mutex};
 
 use crate::error::{Error, Result};
 use crate::params::uci_packets::{
@@ -32,7 +32,7 @@ use crate::params::uci_packets::{
     SessionUpdateControllerMulticastResponse, SessionUpdateDtTagRangingRoundsResponse,
     SetAppConfigResponse, UciDataPacket, UciDataPacketHal, UpdateMulticastListAction,
 };
-use crate::params::utils::{bytes_to_u8, bytes_to_u16, bytes_to_u64};
+use crate::params::utils::{bytes_to_u16, bytes_to_u64, bytes_to_u8};
 use crate::params::{FiraLogicalLinkVersion, UCIMajorVersion};
 use crate::uci::command::UciCommand;
 use crate::uci::message::UciMessage;
@@ -44,12 +44,12 @@ use crate::uci::response::UciResponse;
 use crate::uci::timeout_uci_hal::TimeoutUciHal;
 use crate::uci::uci_hal::{UciHal, UciHalPacket};
 use crate::uci::uci_logger::{UciLogger, UciLoggerMode, UciLoggerWrapper};
-use crate::utils::{PinSleep, clean_mpsc_receiver};
+use crate::utils::{clean_mpsc_receiver, PinSleep};
 use pdl_runtime::Packet;
 use std::collections::{HashMap, VecDeque};
 use uwb_uci_packets::{
-    ControleePhaseList, ControllerPhaseList, DataPacket, LinkLayerMode, RawUciControlPacket,
-    UciDefragPacket, fragment_data_msg_send,
+    fragment_data_msg_send, ControleePhaseList, ControllerPhaseList, DataPacket, LinkLayerMode,
+    RawUciControlPacket, UciDefragPacket,
 };
 
 #[cfg(target_os = "android")]
@@ -297,12 +297,10 @@ impl UciManagerImpl {
     }
 
     async fn get_session_token(&self, session_id: &SessionId) -> Result<SessionToken> {
-        self.session_id_to_token_map
-            .lock()
-            .await
-            .get(session_id)
-            .ok_or(Error::BadParameters)
-            .copied()
+        let map = self.session_id_to_token_map.lock().await;
+        let res = map.get(session_id).copied();
+        info!("get_session_token: session_id={}, found={:?}", session_id, res);
+        res.ok_or(Error::BadParameters)
     }
 }
 
@@ -396,7 +394,24 @@ impl UciManager for UciManagerImpl {
         &self,
         connect_id: ConnectId,
     ) -> Result<GetLogicalLinkParamResponse> {
-        let cmd = UciCommand::GetLogicalLinkParams { connect_id };
+        info!("get_logical_link_params: connect_id={}", connect_id);
+        let token = match self.get_session_token(&connect_id).await {
+            Ok(t) => {
+                info!(
+                    "get_logical_link_params: converted connect_id {} to token {}",
+                    connect_id, t
+                );
+                t
+            }
+            Err(e) => {
+                info!(
+                    "get_logical_link_params: failed to convert connect_id {}: {:?}",
+                    connect_id, e
+                );
+                connect_id
+            }
+        };
+        let cmd = UciCommand::GetLogicalLinkParams { connect_id: token };
         match self.send_cmd(UciManagerCmd::SendUciCommand { cmd }).await {
             Ok(UciResponse::GetLogicalLinkParams(resp)) => resp,
             Ok(_) => Err(Error::Unknown),
@@ -1106,6 +1121,7 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
     }
 
     async fn insert_session_token(&self, session_id: SessionId, session_token: SessionToken) {
+        info!("insert_session_token: session_id={}, session_token={}", session_id, session_token);
         self.session_id_to_token_map.lock().await.insert(session_id, session_token);
     }
 
@@ -2090,11 +2106,11 @@ mod tests {
         SessionGetCountRsp,
     };
 
-    use crate::params::UwbAddress;
     use crate::params::uci_packets::{
         AppConfigStatus, AppConfigTlvType, BitsPerSample, CapTlvType, Controlee, DataRcvStatusCode,
         DataTransferNtfStatusCode, RadarDataType, RfTestConfigTlvType, StatusCode,
     };
+    use crate::params::UwbAddress;
     use crate::uci::mock_uci_hal::MockUciHal;
     use crate::uci::mock_uci_logger::{MockUciLogger, UciLogEvent};
     use crate::uci::notification::CoreNotification;

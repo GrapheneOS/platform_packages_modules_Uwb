@@ -39,6 +39,23 @@ public final class TimesyncConfig implements Parcelable {
 
     /**
      * Returns whether timesync is supported.
+     *
+     * <p>Under the Aliro and CCC specifications, the user device (in this case, the Android
+     * device) must exchange its UWBS timestamp with the peer device—either a vehicle (CCC)
+     * or a lock (Aliro)—over Bluetooth before starting a UWB ranging session. This ensures
+     * that the peer device can minimize the duration the initial RX window is kept open,
+     * which improves overall system power efficiency.</p>
+     *
+     * <p>
+     * Both procedure 0 and 1 shall be supported.
+     * </p>
+     *
+     * @see <a href="https://causeway.carconnectivity.org/wg/Members/document/14598">CCC
+     * specification</a>
+     *
+     * @return {@code true} if the system supports the UWB time synchronization procedures 0 and 1,
+     *         {@code false} otherwise.
+     *
      * Device specific config of aosp_timesync_supported in UWB overlay.
      */
     public boolean isTimesyncSupported() {

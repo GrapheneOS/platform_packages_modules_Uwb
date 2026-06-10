@@ -23,7 +23,8 @@ pub(crate) fn status_code_to_result(status: StatusCode) -> Result<()> {
         | StatusCode::UciStatusInvalidRange
         | StatusCode::UciStatusInvalidMsgSize => Err(Error::BadParameters),
         StatusCode::UciStatusSessionDuplicate => Err(Error::DuplicatedSessionId),
-        StatusCode::UciStatusFailed
+        StatusCode::UciStatusRejected
+        | StatusCode::UciStatusFailed
         | StatusCode::UciStatusSessionNotExist
         | StatusCode::UciStatusSessionNotConfigured
         | StatusCode::UciStatusErrorCccSeBusy

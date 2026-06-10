@@ -36,7 +36,7 @@ import android.ranging.ble.cs.BleCsRangingCapabilities;
 import android.ranging.oob.OobInitiatorRangingConfig;
 import android.util.Range;
 
-import com.android.server.ranging.oob.packets.BleCsCapabilities;
+import com.android.server.ranging.oob.packets.BleCsCapabilitiesV1;
 import com.android.server.ranging.oob.packets.BleCsConfiguration;
 import com.android.server.ranging.oob.packets.DeviceType;
 import com.android.server.ranging.oob.packets.Technology;
@@ -70,7 +70,7 @@ public class CsConfigSelectorTest {
     private @Mock BleCsRangingCapabilities mMockCapabilities;
     private @Mock RangingDevice mMockPeerDevice;
 
-    private BleCsCapabilities mPeerCapabilities;
+    private BleCsCapabilitiesV1 mPeerCapabilities;
 
     @Before
     public void setup() {
@@ -81,7 +81,7 @@ public class CsConfigSelectorTest {
                         CS_UPDATE_RATE_DURATIONS.get(UPDATE_RATE_NORMAL),
                         CS_UPDATE_RATE_DURATIONS.get(UPDATE_RATE_NORMAL)));
 
-        mPeerCapabilities = new BleCsCapabilities.Builder()
+        mPeerCapabilities = new BleCsCapabilitiesV1.Builder()
                 .setAddress(macAddressToBytes(mPeerAddress))
                 .build();
     }

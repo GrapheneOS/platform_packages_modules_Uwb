@@ -1838,8 +1838,23 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
         }
 
         synchronized (uwbSession.getWaitObj()) {
-            return mNativeUwbManager.queryMaxDataSizeBytes(uwbSession.getSessionId(),
-                    uwbSession.getChipId());
+            int size =
+                    mNativeUwbManager.queryMaxDataSizeBytes(
+                            uwbSession.getSessionId(), uwbSession.getChipId());
+            if (size <= 0) {
+                Log.w(
+                        TAG,
+                        "queryMaxDataSizeBytes: native query failed, "
+                                + "trying fallback to SDU size");
+                LogicalLinkConnectionParams params =
+                        getLogicalLinkCreationParams(
+                                sessionHandle, LogicalLinkCreationParams.CONNECT_ID_UNSPECIFIED);
+                if (params != null && params.hasMaxLinkLayerSduSize()) {
+                    size = params.getMaxLinkLayerSduSize();
+                    Log.i(TAG, "queryMaxDataSizeBytes: fallback to SDU size: " + size);
+                }
+            }
+            return size;
         }
     }
 
@@ -1860,7 +1875,20 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
         }
 
         synchronized (uwbSession.getWaitObj()) {
-            return mNativeUwbManager.queryMaxDataSizeBytes(connectId, uwbSession.getChipId());
+            int size = mNativeUwbManager.queryMaxDataSizeBytes(connectId, uwbSession.getChipId());
+            if (size <= 0) {
+                Log.w(
+                        TAG,
+                        "queryLogicalLinkMaxDataSizeBytes: native query failed, "
+                                + "trying fallback to SDU size");
+                LogicalLinkConnectionParams params =
+                        getLogicalLinkCreationParams(sessionHandle, connectId);
+                if (params != null && params.hasMaxLinkLayerSduSize()) {
+                    size = params.getMaxLinkLayerSduSize();
+                    Log.i(TAG, "queryLogicalLinkMaxDataSizeBytes: fallback to SDU size: " + size);
+                }
+            }
+            return size;
         }
     }
 
@@ -3102,64 +3130,84 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
             final int linkLayerMode = uwbSession.getLinkLayerMode();
 
             // TODO(b/211445008): Consolidate to a single uwb thread.
-            FutureTask<Integer> sendDataTask = new FutureTask<>((Callable<Integer>) () -> {
-                int sendDataStatus = UwbUciConstants.STATUS_CODE_FAILED;
-                short sequenceNum = 0;
-                int connectId;
-                synchronized (uwbSession.getWaitObj()) {
-                    if (!isValidUwbSessionForApplicationDataTransfer(uwbSession)) {
-                        sendDataStatus = UwbUciConstants.STATUS_CODE_FAILED;
-                        Log.i(TAG, "UwbSession not in active state");
-                        return sendDataStatus;
-                    }
-                    if (!isValidSendDataInfo(linkLayerMode, sendDataInfo, uwbSession.getChipId())) {
-                        sendDataStatus = UwbUciConstants.STATUS_CODE_INVALID_PARAM;
-                        return sendDataStatus;
-                    }
+            Callable<Integer> sendDataCallable =
+                    () -> {
+                        int sendDataStatus = UwbUciConstants.STATUS_CODE_FAILED;
+                        short sequenceNum = 0;
+                        int connectId;
+                        synchronized (uwbSession.getWaitObj()) {
+                            if (!isValidUwbSessionForApplicationDataTransfer(uwbSession)) {
+                                sendDataStatus = UwbUciConstants.STATUS_CODE_FAILED;
+                                Log.i(TAG, "UwbSession not in active state");
+                                return sendDataStatus;
+                            }
+                            if (!isValidSendDataInfo(
+                                    linkLayerMode, sendDataInfo, uwbSession.getChipId())) {
+                                sendDataStatus = UwbUciConstants.STATUS_CODE_INVALID_PARAM;
+                                return sendDataStatus;
+                            }
 
-                    // Get the UCI sequence number for this data packet, and store it.
-                    if (UwbUciConstants.LINK_LAYER_MODE_BYPASS == linkLayerMode) {
-                        connectId = uwbSession.getSessionId();
-                        sequenceNum = uwbSession.getAndIncrementDataSndSequenceNumber();
-                    } else if (UwbUciConstants.LINK_LAYER_MODE_LOGICAL_LINK == linkLayerMode) {
-                        try {
-                            FiraLogicalLinkInfo linkInfo = FiraLogicalLinkInfo.fromBundle(
-                                    sendDataInfo.params);
-                            connectId = linkInfo.getLogicalLinkConnectId();
-                        } catch (IllegalArgumentException e) {
-                            Log.e(TAG, "Invalid FiraLogicalLinkInfo bundle received", e);
+                            // Get the UCI sequence number for this data packet, and store it.
+                            if (UwbUciConstants.LINK_LAYER_MODE_BYPASS == linkLayerMode) {
+                                connectId = uwbSession.getSessionId();
+                                sequenceNum = uwbSession.getAndIncrementDataSndSequenceNumber();
+                            } else if (UwbUciConstants.LINK_LAYER_MODE_LOGICAL_LINK
+                                    == linkLayerMode) {
+                                try {
+                                    FiraLogicalLinkInfo linkInfo =
+                                            FiraLogicalLinkInfo.fromBundle(sendDataInfo.params);
+                                    connectId = linkInfo.getLogicalLinkConnectId();
+                                } catch (IllegalArgumentException e) {
+                                    Log.e(TAG, "Invalid FiraLogicalLinkInfo bundle received", e);
+                                    return sendDataStatus;
+                                }
+
+                                LogicalLinkInfo logicalLinkInfo =
+                                        uwbSession.getLogicalLinkInfo(connectId);
+                                if (logicalLinkInfo == null) {
+                                    Log.e(
+                                            TAG,
+                                            "No logical link found for connectId = " + connectId);
+                                    return sendDataStatus;
+                                }
+
+                                sequenceNum = logicalLinkInfo.sequenceNumber++;
+                            } else {
+                                Log.e(TAG, "Unknown link layer mode: " + linkLayerMode);
+                                return sendDataStatus;
+                            }
+
+                            uwbSession.addSendDataInfo(sequenceNum, sendDataInfo);
+
+                            byte[] remoteAddr =
+                                    DataTypeConversionUtil.convertShortMacAddressBytesToExtended(
+                                            sendDataInfo.remoteDeviceAddress.toBytes());
+                            sendDataStatus =
+                                    mNativeUwbManager.sendData(
+                                            connectId,
+                                            (byte) linkLayerMode,
+                                            remoteAddr,
+                                            sequenceNum,
+                                            sendDataInfo.data,
+                                            uwbSession.getChipId());
+
+                            if (sendDataStatus != STATUS_CODE_OK) {
+                                Log.e(
+                                        TAG,
+                                        "MSG_SESSION_SEND_DATA error status: "
+                                                + sendDataStatus
+                                                + " for data packet sessionId: "
+                                                + sessionId
+                                                + ", sequence number: "
+                                                + sequenceNum);
+                                uwbSession.removeSendDataInfo(sequenceNum);
+                            }
+                            mUwbMetrics.logDataTx(uwbSession, sendDataStatus);
+
                             return sendDataStatus;
                         }
-
-                        LogicalLinkInfo logicalLinkInfo = uwbSession.getLogicalLinkInfo(connectId);
-                        if (logicalLinkInfo == null) {
-                            Log.e(TAG, "No logical link found for connectId = " + connectId);
-                            return sendDataStatus;
-                        }
-
-                        sequenceNum = logicalLinkInfo.sequenceNumber++;
-                    } else {
-                        Log.e(TAG, "Unknown link layer mode: " + linkLayerMode);
-                        return sendDataStatus;
-                    }
-
-                    sendDataStatus = mNativeUwbManager.sendData(connectId, (byte) linkLayerMode,
-                            DataTypeConversionUtil.convertShortMacAddressBytesToExtended(
-                                sendDataInfo.remoteDeviceAddress.toBytes()),
-                            sequenceNum, sendDataInfo.data, uwbSession.getChipId());
-
-                    if (sendDataStatus == STATUS_CODE_OK) {
-                        uwbSession.addSendDataInfo(sequenceNum, sendDataInfo);
-                    } else {
-                        Log.e(TAG, "MSG_SESSION_SEND_DATA error status: " + sendDataStatus
-                                + " for data packet sessionId: " + sessionId
-                                + ", sequence number: " + sequenceNum);
-                    }
-                    mUwbMetrics.logDataTx(uwbSession, sendDataStatus);
-
-                    return sendDataStatus;
-                }
-            });
+                    };
+            FutureTask<Integer> sendDataTask = new FutureTask<>(sendDataCallable);
 
             status = UwbUciConstants.STATUS_CODE_FAILED;
             try {

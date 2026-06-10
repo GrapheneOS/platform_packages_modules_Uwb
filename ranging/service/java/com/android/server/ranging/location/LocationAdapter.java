@@ -54,8 +54,6 @@ import android.ranging.raw.RawRangingDevice;
  */
 public class LocationAdapter implements RangingAdapter {
     private static final String TAG = "LocationAdapter";
-    private static final double EARTH_RADIUS_METERS = 6378137.0; // Equatorial radius R_E
-
     private final Context mContext;
     private final RangingInjector mRangingInjector;
     private final LocationManager mLocationManager;
@@ -72,10 +70,6 @@ public class LocationAdapter implements RangingAdapter {
     // Ranging Session geodetic states
     private Location mLocalLocation;
     private final Map<RangingDevice, Location> mPeerLocations = new ConcurrentHashMap<>();
-
-    // Ephemeral local tangent plane origin (LTP) record
-    private static record GeodeticOrigin(double latRad, double lonRad, double altMeters) {}
-    private GeodeticOrigin mGeodeticOrigin = null;
 
     public LocationAdapter(@NonNull Context context, @NonNull RangingInjector rangingInjector) {
         mContext = context;
@@ -301,43 +295,33 @@ public class LocationAdapter implements RangingAdapter {
             return;
         }
 
-        if (mGeodeticOrigin == null) {
-            mGeodeticOrigin = new GeodeticOrigin(
-                    Math.toRadians(mLocalLocation.getLatitude()),
-                    Math.toRadians(mLocalLocation.getLongitude()),
-                    mLocalLocation.getAltitude()
-            );
-            Log.i(TAG, "Established ephemeral LTP Geodetic Origin: "
-                    + mLocalLocation.getLatitude() + ", "
-                    + mLocalLocation.getLongitude() + ", "
-                    + mLocalLocation.getAltitude());
-        }
-
-        double localX = 0;
-        double localY = 0;
-        double localZ = mLocalLocation.getAltitude() - mGeodeticOrigin.altMeters;
-
-        double latRad = Math.toRadians(peerLocation.getLatitude());
-        double lonRad = Math.toRadians(peerLocation.getLongitude());
-
-        double peerX = EARTH_RADIUS_METERS * (lonRad - mGeodeticOrigin.lonRad)
-                * Math.cos(mGeodeticOrigin.latRad);
-        double peerY = EARTH_RADIUS_METERS * (latRad - mGeodeticOrigin.latRad);
-        double peerZ = peerLocation.getAltitude() - mGeodeticOrigin.altMeters;
-
-        double dx = peerX - localX;
-        double dy = peerY - localY;
-        double dz = peerZ - localZ;
-
-        double distanceMeters = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        double bearingDegrees = Math.toDegrees(Math.atan2(dx, dy));
+        float[] results = new float[2];
+        Location.distanceBetween(
+                mLocalLocation.getLatitude(), mLocalLocation.getLongitude(),
+                peerLocation.getLatitude(), peerLocation.getLongitude(),
+                results
+        );
+        double horizontalDistance = results[0];
+        double bearingDegrees = results[1];
         if (bearingDegrees < 0) {
             bearingDegrees += 360.0;
         }
 
+        double dz = 0;
+        if (mLocalLocation.hasAltitude() && peerLocation.hasAltitude()) {
+            dz = peerLocation.getAltitude() - mLocalLocation.getAltitude();
+        }
+        double distanceMeters = Math.sqrt(horizontalDistance * horizontalDistance + dz * dz);
+
+        double localAccuracy = mLocalLocation.hasAccuracy() ? mLocalLocation.getAccuracy() : 0.0;
+        double peerAccuracy = peerLocation.hasAccuracy() ? peerLocation.getAccuracy() : 0.0;
+        double combinedError = Math.sqrt(
+                localAccuracy * localAccuracy + peerAccuracy * peerAccuracy);
+
         RangingMeasurement distance = new RangingMeasurement.Builder()
                 .setMeasurement(distanceMeters)
                 .setConfidence(RangingMeasurement.CONFIDENCE_HIGH)
+                .setError(combinedError)
                 .build();
 
         RangingMeasurement bearing = new RangingMeasurement.Builder()

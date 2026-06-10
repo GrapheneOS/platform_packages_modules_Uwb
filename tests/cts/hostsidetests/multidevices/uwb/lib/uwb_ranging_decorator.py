@@ -1,4 +1,5 @@
 """Decorator for UWB ranging methods."""
+# pylint: skip-file
 
 import time
 from typing import List
@@ -141,6 +142,18 @@ class UwbRangingDecorator():
     """
     return self.ad.uwb.queryMaxDataSizeBytes(self._callback_keys[session])
 
+  def fira_get_logical_link_max_sdu_size(self, session: int, connect_id: int) -> int:
+    """Gets the maximum Logical Link SDU size from logical link params.
+
+    Args:
+        session: The ranging session ID.
+        connect_id: The connection identifier.
+
+    Returns:
+        Maximum SDU size in bytes if successful, else error code.
+    """
+    return self.ad.uwb.getLogicalLinkMaxSduSize(self._callback_keys[session], connect_id)
+
   def fira_send_logical_link_data(self, session: int, address: list, data: bytes) -> bool:
     """Sends data over a UWB logical link in a FIRA ranging session.
 
@@ -192,6 +205,23 @@ class UwbRangingDecorator():
         The start timestamp of the batch send.
     """
     return self.ad.uwb.sendLogicalLinkDataBatch(self._callback_keys[session], peer_address, count, size)
+
+  def fira_set_data_transfer_phase_config(self, session: int, config: dict) -> bool:
+    """Sets the data transfer phase configuration for a FIRA ranging session.
+
+    Args:
+        session: The ranging session ID.
+        config: Dictionary containing the configuration.
+
+    Returns:
+        True if configuration was set successfully, False otherwise.
+    """
+    try:
+        self.ad.uwb.setDataTransferPhaseConfig(self._callback_keys[session], config)
+        return True
+    except Exception as e:
+        self.log.error("Failed to set data transfer phase config for session %s: %s", session, str(e))
+        return False
 
   def fira_send_bypass_data(self, session: int, address: list, data: bytes) -> bool:
     """Sends bypass data to a specific device in a FIRA ranging session.
@@ -422,9 +452,18 @@ class UwbRangingDecorator():
       session: ranging session.
       timeout: timeout for stop to complete.
     """
-    self.clear_ranging_session_callback_events(session)
-    self.ad.uwb.stopRangingSession(self._callback_keys[session])
-    self.verify_callback_received("Stopped", session, timeout)
+    handler = self._event_handlers[session]
+    events = handler.getAll("RangingSessionCallback")
+    already_stopped = False
+    for event in events:
+      if event.data.get("rangingSessionEvent") == "Stopped":
+        already_stopped = True
+        self.ad.log.debug("Session %s already stopped (found in cache)" % session)
+        break
+
+    if not already_stopped:
+      self.ad.uwb.stopRangingSession(self._callback_keys[session])
+      self.verify_callback_received("Stopped", session, timeout)
 
   def close_ranging(self, session: int = 0):
     """Closes ranging session.

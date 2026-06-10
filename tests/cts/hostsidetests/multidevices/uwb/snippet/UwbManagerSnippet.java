@@ -50,6 +50,7 @@ import com.google.uwb.support.ccc.CccPulseShapeCombo;
 import com.google.uwb.support.ccc.CccRangingStartedParams;
 import com.google.uwb.support.dltdoa.DlTDoARangingRoundsUpdate;
 import com.google.uwb.support.fira.FiraControleeParams;
+import com.google.uwb.support.fira.FiraDataTransferPhaseConfig;
 import com.google.uwb.support.fira.FiraLogicalLinkInfo;
 import com.google.uwb.support.fira.FiraOpenSessionParams;
 import com.google.uwb.support.fira.FiraParams;
@@ -61,6 +62,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -534,6 +536,7 @@ public class UwbManagerSnippet implements Snippet {
         @Override
         public void onRemoteLogicalLinkRequested(LogicalLinkConnectionRequest linkInfo) {
             Log.d(TAG + "RangingSessionCallback#onRemoteLogicalLinkRequested() called");
+            mConnectId = linkInfo.getConnectId();
             handleEvent(Event.RemoteLogicalLinkRequested);
         }
 
@@ -1419,6 +1422,26 @@ public class UwbManagerSnippet implements Snippet {
         return maxDataSize;
     }
 
+    /**
+     * Get max SDU size from logical link params.
+     *
+     * @param key the ranging session callback key
+     * @param connectId the connection ID of the logical link
+     * @return the max SDU size, or negative value on error
+     * @throws Throwable if an error occurs
+     */
+    @Rpc(description = "Get max SDU size from logical link params")
+    public int getLogicalLinkMaxSduSize(String key, int connectId) throws Throwable {
+        RangingSessionCallback cb = sRangingSessionCallbackMap.get(key);
+        LogicalLinkConnectionParams params =
+                runWithShellPermission(
+                        () -> cb.rangingSession.getLogicalLinkCreationParams(connectId));
+        if (params == null) {
+            return -1;
+        }
+        return params.hasMaxLinkLayerSduSize() ? params.getMaxLinkLayerSduSize() : -2;
+    }
+
     @Rpc(description = "Query max data size of a UWB session")
     public int queryMaxDataSizeBytes(String key) throws Throwable {
         RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
@@ -1427,6 +1450,66 @@ public class UwbManagerSnippet implements Snippet {
                 rangingSessionCallback.rangingSession.queryMaxDataSizeBytes());
         Log.d(TAG + "Session max data size: " + maxDataSize);
         return maxDataSize;
+    }
+
+    /**
+     * Set data transfer phase configuration.
+     *
+     * @param key the ranging session callback key
+     * @param config the configuration JSON object
+     * @throws Throwable if an error occurs
+     */
+    @Rpc(description = "Set data transfer phase configuration")
+    public void setDataTransferPhaseConfig(String key, JSONObject config) throws Throwable {
+        RangingSessionCallback cb = sRangingSessionCallbackMap.get(key);
+        FiraDataTransferPhaseConfig params = generateFiraDataTransferPhaseConfig(config);
+        runWithShellPermission(
+                () -> cb.rangingSession.setDataTransferPhaseConfig(params.toBundle()));
+    }
+
+    private FiraDataTransferPhaseConfig generateFiraDataTransferPhaseConfig(JSONObject j)
+            throws JSONException {
+        if (j == null) {
+            return null;
+        }
+        FiraDataTransferPhaseConfig.Builder builder = new FiraDataTransferPhaseConfig.Builder();
+
+        if (j.has("dtpcmRepetition")) {
+            builder.setDtpcmRepetition((byte) j.getInt("dtpcmRepetition"));
+        }
+        if (j.has("macAddressMode")) {
+            builder.setMacAddressMode((byte) j.getInt("macAddressMode"));
+        }
+        if (j.has("slotBitmapSize")) {
+            builder.setSlotBitmapSize((byte) j.getInt("slotBitmapSize"));
+        }
+
+        if (j.has("phaseList")) {
+            JSONArray jArray = j.getJSONArray("phaseList");
+            List<FiraDataTransferPhaseConfig.FiraDataTransferPhaseManagementList> phaseList =
+                    new ArrayList<>();
+            for (int i = 0; i < jArray.length(); i++) {
+                JSONObject item = jArray.getJSONObject(i);
+                JSONArray addrArray = item.getJSONArray("address");
+                byte[] addrBytes = convertJSONArrayToByteArray(addrArray);
+                UwbAddress address = getComputedMacAddress(UwbAddress.fromBytes(addrBytes));
+
+                JSONArray bitmapArray = item.getJSONArray("slotBitmap");
+                byte[] slotBitmap = convertJSONArrayToByteArray(bitmapArray);
+
+                byte stopDataTransfer = 0;
+                if (item.has("stopDataTransfer")) {
+                    stopDataTransfer = (byte) item.getInt("stopDataTransfer");
+                }
+
+                phaseList.add(
+                        new FiraDataTransferPhaseConfig.FiraDataTransferPhaseManagementList(
+                                address, slotBitmap, stopDataTransfer));
+            }
+            builder.setDataTransferPhaseManagementList(phaseList);
+        }
+
+        return builder.build();
     }
 
     @Rpc(description = "Send data over a UWB logical link")

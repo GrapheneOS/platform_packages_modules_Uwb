@@ -1,4 +1,5 @@
 """Class for UWB ranging parameters."""
+# pylint: skip-file
 
 import dataclasses
 from typing import Any, Dict, List, Optional
@@ -113,6 +114,12 @@ class FiraParamEnums:
   # Data transmission mode
   LINK_LAYER_MODE_BYPASS = 0x00
   LINK_LAYER_MODE_LOGICAL_LINK = 0x01
+  CONNECT_ID_UNSPECIFIED = -1
+
+  # PRF mode
+  PRF_MODE_BPRF = 0
+  PRF_MODE_HPRF = 1
+  PRF_MODE_HPRF_HIGH_DATA_RATE = 2
 
   # Max Sdu size value
   SDU_SIZE_64_BYTES = 0
@@ -384,6 +391,7 @@ class UwbRangingParams():
   sfd_id: Optional[int] = None
   min_cap_size: Optional[int] = None
   max_cap_size: Optional[int] = None
+  prf_mode: Optional[int] = None
 
   def to_dict(self) -> Dict[str, Any]:
     """Returns UWB ranging parameters in dictionary for sl4a.
@@ -437,6 +445,8 @@ class UwbRangingParams():
       dict["minCapSize"] = self.min_cap_size
     if self.max_cap_size is not None:
       dict["maxCapSize"] = self.max_cap_size
+    if self.prf_mode is not None:
+      dict["prfMode"] = self.prf_mode
     return dict
 
   def update(self, **kwargs: Any):

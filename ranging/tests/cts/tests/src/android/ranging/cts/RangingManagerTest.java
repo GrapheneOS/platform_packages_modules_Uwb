@@ -63,9 +63,12 @@ import android.content.ContextParams;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
-import android.location.LocationManager;
+import android.location.Criteria;
 import android.location.Location;
+import android.location.LocationManager;
+import android.os.SystemClock;
 import android.ranging.location.LocationRangingParams;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import android.net.MacAddress;
@@ -119,6 +122,7 @@ import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
 
 import com.android.compatibility.common.util.CddTest;
+import com.android.compatibility.common.util.LocationUtils;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.ranging.flags.Flags;
 
@@ -737,11 +741,13 @@ public class RangingManagerTest {
         assertTrue("Location must be enabled for this test",
                 (mContext.getSystemService(LocationManager.class).isLocationEnabled()));
 
+        LocationManager locationManager = mContext.getSystemService(LocationManager.class);
+        setupMockLocation(locationManager);
+
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
         SystemUtil.runShellCommand(
                 "cmd ranging simulate-app-state-change android.ranging.cts foreground");
-
 
         try {
             RangingSessionCallback callback = new RangingSessionCallback();
@@ -812,6 +818,7 @@ public class RangingManagerTest {
             SystemUtil.runShellCommand(
                     "cmd ranging simulate-app-state-change android.ranging.cts");
             uiAutomation.dropShellPermissionIdentity();
+            cleanupMockLocation(locationManager);
         }
     }
 
@@ -821,6 +828,9 @@ public class RangingManagerTest {
         assumeTrue(mSupportedTechnologies.contains(RangingManager.LOCATION));
         assertTrue("Location must be enabled for this test",
                 (mContext.getSystemService(LocationManager.class).isLocationEnabled()));
+
+        LocationManager locationManager = mContext.getSystemService(LocationManager.class);
+        setupMockLocation(locationManager);
 
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
@@ -949,6 +959,7 @@ public class RangingManagerTest {
             SystemUtil.runShellCommand(
                     "cmd ranging simulate-app-state-change android.ranging.cts");
             uiAutomation.dropShellPermissionIdentity();
+            cleanupMockLocation(locationManager);
         }
     }
 
@@ -2556,5 +2567,47 @@ public class RangingManagerTest {
         Log.i(TAG, "DL-TDOA ranging session closed.");
 
         uiAutomation.dropShellPermissionIdentity();
+    }
+
+    private void setupMockLocation(LocationManager locationManager) {
+        try {
+            LocationUtils.registerMockLocationProvider(getInstrumentation(), true);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+        locationManager.addTestProvider(
+                LocationManager.FUSED_PROVIDER,
+                false, // requiresNetwork
+                false, // requiresSatellite
+                false, // requiresCell
+                false, // hasMonetaryCost
+                true,  // supportsAltitude
+                true,  // supportsSpeed
+                true,  // supportsBearing
+                Criteria.POWER_LOW,
+                Criteria.ACCURACY_FINE);
+        locationManager.setTestProviderEnabled(LocationManager.FUSED_PROVIDER, true);
+
+        Location mockLocation = new Location(LocationManager.FUSED_PROVIDER);
+        mockLocation.setLatitude(37.4220);
+        mockLocation.setLongitude(-122.0841);
+        mockLocation.setAltitude(100.0);
+        mockLocation.setAccuracy(5.0f);
+        mockLocation.setTime(System.currentTimeMillis());
+        mockLocation.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+        locationManager.setTestProviderLocation(LocationManager.FUSED_PROVIDER, mockLocation);
+    }
+
+    private void cleanupMockLocation(LocationManager locationManager) {
+        try {
+            locationManager.removeTestProvider(LocationManager.FUSED_PROVIDER);
+        } catch (IllegalArgumentException e) {
+            // Ignore if it was not added
+        }
+        try {
+            LocationUtils.registerMockLocationProvider(getInstrumentation(), false);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
     }
 }
