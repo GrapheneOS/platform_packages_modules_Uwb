@@ -68,13 +68,16 @@ class RangingBaseTestClass(base_test.BaseTestClass):
     ad.load_snippet("ranging", _RANGING_SNIPPET_PACKAGE)
 
     ad.load_snippet("bluetooth", _BLUETOOTH_SNIPPET_PACKAGE)
-    end_time = time.monotonic() + _WAIT_FOR_BLE_RSSI_TIMEOUT.total_seconds()
-    while time.monotonic() < end_time:
-      if ad.ranging.isTechnologyEnabled(ranging_params.RangingTechnology.BLE_RSSI):
-        break
-      time.sleep(_DELAY_BETWEEN_ACTIONS.total_seconds())
+    if not ad.ranging.isTechnologySupported(ranging_params.RangingTechnology.BLE_RSSI):
+      ad.log.warning(f"{ad} BLE RSSI is not supported on the device.")
     else:
-      asserts.fail(f"{ad} BLE RSSI is not enabled on the device.")
+      end_time = time.monotonic() + _WAIT_FOR_BLE_RSSI_TIMEOUT.total_seconds()
+      while time.monotonic() < end_time:
+        if ad.ranging.isTechnologyEnabled(ranging_params.RangingTechnology.BLE_RSSI):
+          break
+        time.sleep(_DELAY_BETWEEN_ACTIONS.total_seconds())
+      else:
+        asserts.fail(f"{ad} BLE RSSI is not enabled on the device.")
     ad.bluetooth.reset()
 
   def setup_class(self) -> None:
