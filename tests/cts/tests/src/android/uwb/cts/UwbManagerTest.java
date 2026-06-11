@@ -97,6 +97,7 @@ import com.google.uwb.support.aliro.AliroOpenRangingParams;
 import com.google.uwb.support.aliro.AliroParams;
 import com.google.uwb.support.aliro.AliroProtocolVersion;
 import com.google.uwb.support.aliro.AliroPulseShapeCombo;
+import com.google.uwb.support.aliro.AliroRangingStartedParams;
 import com.google.uwb.support.aliro.AliroSpecificationParams;
 import com.google.uwb.support.aliro.AliroStartRangingParams;
 import com.google.uwb.support.ccc.CccParams;
@@ -711,6 +712,7 @@ public class UwbManagerTest {
         public RangingSession rangingSession;
         public RangingReport rangingReport;
         public int connectId;
+        public PersistableBundle sessionInfo;
 
         RangingSessionCallback(
                 @NonNull CountDownLatch ctrlCountDownLatch) {
@@ -745,6 +747,7 @@ public class UwbManagerTest {
 
         public void onStarted(@NonNull PersistableBundle sessionInfo) {
             onStartedCalled = true;
+            this.sessionInfo = sessionInfo;
             mCtrlCountDownLatch.countDown();
         }
 
@@ -3300,6 +3303,158 @@ public class UwbManagerTest {
 
                 // Wait for the on closed callback.
                 assertThat(countDownLatch.await(5, TimeUnit.SECONDS)).isTrue();
+            }
+            uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 37)
+    @RequiresFlagsEnabled({com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2})
+    public void testAliroRangingSessionTimestamp() throws Exception {
+        assumeFalse(isEmulator());
+        AliroSpecificationParams params = getAliroSpecificationParams();
+        assumeTrue(params.isAospTimesyncSupported());
+        assumeTrue(params != null && params.getProtocolVersions() != null);
+        if (getVsrApiLevel() >= Build.VERSION_CODES.CINNAMON_BUN) {
+            assertTrue(
+                    params.getProtocolVersions().stream()
+                            .anyMatch(v -> v.getMajor() != 0 || v.getMinor() != 0));
+        } else {
+            // Skip if protocol version is 0x0000
+            assumeTrue(
+                    params.getProtocolVersions().stream()
+                            .anyMatch(v -> v.getMajor() != 0 || v.getMinor() != 0));
+        }
+
+        AliroProtocolVersion protocolVersion =
+                params.getProtocolVersions().stream()
+                        .filter(v -> v.getMajor() != 0 || v.getMinor() != 0)
+                        .findFirst()
+                        .get();
+        int uwbConfig = params.getUwbConfigs().get(0);
+        AliroPulseShapeCombo pulseShapeCombo = params.getPulseShapeCombos().get(0);
+        int channel = params.getChannels().get(0);
+        int chapsPerSlot = params.getChapsPerSlot().get(0);
+        int syncCodeIndex = params.getSyncCodes().get(0);
+        int ranMultiplier = params.getRanMultiplier();
+        int hoppingConfigMode = params.getHoppingConfigModes().get(0);
+        int hoppingSequence = params.getHoppingSequences().get(0);
+
+        byte[] sessionKey =
+                new byte[] {
+                    0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+                    0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10,
+                    0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+                    0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10
+                };
+
+        UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
+        CancellationSignal cancellationSignal = null;
+        CountDownLatch countDownLatch = new CountDownLatch(1);
+        RangingSessionCallback rangingSessionCallback = new RangingSessionCallback(countDownLatch);
+
+        try {
+            uiAutomation.adoptShellPermissionIdentity();
+
+            // 1. Call queryUwbsTimestampMicros and store it
+            long t0 = mUwbManager.queryUwbsTimestampMicros();
+            Log.i(TAG, "UwbDeviceTime: " + t0);
+            long systemTime0 = android.os.SystemClock.elapsedRealtimeNanos() / 1000;
+
+            // 2. Construct Aliro params
+            AliroOpenRangingParams aliroOpenRangingParams =
+                    new AliroOpenRangingParams.Builder()
+                            .setProtocolVersion(protocolVersion)
+                            .setUwbConfig(uwbConfig)
+                            .setPulseShapeCombo(pulseShapeCombo)
+                            .setSessionId(25)
+                            .setRanMultiplier(ranMultiplier)
+                            .setChannel(channel)
+                            .setNumChapsPerSlot(chapsPerSlot)
+                            .setNumResponderNodes(1)
+                            .setNumSlotsPerRound(AliroParams.SLOTS_PER_ROUND_6)
+                            .setSyncCodeIndex(syncCodeIndex)
+                            .setHoppingConfigMode(hoppingConfigMode)
+                            .setHoppingSequence(hoppingSequence)
+                            .setSessionKey(sessionKey)
+                            .setInitiationTimeMs(500)
+                            .build();
+
+            AliroStartRangingParams aliroStartRangingParams =
+                    new AliroStartRangingParams.Builder()
+                            .setSessionId(aliroOpenRangingParams.getSessionId())
+                            .setRanMultiplier(aliroOpenRangingParams.getRanMultiplier())
+                            .setInitiationTimeMs(aliroOpenRangingParams.getInitiationTimeMs())
+                            .build();
+
+            // Open ranging session
+            cancellationSignal =
+                    mUwbManager.openRangingSession(
+                            aliroOpenRangingParams.toBundle(),
+                            Executors.newSingleThreadExecutor(),
+                            rangingSessionCallback,
+                            mDefaultChipId);
+
+            // Wait for onOpened
+            assertThat(countDownLatch.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(rangingSessionCallback.onOpenedCalled).isTrue();
+
+            // Start ranging session
+            countDownLatch = new CountDownLatch(1);
+            rangingSessionCallback.replaceCtrlCountDownLatch(countDownLatch);
+            rangingSessionCallback.rangingSession.start(aliroStartRangingParams.toBundle());
+
+            // Wait for onStarted
+            assertThat(countDownLatch.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(rangingSessionCallback.onStartedCalled).isTrue();
+            assertThat(rangingSessionCallback.sessionInfo).isNotNull();
+
+            // Get uwbTime0 from sessionInfo
+            AliroRangingStartedParams startedParams =
+                    AliroRangingStartedParams.fromBundle(rangingSessionCallback.sessionInfo);
+            long uwbTime0 = startedParams.getUwbTime0();
+
+            long systemTime1 = android.os.SystemClock.elapsedRealtimeNanos() / 1000;
+
+            long resolutionNanos = mUwbManager.elapsedRealtimeResolutionNanos(mDefaultChipId);
+            Log.i(
+                    TAG,
+                    "testAliroRangingSessionTimestamp: t0="
+                            + t0
+                            + ", uwbTime0="
+                            + uwbTime0
+                            + ", systemTime0="
+                            + systemTime0
+                            + ", systemTime1="
+                            + systemTime1
+                            + ", resolutionNanos="
+                            + resolutionNanos);
+
+            // 3. Verify uwbTime0 is monotonically higher than t0
+            assertThat(uwbTime0).isGreaterThan(t0);
+
+            long elapsedUwbTime = uwbTime0 - t0;
+            long elapsedSystemTime = (systemTime1 - systemTime0) + 500_000 /*Initiation time */;
+            long toleranceUs = 200_000; // 200 millis buffer.
+            assertThat(Math.abs(elapsedUwbTime - elapsedSystemTime)).isLessThan(toleranceUs);
+
+            // Stop ongoing session
+            countDownLatch = new CountDownLatch(1);
+            rangingSessionCallback.replaceCtrlCountDownLatch(countDownLatch);
+            rangingSessionCallback.rangingSession.stop();
+
+            // Wait for onStopped
+            assertThat(countDownLatch.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(rangingSessionCallback.onStoppedCalled).isTrue();
+
+        } finally {
+            if (cancellationSignal != null) {
+                cancellationSignal.cancel();
+                countDownLatch = new CountDownLatch(1);
+                rangingSessionCallback.replaceCtrlCountDownLatch(countDownLatch);
+                assertThat(countDownLatch.await(5, TimeUnit.SECONDS)).isTrue();
+                assertThat(rangingSessionCallback.onClosedCalled).isTrue();
             }
             uiAutomation.dropShellPermissionIdentity();
         }
