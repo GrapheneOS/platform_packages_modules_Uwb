@@ -463,6 +463,75 @@ public class RangingFrameworkTest {
         assertTrue(rangingCapabilities.isTechnologyEnabled(RangingManager.BLE_RSSI));
     }
 
+    @Test
+    public void testOobSessionCloseDelaysTransportCleanup() throws RemoteException {
+        TransportHandle mockTransport = mock(TransportHandle.class);
+        RangingDevice device = new RangingDevice.Builder().build();
+        RangingPreference rangingPreference = new RangingPreference.Builder(DEVICE_ROLE_INITIATOR,
+                new OobInitiatorRangingConfig.Builder()
+                        .addDeviceHandle(new DeviceHandle.Builder(device, mockTransport).build())
+                        .setRangingMode(RANGING_MODE_AUTO)
+                        .setFastestRangingInterval(Duration.ofMillis(240))
+                        .setSlowestRangingInterval(Duration.ofMillis(1000))
+                        .setSecurityLevel(SECURITY_LEVEL_BASIC)
+                        .build())
+                .build();
+
+        mRangingSession.start(rangingPreference);
+        verify(mMockRangingAdapter, times(1)).startRanging(any(), any(), any(), any());
+
+        // Close session. Transport should NOT be closed immediately.
+        mRangingSession.close();
+        verify(mMockRangingAdapter, times(1)).stopRanging(any());
+        try {
+            verify(mockTransport, times(0)).close();
+        } catch (Exception e) {
+            fail("Unexpected exception: " + e);
+        }
+
+        // Simulate onClosed. Transport should be closed now.
+        mRangingSession.onClosed(RangingSession.Callback.REASON_LOCAL_REQUEST);
+        try {
+            verify(mockTransport, times(1)).close();
+        } catch (Exception e) {
+            fail("Unexpected exception: " + e);
+        }
+    }
+
+    @Test
+    public void testOobSessionClosedByRemoteCleansUpOnClientClose() throws RemoteException {
+        TransportHandle mockTransport = mock(TransportHandle.class);
+        RangingDevice device = new RangingDevice.Builder().build();
+        RangingPreference rangingPreference = new RangingPreference.Builder(DEVICE_ROLE_INITIATOR,
+                new OobInitiatorRangingConfig.Builder()
+                        .addDeviceHandle(new DeviceHandle.Builder(device, mockTransport).build())
+                        .setRangingMode(RANGING_MODE_AUTO)
+                        .setFastestRangingInterval(Duration.ofMillis(240))
+                        .setSlowestRangingInterval(Duration.ofMillis(1000))
+                        .setSecurityLevel(SECURITY_LEVEL_BASIC)
+                        .build())
+                .build();
+
+        mRangingSession.start(rangingPreference);
+
+        // Simulate onClosed from remote side.
+        // Transport should NOT be closed yet (waiting for client close).
+        mRangingSession.onClosed(RangingSession.Callback.REASON_REMOTE_REQUEST);
+        try {
+            verify(mockTransport, times(0)).close();
+        } catch (Exception e) {
+            fail("Unexpected exception: " + e);
+        }
+
+        // Client calls close. Transport should be closed immediately.
+        mRangingSession.close();
+        try {
+            verify(mockTransport, times(1)).close();
+        } catch (Exception e) {
+            fail("Unexpected exception: " + e);
+        }
+    }
+
     private static Executor getExecutor() {
         return Runnable::run;
     }
