@@ -1930,6 +1930,14 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       } for i in range(10)]
       self.initiator.inject_ranging_data(session.handle, self.responder.id, ble_data_list)
 
+      logging.info("Flooding stable UWB measurements to satisfy mOkToStopUWB threshold...")
+      uwb_data_list = [{
+          "ranging_technology": RangingTechnology.UWB,
+          "distance": {"measurement": 7.0, "confidence": 2},
+          "timestamp_millis": int(time.time() * 1000) + i * 200,
+      } for i in range(25)]
+      self.initiator.inject_ranging_data(session.handle, self.responder.id, uwb_data_list)
+
       # Expect UWB to be stopped (State -> ALT_ONLY)
       asserts.assert_true(
           self.initiator.verify_received_data_from_peer_using_technologies(

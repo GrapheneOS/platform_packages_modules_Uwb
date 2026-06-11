@@ -234,7 +234,7 @@ package android.ranging {
     method @RequiresPermission(android.Manifest.permission.RANGING) public void close();
     method @RequiresPermission(android.Manifest.permission.RANGING) public void reconfigureRangingInterval(@IntRange(from=0, to=255) int);
     method @RequiresPermission(android.Manifest.permission.RANGING) public void removeDeviceFromRangingSession(@NonNull android.ranging.RangingDevice);
-    method @NonNull @RequiresPermission(android.Manifest.permission.RANGING) public android.os.CancellationSignal start(@NonNull android.ranging.RangingPreference);
+    method @NonNull @RequiresPermission(anyOf={android.Manifest.permission.RANGING, android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_BACKGROUND_LOCATION}, conditional=true) public android.os.CancellationSignal start(@NonNull android.ranging.RangingPreference);
     method @RequiresPermission(android.Manifest.permission.RANGING) public void stop();
     method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @RequiresPermission(android.Manifest.permission.RANGING) public void updateDlTdoaRangingRounds(@NonNull byte[]);
     method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @RequiresPermission(android.Manifest.permission.RANGING) public void updateDlTdoaRangingRoundsFiraPacket(@NonNull java.util.List<byte[]>);

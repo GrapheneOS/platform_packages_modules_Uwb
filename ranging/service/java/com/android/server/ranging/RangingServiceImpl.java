@@ -27,6 +27,7 @@ import android.os.RemoteException;
 import android.ranging.IRangingAdapter;
 import android.ranging.IRangingCallbacks;
 import android.ranging.IRangingCapabilitiesCallback;
+import android.ranging.RangingConfig;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.RangingPreference;
@@ -34,10 +35,14 @@ import android.ranging.SessionHandle;
 import android.ranging.oob.IOobSendDataListener;
 import android.ranging.oob.OobHandle;
 import android.ranging.oob.OobResponderRangingConfig;
+import android.ranging.raw.RawDtTagRangingConfig;
+import android.ranging.raw.RawInitiatorRangingConfig;
+import android.ranging.raw.RawRangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.List;
 
 public class RangingServiceImpl extends IRangingAdapter.Stub {
@@ -77,7 +82,46 @@ public class RangingServiceImpl extends IRangingAdapter.Stub {
     @Override
     public void startRanging(AttributionSource attributionSource, SessionHandle sessionHandle,
             RangingPreference rangingPreference, IRangingCallbacks callbacks) {
-        mRangingInjector.enforceRangingPermissionForPreflight(attributionSource);
+        boolean requiresRanging = false;
+        boolean requiresLocation = false;
+
+        RangingConfig config = rangingPreference.getRangingParams();
+        if (config != null) {
+            if (config.getRangingSessionType() == RangingConfig.RANGING_SESSION_OOB) {
+                requiresRanging = true;
+            } else {
+                List<RawRangingDevice> devices = new ArrayList<>();
+                if (config instanceof RawInitiatorRangingConfig rawInitiatorConfig) {
+                    devices.addAll(rawInitiatorConfig.getRawRangingDevices());
+                } else if (config instanceof RawResponderRangingConfig rawResponderConfig) {
+                    devices.add(rawResponderConfig.getRawRangingDevice());
+                } else if (config instanceof RawDtTagRangingConfig rawDtTagConfig) {
+                    devices.add(rawDtTagConfig.getDtTag());
+                }
+                for (RawRangingDevice device : devices) {
+                    if (device.getUwbRangingParams() != null
+                            || device.getCsRangingParams() != null
+                            || device.getBleRssiRangingParams() != null
+                            || device.getRttRangingParams() != null
+                            || device.getRttStationRangingParams() != null
+                            || device.getWifiPdRangingParams() != null
+                            || device.getDlTdoaRangingParams() != null) {
+                        requiresRanging = true;
+                    }
+                    if (device.getDlTdoaRangingParams() != null
+                            || device.getLocationRangingParams() != null) {
+                        requiresLocation = true;
+                    }
+                }
+            }
+        }
+
+        if (requiresRanging) {
+            mRangingInjector.enforceRangingPermissionForPreflight(attributionSource);
+        }
+        if (requiresLocation) {
+            mRangingInjector.enforceLocationPermissionForPreflight(attributionSource);
+        }
         mRangingInjector.getRangingServiceManager().startRanging(attributionSource, sessionHandle,
                 rangingPreference, callbacks);
     }
