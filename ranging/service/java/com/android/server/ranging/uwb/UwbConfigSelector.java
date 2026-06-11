@@ -79,6 +79,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -197,9 +198,6 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
                     InternalReason.PEER_CAPABILITIES_MISMATCH);
         }
 
-        // If we've already selected a config, invalidate it
-        mSelectedConfig = null;
-
         mPeerAddresses.put(peer, UwbAddress.fromBytes(capabilities.getAddress()));
         mConfigIds.retainAll(bitset(capabilities.getConfigIds()));
         mChannels.retainAll(bitset(capabilities.getChannels()));
@@ -212,10 +210,15 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
     }
 
     @Override
+    public void selectCommonConfig() throws ConfigSelectionException {
+        mSelectedConfig = new SelectedUwbConfig(mPeerAddresses.keySet());
+    }
+
+    @Override
     public @NonNull Set<TechnologyConfig> selectLocalConfigs(
             @NonNull Set<RangingDevice> peers
     ) throws ConfigSelectionException {
-        if (mSelectedConfig == null) mSelectedConfig = new SelectedUwbConfig(peers);
+        if (mSelectedConfig == null) selectCommonConfig();
         return mSelectedConfig.getLocalConfigs(peers);
     }
 
@@ -223,11 +226,13 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
     public @NonNull Configuration selectRemoteConfig(
             @NonNull RangingDevice peer
     ) throws ConfigSelectionException {
-        if (mSelectedConfig == null) mSelectedConfig = new SelectedUwbConfig(ImmutableSet.of(peer));
+        if (mSelectedConfig == null) selectCommonConfig();
         return mSelectedConfig.getPeerConfig(peer);
     }
 
     private class SelectedUwbConfig {
+        private final int mSessionId;
+        private final byte[] mSessionKeyInfo;
         private final UwbAddress mLocalAddress;
         private final @UwbRangingParams.ConfigId int mConfigId;
         private final @UwbComplexChannel.UwbChannel int mChannel;
@@ -236,6 +241,8 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
         private final Map<RangingDevice, UwbDeviceRole> mPeerRoles;
 
         SelectedUwbConfig(Set<RangingDevice> peers) throws ConfigSelectionException {
+            mSessionId = ThreadLocalRandom.current().nextInt();
+            mSessionKeyInfo = selectSessionKeyInfo();
             mLocalAddress = UwbAddress.createRandomShortAddress();
             mConfigId = selectConfigId();
             mChannel = selectChannel();
@@ -247,39 +254,51 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
         // In the future we can look into combining these into a single multicast session somehow.
 
         public @NonNull ImmutableSet<TechnologyConfig> getLocalConfigs(Set<RangingDevice> peers) {
-            return peers.stream().map(
-                    peer -> new UwbConfig.Builder(
-                            new UwbRangingParams.Builder(
-                                    peer.hashCode(), mConfigId, mLocalAddress,
-                                    mPeerAddresses.get(peer))
-                                    .setSessionKeyInfo(selectSessionKeyInfo(peer))
-                                    .setComplexChannel(new UwbComplexChannel.Builder()
-                                            .setChannel(mChannel)
-                                            .setPreambleIndex(mPreambleIndex)
+            return peers.stream()
+                    .map(
+                            peer ->
+                                    new UwbConfig.Builder(
+                                                    new UwbRangingParams.Builder(
+                                                                    mSessionId,
+                                                                    mConfigId,
+                                                                    mLocalAddress,
+                                                                    mPeerAddresses.get(peer))
+                                                            .setSessionKeyInfo(mSessionKeyInfo)
+                                                            .setComplexChannel(
+                                                                    new UwbComplexChannel.Builder()
+                                                                            .setChannel(mChannel)
+                                                                            .setPreambleIndex(
+                                                                                    mPreambleIndex)
+                                                                            .build())
+                                                            .setRangingUpdateRate(
+                                                                    mRangingUpdateRate)
+                                                            .setSlotDuration(mMinSlotDurationMs)
+                                                            .build())
+                                            .setSessionConfig(mSessionConfig)
+                                            .setDeviceRole(
+                                                    mPeerRoles.get(peer) == UwbDeviceRole.Initiator
+                                                            ? DEVICE_ROLE_RESPONDER
+                                                            : DEVICE_ROLE_INITIATOR)
+                                            .setPeerAddresses(
+                                                    ImmutableBiMap.of(
+                                                            peer, mPeerAddresses.get(peer)))
                                             .build())
-                                    .setRangingUpdateRate(mRangingUpdateRate)
-                                    .setSlotDuration(mMinSlotDurationMs)
-                                    .build())
-                            .setSessionConfig(mSessionConfig)
-                            .setDeviceRole(
-                                    mPeerRoles.get(peer) == UwbDeviceRole.Initiator
-                                            ? DEVICE_ROLE_RESPONDER : DEVICE_ROLE_INITIATOR)
-                            .setPeerAddresses(ImmutableBiMap.of(peer, mPeerAddresses.get(peer)))
-                            .build())
                     .collect(ImmutableSet.toImmutableSet());
         }
 
         public @NonNull Configuration getPeerConfig(RangingDevice peer) {
             return new UwbConfiguration.Builder()
                     .setAddress(mLocalAddress.getAddressBytes())
-                    .setSessionId(peer.hashCode())
+                    .setSessionId(mSessionId)
                     .setConfigId((byte) mConfigId)
                     .setChannel((byte) mChannel)
                     .setPreambleIndex((byte) mPreambleIndex)
-                    .setInterval((short) Utils.getRangingTimingParams((int) mConfigId)
-                            .getRangingInterval((int) mRangingUpdateRate))
+                    .setInterval(
+                            (short)
+                                    Utils.getRangingTimingParams((int) mConfigId)
+                                            .getRangingInterval((int) mRangingUpdateRate))
                     .setSlotDuration((byte) mMinSlotDurationMs)
-                    .setSessionKey(selectSessionKeyInfo(peer))
+                    .setSessionKey(mSessionKeyInfo)
                     .setCountryCode(mCountryCode.getBytes(StandardCharsets.US_ASCII))
                     .setDeviceRole(mPeerRoles.get(peer))
                     .setDeviceMode(UwbDeviceMode.Controller)
@@ -304,14 +323,14 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
                 InternalReason.PEER_CAPABILITIES_MISMATCH);
     }
 
-    private byte[] selectSessionKeyInfo(RangingDevice peer) {
+    private byte[] selectSessionKeyInfo() {
         byte[] sessionKeyInfo;
         if (mOobConfig.getSecurityLevel() == SECURITY_LEVEL_BASIC) {
             sessionKeyInfo = new byte[8];
         } else {
             sessionKeyInfo = new byte[16];
         }
-        new Random(peer.hashCode()).nextBytes(sessionKeyInfo);
+        ThreadLocalRandom.current().nextBytes(sessionKeyInfo);
         return sessionKeyInfo;
     }
 

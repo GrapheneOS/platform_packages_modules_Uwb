@@ -28,8 +28,6 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.AttributionSource;
 import android.content.Context;
-import android.location.Location;
-import android.location.LocationManager;
 import android.ranging.MotionState;
 import android.ranging.RangingCapabilities;
 import android.ranging.RangingConfig;
@@ -67,7 +65,6 @@ import com.android.server.ranging.oob.packets.BleCsCapabilitiesV1;
 import com.android.server.ranging.oob.packets.Capabilities;
 import com.android.server.ranging.oob.packets.Configuration;
 import com.android.server.ranging.oob.packets.LocationUpdate;
-import com.android.server.ranging.oob.packets.Version;
 import com.android.server.ranging.oob.packets.MotionIndicator;
 import com.android.server.ranging.oob.packets.MotionNotification;
 import com.android.server.ranging.oob.packets.OobMessage;
@@ -194,10 +191,14 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
             ImmutableSet<TechnologyConfig> local;
             ImmutableSet<Configuration> remote;
             try {
-                local = mConfigManager.getLocalConfigs(technologies.stream().collect(
-                        Collectors.toMap(
-                                Function.identity(),
-                                unused -> Set.of(mDevice))));
+                mConfigManager.configureForNewSession(technologies);
+                local =
+                        mConfigManager.getLocalConfigs(
+                                technologies.stream()
+                                        .collect(
+                                                Collectors.toMap(
+                                                        Function.identity(),
+                                                        unused -> Set.of(mDevice))));
                 remote = mConfigManager.getRemoteConfigs(mDevice, technologies);
             } catch (ConfigSelectionException e) {
                 Log.w(TAG, "RangingEngine wanted " + technologies + " on " + mDevice + " but we "
@@ -378,17 +379,23 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
             OobPeer peer = mPeers.get(peerDevice);
             Set<RangingTechnology> starting = peer.mEngine.getTechnologiesToStart();
 
-            OobMessage request = mProtocol.getConfigurationRequest(
-                    peerDevice,
-                    mConfigManager.getRemoteConfigs(peerDevice, starting),
-                    MotionIndicator.Supported); // TODO: Read the configuration instead of hard-code
+            mConfigManager.configureForNewSession(starting);
+            OobMessage request =
+                    mProtocol.getConfigurationRequest(
+                            peerDevice,
+                            mConfigManager.getRemoteConfigs(peerDevice, starting),
+                            MotionIndicator.Supported); // TODO: Read the configuration instead of
+            // hard-code
             pendingSends.put(
                     peerDevice,
-                    peer.mConnection.sendData(request.toBytes())
-                            .transformAsync(unused -> {
-                                peer.mOobCompleted.set(null);
-                                return Futures.immediateFuture(null);
-                            }, mOobExecutor));
+                    peer.mConnection
+                            .sendData(request.toBytes())
+                            .transformAsync(
+                                    unused -> {
+                                        peer.mOobCompleted.set(null);
+                                        return Futures.immediateFuture(null);
+                                    },
+                                    mOobExecutor));
 
             starting.forEach(technology -> peersByTechnology
                     .computeIfAbsent(technology, unused -> new HashSet<>())
