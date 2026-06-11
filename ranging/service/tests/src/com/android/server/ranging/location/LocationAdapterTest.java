@@ -22,6 +22,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,7 +40,6 @@ import android.ranging.RangingDevice;
 import com.android.server.ranging.RangingAdapter;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
-import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
 import com.android.server.ranging.oob.packets.LocationUpdate;
 import com.android.server.ranging.oob.packets.Version;
 
@@ -117,7 +117,8 @@ public class LocationAdapterTest {
         mMockRangingInjector = mock(RangingInjector.class);
         when(mMockRangingInjector.isForegroundAppOrService(anyInt(), anyString())).thenReturn(true);
 
-        mLocationAdapter = new LocationAdapter(mMockContext, mMockRangingInjector);
+        mLocationAdapter =
+                new LocationAdapter(mMockContext, mMockRangingInjector, mMockAttributionSource);
     }
 
     @Test
@@ -227,5 +228,32 @@ public class LocationAdapterTest {
         // Verified azimuth bearing: target is exactly North, so bearing is 0 degrees
         double expectedBearing = 0.0;
         assertEquals(expectedBearing, rangingData.getAzimuth().getMeasurement(), 1.0);
+    }
+
+    @Test(expected = SecurityException.class)
+    public void testStartAdapterWithoutLocationPermissionThrowsSecurityException() {
+        doThrow(new SecurityException("Caller does not hold ACCESS_FINE_LOCATION permission"))
+                .when(mMockRangingInjector)
+                .enforceLocationPermissionForPreflight(eq(mMockAttributionSource));
+
+        mLocationAdapter.start(mMockConfig, mMockAttributionSource, mMockCallback);
+    }
+
+    @Test
+    public void testStartAdapterWithPrivilegedCallerStartsAppOpsProxySessionOnInitiatingApp() {
+        mLocationAdapter.start(mMockConfig, null, mMockCallback);
+
+        // 1. Verify manual AppOps proxyFineLocation session is started on mMockAttributionSource
+        verify(mMockAppOpsManager)
+                .startProxyOp(
+                        eq(AppOpsManager.OPSTR_FINE_LOCATION),
+                        eq(10001),
+                        eq("com.example.seekingapp"),
+                        eq("seeker_tag"),
+                        eq("GRAPI LOCATION Ranging"));
+
+        // 2. Verify permission preflight check is still executed on mMockAttributionSource
+        verify(mMockRangingInjector)
+                .enforceLocationPermissionForPreflight(eq(mMockAttributionSource));
     }
 }

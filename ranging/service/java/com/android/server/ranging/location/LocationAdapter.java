@@ -25,10 +25,10 @@ import android.location.LastLocationRequest;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
-import android.location.LocationRequest;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.RangingMeasurement;
+import android.ranging.raw.RawResponderRangingConfig;
 import android.util.Log;
 
 import com.android.server.ranging.RangingAdapter;
@@ -38,15 +38,12 @@ import com.android.server.ranging.common.RangingUtils;
 import com.android.server.ranging.oob.packets.LocationUpdate;
 import com.android.server.ranging.oob.packets.Version;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
+
 import com.google.common.collect.ImmutableSet;
 
-import java.time.Duration;
-import java.util.Set;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.HashSet;
-import android.ranging.raw.RawResponderRangingConfig;
-import android.ranging.raw.RawRangingDevice;
 
 /**
  * LocationAdapter manages FLP location updates, manual AppOps proxy blaming, and geodetic-to-ENU
@@ -56,6 +53,7 @@ public class LocationAdapter implements RangingAdapter {
     private static final String TAG = "LocationAdapter";
     private final Context mContext;
     private final RangingInjector mRangingInjector;
+    private final AttributionSource mAttributionSource;
     private final LocationManager mLocationManager;
     private final AppOpsManager mAppOpsManager;
 
@@ -71,9 +69,13 @@ public class LocationAdapter implements RangingAdapter {
     private Location mLocalLocation;
     private final Map<RangingDevice, Location> mPeerLocations = new ConcurrentHashMap<>();
 
-    public LocationAdapter(@NonNull Context context, @NonNull RangingInjector rangingInjector) {
+    public LocationAdapter(
+            @NonNull Context context,
+            @NonNull RangingInjector rangingInjector,
+            @NonNull AttributionSource attributionSource) {
         mContext = context;
         mRangingInjector = rangingInjector;
+        mAttributionSource = attributionSource;
         mLocationManager = context.getSystemService(LocationManager.class);
         mAppOpsManager = context.getSystemService(AppOpsManager.class);
     }
@@ -95,6 +97,8 @@ public class LocationAdapter implements RangingAdapter {
         Log.i(TAG, "Starting LOCATION ranging adapter...");
         mCallback = callback;
         mNonPrivilegedAttributionSource = nonPrivilegedAttributionSource;
+
+        mRangingInjector.enforceLocationPermissionForPreflight(mAttributionSource);
 
         if (mNonPrivilegedAttributionSource != null && !mRangingInjector.isForegroundAppOrService(
                 mNonPrivilegedAttributionSource.getUid(),
@@ -125,7 +129,7 @@ public class LocationAdapter implements RangingAdapter {
             return;
         }
 
-        mAppOpsBlamer = new LocationAppOpsBlamer(mAppOpsManager, mNonPrivilegedAttributionSource);
+        mAppOpsBlamer = new LocationAppOpsBlamer(mAppOpsManager, mAttributionSource);
 
         if (!mAppOpsBlamer.startBlame()) {
             mCallback.onClosed(RangingUtils.InternalReason.SYSTEM_POLICY);
@@ -157,14 +161,11 @@ public class LocationAdapter implements RangingAdapter {
      * Registers location updates with Fused Location Provider using context attribution.
      */
     private void registerLocationUpdates() {
-        AttributionSource source = mNonPrivilegedAttributionSource != null
-                ? mNonPrivilegedAttributionSource
-                : mContext.getAttributionSource();
         LocationManager locationManager = getAttributionLocationManager();
 
         locationManager.requestLocationUpdates(
                 LocationManager.FUSED_PROVIDER,
-                mConfig.asLocationRequest(source),
+                mConfig.asLocationRequest(mAttributionSource),
                 mContext.getMainExecutor(),
                 mLocationListener);
 
@@ -194,9 +195,7 @@ public class LocationAdapter implements RangingAdapter {
      */
     @NonNull
     private LocationManager getAttributionLocationManager() {
-        String attributionTag = mNonPrivilegedAttributionSource != null
-                ? mNonPrivilegedAttributionSource.getAttributionTag()
-                : mContext.getAttributionTag();
+        String attributionTag = mAttributionSource.getAttributionTag();
         if (attributionTag == null || attributionTag.isEmpty()) {
             attributionTag = "LocationService";
         }
