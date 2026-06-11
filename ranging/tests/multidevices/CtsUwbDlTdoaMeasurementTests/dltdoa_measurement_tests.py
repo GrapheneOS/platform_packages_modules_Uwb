@@ -21,6 +21,9 @@ from mobly import config_parser
 from mobly import suite_runner
 from mobly import utils as mobly_utils
 
+from android.platform.test.annotations import ApiTest
+from android.platform.test.annotations import CddTest
+
 from lib import utils
 from lib.dltdoa import CoordinateType
 from lib.dltdoa import DlTdoaRangingParams
@@ -49,7 +52,7 @@ class DlTdoaMeasurementTests(RangingBaseTest):
 #     --session-id 305419896 \
 #     --channel-number 9 \
 #     --slots-per-ranging-round 6 \
-#     --slot-duration-rstu 1200 \
+#     --slot-duration-rstu 2400 \
 #     --ranging-interval-ms 1680 \
 #     --preamble-code-index 12 \
 #     --sts-iv 334455667788 \
@@ -348,8 +351,76 @@ class DlTdoaMeasurementTests(RangingBaseTest):
               f"upper not found in anchor_height_above_floor_range_data: "
                   + f"{anchor_height_above_floor_range_data}")
 
+  @ApiTest(apis=[
+    'android.ranging.DlTdoaMeasurement#getMeasurementVersion',
+    'android.ranging.DlTdoaMeasurement#getMessageType',
+    'android.ranging.DlTdoaMeasurement#getMessageControl',
+    'android.ranging.DlTdoaMeasurement#isTxTimestampInCommonTimeBase',
+    'android.ranging.DlTdoaMeasurement#getBlockIndex',
+    'android.ranging.DlTdoaMeasurement#getRoundIndex',
+    'android.ranging.DlTdoaMeasurement#getNlos',
+    'android.ranging.DlTdoaMeasurement#getAoaAzimuth',
+    'android.ranging.DlTdoaMeasurement#getAoaAzimuthFom',
+    'android.ranging.DlTdoaMeasurement#getAoaElevation',
+    'android.ranging.DlTdoaMeasurement#getAoaElevationFom',
+    'android.ranging.DlTdoaMeasurement#getRssi',
+    'android.ranging.DlTdoaMeasurement#getTxTimestamp',
+    'android.ranging.DlTdoaMeasurement#getRxTimestamp',
+    'android.ranging.DlTdoaMeasurement#getAnchorCfo',
+    'android.ranging.DlTdoaMeasurement#getCfo',
+    'android.ranging.DlTdoaMeasurement#getInitiatorReplyTime',
+    'android.ranging.DlTdoaMeasurement#getResponderReplyTime',
+    'android.ranging.DlTdoaMeasurement#getInitiatorResponderTof',
+    'android.ranging.DlTdoaMeasurement#getAnchorLocation',
+    'android.ranging.DlTdoaMeasurement#getActiveRangingRoundIndexes',
+    'android.ranging.DlTdoaMeasurement#hasSuperclusterId',
+    'android.ranging.DlTdoaMeasurement#getSuperclusterId',
+    'android.ranging.DlTdoaMeasurement.Wgs84Location#getLatitude',
+    'android.ranging.DlTdoaMeasurement.Wgs84Location#getLongitude',
+    'android.ranging.DlTdoaMeasurement.Wgs84Location#getAltitude',
+    'android.ranging.DlTdoaMeasurement.Wgs84Location#writeToParcel',
+    'android.ranging.DlTdoaMeasurement.RelativeLocation#getX',
+    'android.ranging.DlTdoaMeasurement.RelativeLocation#getY',
+    'android.ranging.DlTdoaMeasurement.RelativeLocation#getZ',
+    'android.ranging.DlTdoaMeasurement.ZElementExtension#getAnchorFloorNumber',
+    'android.ranging.DlTdoaMeasurement.ZElementExtension#isAnchorFloorNumberOutOfRange',
+    'android.ranging.DlTdoaMeasurement.ZElementExtension#getExpectedToMove',
+    'android.ranging.DlTdoaMeasurement.ZElementExtension#getAnchorHeightAboveFloor',
+    'android.ranging.DlTdoaMeasurement.ZElementExtension#isAnchorHeightAboveFloorOutOfRange',
+    'android.ranging.DlTdoaMeasurement.ZElementExtension#getAnchorHeightAboveFloorUncertainty',
+    'android.ranging.DlTdoaMeasurement.ZElementExtension#getAnchorHeightAboveFloorRange',
+    'android.ranging.DlTdoaMeasurement.AnchorLocation#getCoordinateType',
+    'android.ranging.DlTdoaMeasurement.AnchorLocation#getRawBytes',
+    'android.ranging.DlTdoaMeasurement.AnchorLocation#getWgs84Location(',
+    'android.ranging.DlTdoaMeasurement.AnchorLocation#getRelativeLocation',
+    'android.ranging.DlTdoaMeasurement.AnchorLocation#getZElementExtension',
+  ])
+  @CddTest(requirements = ['7.3.13/C-1-1,C-1-2'])
   def test_dl_tdoa_measurement(self):
-    """Verifies UWB DL-TDoA measurement."""
+    """Test UWB DL-TDoA measurements with DTMs from DT-Anchors.
+
+    Test Preconditions:
+      * Two DT-Anchors with pre-configured DL-TDoA parameters.
+      * One Android devices that support UWB DL-TDoA as a DT-Tag.
+      * The device is placed under UWB coverage of two DT-Anchors.
+
+    Test Steps:
+      1. Set up UWB DT-Tag preferences for a DL-TDoA session.
+      2. Start the ranging session on the DT-Tag.
+      3. Collect DL-TDoA measurements for 10 seconds.
+      4. Verify Poll DTM is received from the DT-Anchor 1.
+      5. Verify Response DTM is received from the DT-Anchor 2.
+      6. Verify Final DTM is received from the DT-Anchor 1.
+      7. Stop the ranging session.
+
+    Expected Results:
+      * The ranging session starts successfully.
+      * The Poll DTM, Response DTM, and Final DTM are received with the correct
+        message types and ranging rounds.
+      * The Tx and Rx timestamps are 8 bytes.
+      * The Relative Anchor Location data is present.
+      * The ranging session is closed successfully.
+    """
 
     asserts.skip_if(
         self.tag.ad.is_emulator,
