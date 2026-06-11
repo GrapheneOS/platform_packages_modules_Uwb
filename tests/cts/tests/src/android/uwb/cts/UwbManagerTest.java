@@ -3155,13 +3155,11 @@ public class UwbManagerTest {
         assumeFalse(isEmulator());
 
         CccSpecificationParams cccParams = getCccSpecificationParams();
-        if (cccParams != null) {
-            assumeTrue(cccParams.isAospTimesyncSupported());
-        }
         AliroSpecificationParams aliroParams = getAliroSpecificationParams();
-        if (aliroParams != null) {
-            assumeTrue(aliroParams.isAospTimesyncSupported());
-        }
+        boolean cccTimesyncSupported = (cccParams != null) && cccParams.isAospTimesyncSupported();
+        boolean aliroTimesyncSupported =
+                (aliroParams != null) && aliroParams.isAospTimesyncSupported();
+        assumeTrue(cccTimesyncSupported || aliroTimesyncSupported);
 
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         String macAddress = "00:11:22:AA:BB:CC";
