@@ -288,12 +288,33 @@ public class RangingInjector {
         }
     }
 
-    public boolean checkUwbRangingPermissionForStartDataDelivery(
+    public boolean checkRangingPermissionForStartDataDelivery(
             @NonNull AttributionSource attributionSource, @NonNull String message) {
         int permissionCheckResult =
                 mPermissionManager.checkPermissionForStartDataDelivery(
                         RANGING, attributionSource, message);
         return permissionCheckResult == PERMISSION_GRANTED;
+    }
+
+    public boolean checkLocationPermissionForStartDataDelivery(
+            @NonNull AttributionSource attributionSource, @NonNull String message) {
+        int permissionCheckResult =
+                mPermissionManager.checkPermissionForStartDataDelivery(
+                        android.Manifest.permission.ACCESS_FINE_LOCATION,
+                        attributionSource,
+                        message);
+        return permissionCheckResult == PERMISSION_GRANTED;
+    }
+
+    public void finishRangingPermissionForDataDelivery(
+            @NonNull AttributionSource attributionSource) {
+        mPermissionManager.finishDataDelivery(RANGING, attributionSource);
+    }
+
+    public void finishLocationPermissionForDataDelivery(
+            @NonNull AttributionSource attributionSource) {
+        mPermissionManager.finishDataDelivery(
+                android.Manifest.permission.ACCESS_FINE_LOCATION, attributionSource);
     }
 
     public void enforceLocationPermissionForPreflight(
