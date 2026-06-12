@@ -139,7 +139,7 @@ public class UwbRangingData {
                     + ", MacAddressMode = " + mMacAddressMode
                     + ", NoOfRangingMeasures = " + mNoOfRangingMeasures
                     + ", RangingTwoWayMeasures = " + Arrays.toString(mRangingTwoWayMeasures)
-                    //+ ", RawNotificationData = " + Arrays.toString(mRawNtfData)
+                    + ", RawNotificationData = " + Arrays.toString(mRawNtfData)
                     + '}';
         } else if (mRangingMeasuresType == UwbUciConstants.RANGING_MEASUREMENT_TYPE_OWR_AOA) {
             return "UwbRangingData { "
@@ -152,7 +152,7 @@ public class UwbRangingData {
                     + ", MacAddressMode = " + mMacAddressMode
                     + ", NoOfRangingMeasures = " + mNoOfRangingMeasures
                     + ", RangingOwrAoaMeasure = " + mRangingOwrAoaMeasure.toString()
-                    //+ ", RawNotificationData = " + Arrays.toString(mRawNtfData)
+                    + ", RawNotificationData = " + Arrays.toString(mRawNtfData)
                     + '}';
         } else if (mRangingMeasuresType == UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA
                 || mRangingMeasuresType == UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA_V2) {
@@ -166,7 +166,7 @@ public class UwbRangingData {
                     + ", MacAddressMode = " + mMacAddressMode
                     + ", NoOfRangingMeasures = " + mNoOfRangingMeasures
                     + ", RangingDlTDoAMeasure = " + Arrays.toString(mUwbDlTDoAMeasurements)
-                    //+ ", RawNotificationData = " + Arrays.toString(mRawNtfData)
+                    + ", RawNotificationData = " + Arrays.toString(mRawNtfData)
                     + '}';
         } else {
             // TODO(jh0.jang) : ONE WAY RANGING(TDOA)?

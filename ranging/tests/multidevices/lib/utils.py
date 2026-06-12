@@ -148,8 +148,11 @@ def set_bt_state_and_verify(
     time.sleep(3)
   asserts.assert_equal(ad.bluetooth.isBluetoothOn(), state, 'Bluetooth state change failed')
   # Check for BLE RSSI or BLE CS availability
-  asserts.assert_true(_is_technology_state(ad, RangingTechnology.BLE_RSSI, state, timeout_s=60),
-                      "BT is not %s in ranging API" % failure_msg)
+  if state and not ad.ranging.isTechnologySupported(RangingTechnology.BLE_RSSI):
+    ad.log.warning(f"{ad} BLE RSSI is not supported on the device.")
+  else:
+    asserts.assert_true(_is_technology_state(ad, RangingTechnology.BLE_RSSI, state, timeout_s=60),
+                        "BT is not %s in ranging API" % failure_msg)
   ad.bluetooth.reset()
 
 def reset_wifi_state(

@@ -23,6 +23,7 @@ import static android.permission.PermissionManager.PERMISSION_GRANTED;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.app.ActivityManager;
+import android.app.AppOpsManager;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.AttributionSource;
@@ -103,6 +104,7 @@ public class RangingInjector {
 
     private final CapabilitiesProvider mCapabilitiesProvider;
     private final PermissionManager mPermissionManager;
+    private final AppOpsManager mAppOpsManager;
 
     private final Looper mLooper;
 
@@ -121,6 +123,7 @@ public class RangingInjector {
         mOobController = new OobController(this);
         mTelemetryManager = new TelemetryManager(this);
         mPermissionManager = context.getSystemService(PermissionManager.class);
+        mAppOpsManager = context.getSystemService(AppOpsManager.class);
         mAlarmHandler = new Handler(mLooper);
         mDeviceConfigFacade = new DeviceConfigFacade(new Handler(mLooper), mContext);
     }
@@ -183,22 +186,42 @@ public class RangingInjector {
             @NonNull Object lock
     ) {
         return switch (config.getTechnology()) {
-            case UWB -> new UwbAdapter(
-                    mContext, this, attributionSource, executor, lock, config.getDeviceRole());
-            case CS -> config.getDeviceRole() == RangingPreference.DEVICE_ROLE_INITIATOR
-                    ? new CsAdapter(mContext, this, lock)
-                    : new NoOpRangingAdapter(RangingTechnology.CS, lock);
-            case RTT, RTT_STATION -> new RttAdapter(
-                    mContext, this, executor, lock, config.getDeviceRole(),
-                    config.getTechnology());
-            case RSSI -> config.getDeviceRole() == RangingPreference.DEVICE_ROLE_INITIATOR
-                    ? new BleRssiAdapter(mContext, this, lock)
-                    : new NoOpRangingAdapter(RangingTechnology.RSSI, lock);
-            case WIFI_PD -> new WifiPdAdapter(mContext, this, attributionSource, executor, lock,
-                    config.getDeviceRole());
-            case LOCATION -> new LocationAdapter(mContext, this);
-            default -> throw new IllegalArgumentException(
-                    "Adapter does not exist for technology " + config.getTechnology());
+            case UWB ->
+                    new UwbAdapter(
+                            mContext,
+                            this,
+                            attributionSource,
+                            executor,
+                            lock,
+                            config.getDeviceRole());
+            case CS ->
+                    config.getDeviceRole() == RangingPreference.DEVICE_ROLE_INITIATOR
+                            ? new CsAdapter(mContext, this, lock)
+                            : new NoOpRangingAdapter(RangingTechnology.CS, lock);
+            case RTT, RTT_STATION ->
+                    new RttAdapter(
+                            mContext,
+                            this,
+                            executor,
+                            lock,
+                            config.getDeviceRole(),
+                            config.getTechnology());
+            case RSSI ->
+                    config.getDeviceRole() == RangingPreference.DEVICE_ROLE_INITIATOR
+                            ? new BleRssiAdapter(mContext, this, lock)
+                            : new NoOpRangingAdapter(RangingTechnology.RSSI, lock);
+            case WIFI_PD ->
+                    new WifiPdAdapter(
+                            mContext,
+                            this,
+                            attributionSource,
+                            executor,
+                            lock,
+                            config.getDeviceRole());
+            case LOCATION -> new LocationAdapter(mContext, this, attributionSource);
+            default ->
+                    throw new IllegalArgumentException(
+                            "Adapter does not exist for technology " + config.getTechnology());
         };
     }
 
@@ -250,24 +273,111 @@ public class RangingInjector {
         };
     }
 
-    public void enforceRangingPermissionForPreflight(
-            @NonNull AttributionSource attributionSource) {
+    public void enforceRangingPermissionForPreflight(@NonNull AttributionSource attributionSource) {
         if (!attributionSource.checkCallingUid()) {
-            throw new SecurityException("Invalid attribution source " + attributionSource
-                    + ", callingUid: " + Binder.getCallingUid());
+            throw new SecurityException(
+                    "Invalid attribution source "
+                            + attributionSource
+                            + ", callingUid: "
+                            + Binder.getCallingUid());
         }
-        int permissionCheckResult = mPermissionManager.checkPermissionForPreflight(
-                RANGING, attributionSource);
+        int permissionCheckResult =
+                mPermissionManager.checkPermissionForPreflight(RANGING, attributionSource);
         if (permissionCheckResult != PERMISSION_GRANTED) {
             throw new SecurityException("Caller does not hold RANGING permission");
         }
     }
 
-    public boolean checkUwbRangingPermissionForStartDataDelivery(
+    public boolean checkRangingPermissionForStartDataDelivery(
             @NonNull AttributionSource attributionSource, @NonNull String message) {
-        int permissionCheckResult = mPermissionManager.checkPermissionForStartDataDelivery(
-                RANGING, attributionSource, message);
+        int permissionCheckResult =
+                mPermissionManager.checkPermissionForStartDataDelivery(
+                        RANGING, attributionSource, message);
         return permissionCheckResult == PERMISSION_GRANTED;
+    }
+
+    public boolean checkLocationPermissionForStartDataDelivery(
+            @NonNull AttributionSource attributionSource, @NonNull String message) {
+        int permissionCheckResult =
+                mPermissionManager.checkPermissionForStartDataDelivery(
+                        android.Manifest.permission.ACCESS_FINE_LOCATION,
+                        attributionSource,
+                        message);
+        return permissionCheckResult == PERMISSION_GRANTED;
+    }
+
+    public void finishRangingPermissionForDataDelivery(
+            @NonNull AttributionSource attributionSource) {
+        mPermissionManager.finishDataDelivery(RANGING, attributionSource);
+    }
+
+    public void finishLocationPermissionForDataDelivery(
+            @NonNull AttributionSource attributionSource) {
+        mPermissionManager.finishDataDelivery(
+                android.Manifest.permission.ACCESS_FINE_LOCATION, attributionSource);
+    }
+
+    public void enforceLocationPermissionForPreflight(
+            @NonNull AttributionSource attributionSource) {
+        if (!attributionSource.checkCallingUid()) {
+            throw new SecurityException(
+                    "Invalid attribution source "
+                            + attributionSource
+                            + ", callingUid: "
+                            + Binder.getCallingUid());
+        }
+        int permissionCheckResult =
+                mPermissionManager.checkPermissionForPreflight(
+                        android.Manifest.permission.ACCESS_FINE_LOCATION, attributionSource);
+        Log.i(
+                TAG,
+                "enforceLocationPermissionForPreflight: permissionCheckResult = "
+                        + permissionCheckResult
+                        + " for pkg: "
+                        + attributionSource.getPackageName()
+                        + " uid: "
+                        + attributionSource.getUid());
+        if (permissionCheckResult != PERMISSION_GRANTED) {
+            throw new SecurityException("Caller does not hold ACCESS_FINE_LOCATION permission");
+        }
+        String op = AppOpsManager.permissionToOp(android.Manifest.permission.ACCESS_FINE_LOCATION);
+        if (op != null) {
+            int opMode =
+                    mAppOpsManager.checkOpNoThrow(
+                            op, attributionSource.getUid(), attributionSource.getPackageName());
+            if (opMode != AppOpsManager.MODE_ALLOWED && opMode != AppOpsManager.MODE_DEFAULT) {
+                throw new SecurityException("Caller location AppOp is not allowed");
+            }
+        }
+    }
+
+    public void enforceBackgroundLocationPermissionForPreflight(
+            @NonNull AttributionSource attributionSource) {
+        if (!attributionSource.checkCallingUid()) {
+            throw new SecurityException(
+                    "Invalid attribution source "
+                            + attributionSource
+                            + ", callingUid: "
+                            + Binder.getCallingUid());
+        }
+        int permissionCheckResult = mPermissionManager.checkPermissionForPreflight(
+                android.Manifest.permission.ACCESS_BACKGROUND_LOCATION, attributionSource);
+        Log.i(TAG, "enforceBackgroundLocationPermissionForPreflight: permissionCheckResult = "
+                + permissionCheckResult
+                + " for pkg: " + attributionSource.getPackageName()
+                + " uid: " + attributionSource.getUid());
+        if (permissionCheckResult != PERMISSION_GRANTED) {
+            throw new SecurityException(
+                    "Caller does not hold ACCESS_BACKGROUND_LOCATION permission");
+        }
+        String op = AppOpsManager.permissionToOp(android.Manifest.permission.ACCESS_FINE_LOCATION);
+        if (op != null) {
+            int opMode = mAppOpsManager.checkOpNoThrow(op, attributionSource.getUid(),
+                    attributionSource.getPackageName());
+            if (opMode != AppOpsManager.MODE_ALLOWED && opMode != AppOpsManager.MODE_DEFAULT) {
+                throw new SecurityException("Caller location AppOp is not allowed in background");
+            }
+        }
     }
 
     /**

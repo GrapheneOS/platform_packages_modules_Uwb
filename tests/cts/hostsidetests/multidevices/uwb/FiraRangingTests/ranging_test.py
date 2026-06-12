@@ -2502,7 +2502,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
         destination_addresses=[self.responder_addr],  # Will be over-ridden
         multi_node_mode=uwb_ranging_params.FiraParamEnums
         .MULTI_NODE_MODE_UNICAST,
-        ranging_interval_ms=240 * max_fira_ranging_sessions,
+        ranging_interval_ms=240 * (1 + max_fira_ranging_sessions),
         slots_per_ranging_round=6,
         in_band_termination_attempt_count=3,
     )
@@ -2513,26 +2513,33 @@ class RangingTest(uwb_base_test.UwbBaseTest):
         destination_addresses=[self.initiator_addr],   # Will be over-ridden
         multi_node_mode=uwb_ranging_params.FiraParamEnums
         .MULTI_NODE_MODE_UNICAST,
-        ranging_interval_ms=240 * max_fira_ranging_sessions,
+        ranging_interval_ms=240 * (1 + max_fira_ranging_sessions),
         slots_per_ranging_round=6,
         in_band_termination_attempt_count=3,
     )
+    # Generate a random session ID to avoid reusing the same session ID in
+    # parallel setups.
+    start_session_id = random.randint(10, 1000)*100
     for i in range(max_fira_ranging_sessions):
-      addr_i = [1, i]
-      addr_r = [4, i]
+      addr_i = [1, 1 + i]
+      addr_r = [4, 1 + i]
       initiator_params.update(
-        session_id=10+i,
+        session_id=start_session_id + 1 + i,
         device_address = addr_i,
         destination_addresses = [addr_r],
       )
       responder_params.update(
-        session_id=10+i,
+        session_id=start_session_id + 1 + i,
         device_address = addr_r,
         destination_addresses = [addr_i],
       )
       self._verify_one_to_one_ranging(self.initiator, self.responder,
                                       initiator_params, responder_params,
                                       addr_r, session=i, timeout = 30)
+      # Staggered start of sessions.
+      # Ranging rounds are 240ms * (max_fira_ranging_sessions + 1)
+      # so wait 200ms
+      time.sleep(0.2)
     # This should fail.
     if max_fira_ranging_sessions == initiator_max_fira_ranging_sessions:
       initiator_params.update(session_id=10+max_fira_ranging_sessions)

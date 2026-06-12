@@ -31,6 +31,7 @@ import android.ranging.IRangingCapabilitiesCallback;
 import android.ranging.MotionState;
 import android.ranging.RangingConfig;
 import android.ranging.RangingData;
+import android.ranging.RangingManager;
 import android.ranging.RangingDevice;
 import android.ranging.RangingPreference;
 import android.ranging.RangingSession.Callback;
@@ -305,12 +306,19 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
     public class SessionListener implements IBinder.DeathRecipient {
         private final SessionHandle mSessionHandle;
         private final IRangingCallbacks mRangingCallbacks;
+        private final AttributionSource mAttributionSource;
         private final SessionTelemetryLogger mTelemetryLogger;
         private final StateMachine<State> mStateMachine;
+        private boolean mRangingPermissionStarted = false;
+        private boolean mLocationPermissionStarted = false;
 
-        SessionListener(SessionHandle sessionHandle, IRangingCallbacks callbacks) {
+        SessionListener(
+                SessionHandle sessionHandle,
+                IRangingCallbacks callbacks,
+                AttributionSource attributionSource) {
             mSessionHandle = sessionHandle;
             mRangingCallbacks = callbacks;
+            mAttributionSource = attributionSource;
             mStateMachine = new StateMachine<>(State.CLOSED);
             try {
                 mRangingCallbacks.asBinder().linkToDeath(this, 0);
@@ -381,6 +389,31 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
         public void onResults(
                 @NonNull RangingDevice peer, @NonNull RangingData data
         ) {
+            boolean permissionGranted = true;
+            if (data.getRangingTechnology() == RangingManager.LOCATION) {
+                if (!mLocationPermissionStarted) {
+                    permissionGranted = mRangingInjector
+                            .checkLocationPermissionForStartDataDelivery(
+                                    mAttributionSource, "ranging location result");
+                    if (permissionGranted) {
+                        mLocationPermissionStarted = true;
+                    }
+                }
+            } else {
+                if (!mRangingPermissionStarted) {
+                    permissionGranted = mRangingInjector
+                            .checkRangingPermissionForStartDataDelivery(
+                                    mAttributionSource, "ranging result");
+                    if (permissionGranted) {
+                        mRangingPermissionStarted = true;
+                    }
+                }
+            }
+            if (!permissionGranted) {
+                Log.e(TAG, "Not delivering results because of permission denial, technology: "
+                        + data.getRangingTechnology() + ", session: " + mSessionHandle);
+                return;
+            }
             try {
                 mRangingCallbacks.onResults(mSessionHandle, peer, data);
             } catch (RemoteException e) {
@@ -390,6 +423,20 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
 
         public void onDlTdoaResults(@NonNull RangingDevice peer,
                 @NonNull DlTdoaMeasurement measurement) {
+            boolean permissionGranted = true;
+            if (!mLocationPermissionStarted) {
+                permissionGranted = mRangingInjector
+                        .checkLocationPermissionForStartDataDelivery(
+                                mAttributionSource, "ranging DL-TDoA result");
+                if (permissionGranted) {
+                    mLocationPermissionStarted = true;
+                }
+            }
+            if (!permissionGranted) {
+                Log.e(TAG, "Not delivering DL-TDoA results because of location permission"
+                        + " denial, session: " + mSessionHandle);
+                return;
+            }
             try {
                 mRangingCallbacks.onDlTdoaResults(mSessionHandle, peer, measurement);
             } catch (RemoteException e) {
@@ -408,6 +455,14 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
 
         public synchronized void onSessionClosed(@InternalReason int reason) {
             Log.v(TAG, "onSessionClosed reason " + reason);
+            if (mRangingPermissionStarted) {
+                mRangingInjector.finishRangingPermissionForDataDelivery(mAttributionSource);
+                mRangingPermissionStarted = false;
+            }
+            if (mLocationPermissionStarted) {
+                mRangingInjector.finishLocationPermissionForDataDelivery(mAttributionSource);
+                mLocationPermissionStarted = false;
+            }
             RangingSession rangingSession = mSessions.remove(mSessionHandle);
             if (rangingSession == null) {
                 Log.w(TAG, "onSessionClosed for already closed session: " + mSessionHandle);
@@ -542,7 +597,8 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
             mRangingInjector.getTelemetryManager().registerLogger(
                     args.handle, args.preference.getDeviceRole(),
                     baseParams.getRangingSessionType(), args.attributionSource);
-            SessionListener listener = new SessionListener(args.handle, args.callbacks);
+            SessionListener listener = new SessionListener(
+                    args.handle, args.callbacks, args.attributionSource);
 
             switch (baseParams) {
                 case RawDtTagRangingConfig params -> startSession(params, args,

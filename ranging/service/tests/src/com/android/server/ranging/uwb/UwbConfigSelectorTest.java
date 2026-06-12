@@ -588,4 +588,33 @@ public class UwbConfigSelectorTest {
             assertThat(peerConfig.getSlotDuration()).isEqualTo(DURATION_2_MS);
         }
     }
+
+    @Test
+    public void selectCommonConfigs_shouldRegenerateSessionIdAndKey()
+            throws ConfigSelectionException {
+        RangingDevice peer = new RangingDevice.Builder().build();
+        UwbConfigSelector configSelector = createConfigSelector();
+        configSelector.addPeerCapabilities(
+                peer, createCapabilities((byte) 0).build(), DEVICETYPE_PHONE);
+
+        UwbConfig localConfig =
+                (UwbConfig)
+                        Iterables.getOnlyElement(configSelector.selectLocalConfigs(Set.of(peer)));
+        UwbConfiguration peerConfig = (UwbConfiguration) configSelector.selectRemoteConfig(peer);
+
+        assertThat(localConfig.getParameters().getSessionId()).isEqualTo(peerConfig.getSessionId());
+        assertThat(localConfig.getParameters().getSessionKeyInfo())
+                .isEqualTo(peerConfig.getSessionKey());
+
+        configSelector.selectCommonConfig();
+
+        UwbConfig localConfig2 =
+                (UwbConfig)
+                        Iterables.getOnlyElement(configSelector.selectLocalConfigs(Set.of(peer)));
+
+        assertThat(localConfig2.getParameters().getSessionId())
+                .isNotEqualTo(peerConfig.getSessionId());
+        assertThat(localConfig2.getParameters().getSessionKeyInfo())
+                .isNotEqualTo(peerConfig.getSessionKey());
+    }
 }

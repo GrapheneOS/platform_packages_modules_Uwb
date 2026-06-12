@@ -24,17 +24,24 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.AlarmManager;
+import android.app.AppOpsManager;
 import android.content.AttributionSource;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.ranging.RangingDevice;
 import android.ranging.SessionConfig;
 import android.ranging.uwb.DlTdoaRangingParams;
@@ -44,6 +51,7 @@ import android.ranging.uwb.UwbRangingParams;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.ranging.flags.Flags;
 import com.android.ranging.uwb.backend.internal.DtTagParameters;
 import com.android.ranging.uwb.backend.internal.RangingController;
 import com.android.ranging.uwb.backend.internal.RangingPosition;
@@ -83,6 +91,8 @@ public class UwbAdapterTest {
     @Rule
     public final MockitoRule mMockito = MockitoJUnit.rule();
 
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
     @Mock(answer = Answers.RETURNS_DEEP_STUBS)
     private Context mMockContext;
     @Mock
@@ -101,6 +111,8 @@ public class UwbAdapterTest {
     private UwbDevice mMockLocalDevice;
     @Mock
     private AlarmManager mMockAlarmManager;
+    @Mock private AppOpsManager mMockAppOpsManager;
+    @Mock private AttributionSource mMockNonPrivilegedAttributionSource;
 
     /** Class under test */
     private UwbAdapter mUwbAdapter;
@@ -129,6 +141,11 @@ public class UwbAdapterTest {
                 .thenReturn(true);
         when(mMockRangingInjector.isRangingTechnologyEnabled(any())).thenReturn(true);
         when(mMockContext.getSystemService(AlarmManager.class)).thenReturn(mMockAlarmManager);
+        when(mMockContext.getSystemService(AppOpsManager.class)).thenReturn(mMockAppOpsManager);
+        when(mMockRangingInjector.isForegroundAppOrService(anyInt(), any())).thenReturn(true);
+        when(mMockNonPrivilegedAttributionSource.getUid()).thenReturn(10001);
+        when(mMockNonPrivilegedAttributionSource.getPackageName()).thenReturn("com.example.app");
+        when(mMockNonPrivilegedAttributionSource.getAttributionTag()).thenReturn("some_tag");
         mUwbAdapter = new UwbAdapter(mMockContext, mMockRangingInjector, mMockAttributionSource,
                 MoreExecutors.newDirectExecutorService(), new Object(), mMockUwbClient);
     }
@@ -291,5 +308,353 @@ public class UwbAdapterTest {
         assertThat(paramsCaptor.getValue()).isInstanceOf(DtTagParameters.class);
         callback.getValue().onRangingInitialized(mMockLocalDevice);
         verify(mMockCallback).onStarted(eq(ImmutableSet.of()));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    public void start_startsDlTdoaSession_withAppOpsBlamer_success() {
+        RangingTag mockRangingTag = mock(RangingTag.class);
+        mUwbAdapter =
+                new UwbAdapter(
+                        mMockContext,
+                        mMockRangingInjector,
+                        mMockAttributionSource,
+                        MoreExecutors.newDirectExecutorService(),
+                        new Object(),
+                        mockRangingTag);
+        UwbAddress deviceAddress = UwbAddress.fromBytes(new byte[] {1, 2});
+        UwbComplexChannel complexChannel =
+                new UwbComplexChannel.Builder().setChannel(9).setPreambleIndex(10).build();
+        DlTdoaRangingParams params =
+                new DlTdoaRangingParams.Builder(1)
+                        .setComplexChannel(complexChannel)
+                        .setDeviceAddress(deviceAddress)
+                        .setSessionKeyInfo(new byte[] {1, 2, 3, 4})
+                        .build();
+        SessionConfig sessionConfig = new SessionConfig.Builder().build();
+        RangingDevice rangingDevice = new RangingDevice.Builder().build();
+        DlTdoaConfig dlTdoaConfig =
+                new DlTdoaConfig(params, sessionConfig, 1, rangingDevice, deviceAddress);
+
+        when(mMockAppOpsManager.startProxyOp(any(), anyInt(), any(), any(), any()))
+                .thenReturn(AppOpsManager.MODE_ALLOWED);
+
+        mUwbAdapter.start(dlTdoaConfig, mMockNonPrivilegedAttributionSource, mMockCallback);
+
+        verify(mockRangingTag).startRanging(any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    public void start_startsDlTdoaSession_withAppOpsBlamer_failed() {
+        RangingTag mockRangingTag = mock(RangingTag.class);
+        mUwbAdapter =
+                new UwbAdapter(
+                        mMockContext,
+                        mMockRangingInjector,
+                        mMockAttributionSource,
+                        MoreExecutors.newDirectExecutorService(),
+                        new Object(),
+                        mockRangingTag);
+        UwbAddress deviceAddress = UwbAddress.fromBytes(new byte[] {1, 2});
+        UwbComplexChannel complexChannel =
+                new UwbComplexChannel.Builder().setChannel(9).setPreambleIndex(10).build();
+        DlTdoaRangingParams params =
+                new DlTdoaRangingParams.Builder(1)
+                        .setComplexChannel(complexChannel)
+                        .setDeviceAddress(deviceAddress)
+                        .setSessionKeyInfo(new byte[] {1, 2, 3, 4})
+                        .build();
+        SessionConfig sessionConfig = new SessionConfig.Builder().build();
+        RangingDevice rangingDevice = new RangingDevice.Builder().build();
+        DlTdoaConfig dlTdoaConfig =
+                new DlTdoaConfig(params, sessionConfig, 1, rangingDevice, deviceAddress);
+
+        when(mMockAppOpsManager.startProxyOp(any(), anyInt(), any(), any(), any()))
+                .thenReturn(AppOpsManager.MODE_IGNORED);
+
+        mUwbAdapter.start(dlTdoaConfig, mMockNonPrivilegedAttributionSource, mMockCallback);
+
+        verify(mockRangingTag, never()).startRanging(any());
+        verify(mMockCallback).onClosed(eq(InternalReason.SYSTEM_POLICY));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    public void onDlTdoaRangingResult_notesBlame_success() {
+        RangingTag mockRangingTag = mock(RangingTag.class);
+        mUwbAdapter =
+                new UwbAdapter(
+                        mMockContext,
+                        mMockRangingInjector,
+                        mMockAttributionSource,
+                        MoreExecutors.newDirectExecutorService(),
+                        new Object(),
+                        mockRangingTag);
+        UwbAddress deviceAddress = UwbAddress.fromBytes(new byte[] {1, 2});
+        UwbComplexChannel complexChannel =
+                new UwbComplexChannel.Builder().setChannel(9).setPreambleIndex(10).build();
+        DlTdoaRangingParams params =
+                new DlTdoaRangingParams.Builder(1)
+                        .setComplexChannel(complexChannel)
+                        .setDeviceAddress(deviceAddress)
+                        .setSessionKeyInfo(new byte[] {1, 2, 3, 4})
+                        .build();
+        SessionConfig sessionConfig = new SessionConfig.Builder().build();
+        RangingDevice rangingDevice = new RangingDevice.Builder().build();
+        DlTdoaConfig dlTdoaConfig =
+                new DlTdoaConfig(params, sessionConfig, 1, rangingDevice, deviceAddress);
+
+        when(mMockAppOpsManager.startProxyOp(any(), anyInt(), any(), any(), any()))
+                .thenReturn(AppOpsManager.MODE_ALLOWED);
+        when(mMockAppOpsManager.noteProxyOpNoThrow(any(), any(), anyInt(), any(), any()))
+                .thenReturn(AppOpsManager.MODE_ALLOWED);
+
+        ArgumentCaptor<RangingSessionCallback> callback =
+                ArgumentCaptor.forClass(RangingSessionCallback.class);
+        mUwbAdapter.start(dlTdoaConfig, mMockNonPrivilegedAttributionSource, mMockCallback);
+        verify(mockRangingTag).startRanging(callback.capture());
+
+        com.android.ranging.uwb.backend.internal.DlTdoaMeasurement mockMeasurement =
+                mock(com.android.ranging.uwb.backend.internal.DlTdoaMeasurement.class);
+        when(mockMeasurement.getMeasurementVersion())
+                .thenReturn(
+                        com.android.ranging.uwb.backend.internal.DlTdoaMeasurement
+                                .MEASUREMENT_VERSION_1);
+        when(mockMeasurement.getAnchorLocation()).thenReturn(new byte[] {1, 2, 3});
+        when(mockMeasurement.getActiveRangingRounds()).thenReturn(new byte[] {0});
+
+        UwbDevice mockAnchor = UwbDevice.createForAddress(deviceAddress.getAddressBytes());
+        callback.getValue().onDlTdoaRangingResult(mockAnchor, mockMeasurement);
+
+        verify(mMockAppOpsManager)
+                .noteProxyOpNoThrow(
+                        eq(AppOpsManager.OPSTR_FINE_LOCATION),
+                        anyString(),
+                        anyInt(),
+                        any(),
+                        anyString());
+        verify(mMockCallback).onDlTdoaRangingResult(any(), any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    public void onDlTdoaRangingResult_notesBlame_failed() {
+        RangingTag mockRangingTag = mock(RangingTag.class);
+        mUwbAdapter =
+                new UwbAdapter(
+                        mMockContext,
+                        mMockRangingInjector,
+                        mMockAttributionSource,
+                        MoreExecutors.newDirectExecutorService(),
+                        new Object(),
+                        mockRangingTag);
+        UwbAddress deviceAddress = UwbAddress.fromBytes(new byte[] {1, 2});
+        UwbComplexChannel complexChannel =
+                new UwbComplexChannel.Builder().setChannel(9).setPreambleIndex(10).build();
+        DlTdoaRangingParams params =
+                new DlTdoaRangingParams.Builder(1)
+                        .setComplexChannel(complexChannel)
+                        .setDeviceAddress(deviceAddress)
+                        .setSessionKeyInfo(new byte[] {1, 2, 3, 4})
+                        .build();
+        SessionConfig sessionConfig = new SessionConfig.Builder().build();
+        RangingDevice rangingDevice = new RangingDevice.Builder().build();
+        DlTdoaConfig dlTdoaConfig =
+                new DlTdoaConfig(params, sessionConfig, 1, rangingDevice, deviceAddress);
+
+        when(mMockAppOpsManager.startProxyOp(any(), anyInt(), any(), any(), any()))
+                .thenReturn(AppOpsManager.MODE_ALLOWED);
+        when(mMockAppOpsManager.noteProxyOpNoThrow(any(), any(), anyInt(), any(), any()))
+                .thenReturn(AppOpsManager.MODE_IGNORED);
+
+        ArgumentCaptor<RangingSessionCallback> callback =
+                ArgumentCaptor.forClass(RangingSessionCallback.class);
+        mUwbAdapter.start(dlTdoaConfig, mMockNonPrivilegedAttributionSource, mMockCallback);
+        verify(mockRangingTag).startRanging(callback.capture());
+
+        com.android.ranging.uwb.backend.internal.DlTdoaMeasurement mockMeasurement =
+                mock(com.android.ranging.uwb.backend.internal.DlTdoaMeasurement.class);
+        when(mockMeasurement.getMeasurementVersion())
+                .thenReturn(
+                        com.android.ranging.uwb.backend.internal.DlTdoaMeasurement
+                                .MEASUREMENT_VERSION_1);
+        when(mockMeasurement.getAnchorLocation()).thenReturn(new byte[] {1, 2, 3});
+        when(mockMeasurement.getActiveRangingRounds()).thenReturn(new byte[] {0});
+
+        UwbDevice mockAnchor = UwbDevice.createForAddress(deviceAddress.getAddressBytes());
+        callback.getValue().onDlTdoaRangingResult(mockAnchor, mockMeasurement);
+
+        verify(mMockAppOpsManager)
+                .noteProxyOpNoThrow(
+                        eq(AppOpsManager.OPSTR_FINE_LOCATION),
+                        anyString(),
+                        anyInt(),
+                        any(),
+                        anyString());
+        verify(mMockCallback, never()).onDlTdoaRangingResult(any(), any());
+        verify(mMockCallback).onClosed(eq(InternalReason.SYSTEM_POLICY));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    public void start_startsDlTdoaSession_inBackground_withoutBgLocationPermission_fails() {
+        RangingTag mockRangingTag = mock(RangingTag.class);
+        mUwbAdapter =
+                new UwbAdapter(
+                        mMockContext,
+                        mMockRangingInjector,
+                        mMockAttributionSource,
+                        MoreExecutors.newDirectExecutorService(),
+                        new Object(),
+                        mockRangingTag);
+        UwbAddress deviceAddress = UwbAddress.fromBytes(new byte[] {1, 2});
+        UwbComplexChannel complexChannel =
+                new UwbComplexChannel.Builder().setChannel(9).setPreambleIndex(10).build();
+        DlTdoaRangingParams params =
+                new DlTdoaRangingParams.Builder(1)
+                        .setComplexChannel(complexChannel)
+                        .setDeviceAddress(deviceAddress)
+                        .setSessionKeyInfo(new byte[] {1, 2, 3, 4})
+                        .build();
+        SessionConfig sessionConfig = new SessionConfig.Builder().build();
+        RangingDevice rangingDevice = new RangingDevice.Builder().build();
+        DlTdoaConfig dlTdoaConfig =
+                new DlTdoaConfig(params, sessionConfig, 1, rangingDevice, deviceAddress);
+
+        when(mMockAppOpsManager.startProxyOp(any(), anyInt(), any(), any(), any()))
+                .thenReturn(AppOpsManager.MODE_ALLOWED);
+        // App is in background
+        when(mMockRangingInjector.isForegroundAppOrService(anyInt(), any())).thenReturn(false);
+        // Lacks ACCESS_BACKGROUND_LOCATION
+        doThrow(new SecurityException("Lacks background location"))
+                .when(mMockRangingInjector)
+                .enforceBackgroundLocationPermissionForPreflight(any());
+
+        mUwbAdapter.start(dlTdoaConfig, mMockNonPrivilegedAttributionSource, mMockCallback);
+
+        verify(mMockCallback).onClosed(eq(InternalReason.SYSTEM_POLICY));
+        verify(mockRangingTag, never()).startRanging(any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    public void start_startsDlTdoaSession_inBackground_withBgLocationPermission_success() {
+        RangingTag mockRangingTag = mock(RangingTag.class);
+        mUwbAdapter =
+                new UwbAdapter(
+                        mMockContext,
+                        mMockRangingInjector,
+                        mMockAttributionSource,
+                        MoreExecutors.newDirectExecutorService(),
+                        new Object(),
+                        mockRangingTag);
+        UwbAddress deviceAddress = UwbAddress.fromBytes(new byte[] {1, 2});
+        UwbComplexChannel complexChannel =
+                new UwbComplexChannel.Builder().setChannel(9).setPreambleIndex(10).build();
+        DlTdoaRangingParams params =
+                new DlTdoaRangingParams.Builder(1)
+                        .setComplexChannel(complexChannel)
+                        .setDeviceAddress(deviceAddress)
+                        .setSessionKeyInfo(new byte[] {1, 2, 3, 4})
+                        .build();
+        SessionConfig sessionConfig = new SessionConfig.Builder().build();
+        RangingDevice rangingDevice = new RangingDevice.Builder().build();
+        DlTdoaConfig dlTdoaConfig =
+                new DlTdoaConfig(params, sessionConfig, 1, rangingDevice, deviceAddress);
+
+        when(mMockAppOpsManager.startProxyOp(any(), anyInt(), any(), any(), any()))
+                .thenReturn(AppOpsManager.MODE_ALLOWED);
+        // App is in background
+        when(mMockRangingInjector.isForegroundAppOrService(anyInt(), any())).thenReturn(false);
+        // Holds ACCESS_BACKGROUND_LOCATION (doNothing)
+        doNothing()
+                .when(mMockRangingInjector)
+                .enforceBackgroundLocationPermissionForPreflight(any());
+
+        mUwbAdapter.start(dlTdoaConfig, mMockNonPrivilegedAttributionSource, mMockCallback);
+
+        verify(mockRangingTag).startRanging(any());
+        // Verify background timeout scheduled
+        verify(mMockAlarmManager).setExact(anyInt(), anyLong(), any(), any(), any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    public void appMovedToBackground_withoutBgLocationPermission_closesSession() {
+        RangingTag mockRangingTag = mock(RangingTag.class);
+        mUwbAdapter =
+                new UwbAdapter(
+                        mMockContext,
+                        mMockRangingInjector,
+                        mMockAttributionSource,
+                        MoreExecutors.newDirectExecutorService(),
+                        new Object(),
+                        mockRangingTag);
+        UwbAddress deviceAddress = UwbAddress.fromBytes(new byte[] {1, 2});
+        UwbComplexChannel complexChannel =
+                new UwbComplexChannel.Builder().setChannel(9).setPreambleIndex(10).build();
+        DlTdoaRangingParams params =
+                new DlTdoaRangingParams.Builder(1)
+                        .setComplexChannel(complexChannel)
+                        .setDeviceAddress(deviceAddress)
+                        .setSessionKeyInfo(new byte[] {1, 2, 3, 4})
+                        .build();
+        SessionConfig sessionConfig = new SessionConfig.Builder().build();
+        RangingDevice rangingDevice = new RangingDevice.Builder().build();
+        DlTdoaConfig dlTdoaConfig =
+                new DlTdoaConfig(params, sessionConfig, 1, rangingDevice, deviceAddress);
+
+        when(mMockAppOpsManager.startProxyOp(any(), anyInt(), any(), any(), any()))
+                .thenReturn(AppOpsManager.MODE_ALLOWED);
+        // Holds ACCESS_BACKGROUND_LOCATION (doNothing)
+        doThrow(new SecurityException("Lacks background location"))
+                .when(mMockRangingInjector)
+                .enforceBackgroundLocationPermissionForPreflight(any());
+
+        mUwbAdapter.start(dlTdoaConfig, mMockNonPrivilegedAttributionSource, mMockCallback);
+        mUwbAdapter.appMovedToBackground();
+
+        verify(mMockCallback).onClosed(eq(InternalReason.SYSTEM_POLICY));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
+    public void appMovedToBackground_withBgLocationPermission_schedulesTimeout() {
+        RangingTag mockRangingTag = mock(RangingTag.class);
+        mUwbAdapter =
+                new UwbAdapter(
+                        mMockContext,
+                        mMockRangingInjector,
+                        mMockAttributionSource,
+                        MoreExecutors.newDirectExecutorService(),
+                        new Object(),
+                        mockRangingTag);
+        UwbAddress deviceAddress = UwbAddress.fromBytes(new byte[] {1, 2});
+        UwbComplexChannel complexChannel =
+                new UwbComplexChannel.Builder().setChannel(9).setPreambleIndex(10).build();
+        DlTdoaRangingParams params =
+                new DlTdoaRangingParams.Builder(1)
+                        .setComplexChannel(complexChannel)
+                        .setDeviceAddress(deviceAddress)
+                        .setSessionKeyInfo(new byte[] {1, 2, 3, 4})
+                        .build();
+        SessionConfig sessionConfig = new SessionConfig.Builder().build();
+        RangingDevice rangingDevice = new RangingDevice.Builder().build();
+        DlTdoaConfig dlTdoaConfig =
+                new DlTdoaConfig(params, sessionConfig, 1, rangingDevice, deviceAddress);
+
+        when(mMockAppOpsManager.startProxyOp(any(), anyInt(), any(), any(), any()))
+                .thenReturn(AppOpsManager.MODE_ALLOWED);
+        // Holds ACCESS_BACKGROUND_LOCATION (doNothing)
+        doNothing()
+                .when(mMockRangingInjector)
+                .enforceBackgroundLocationPermissionForPreflight(any());
+
+        mUwbAdapter.start(dlTdoaConfig, mMockNonPrivilegedAttributionSource, mMockCallback);
+        mUwbAdapter.appMovedToBackground();
+
+        // Verify background timeout scheduled
+        verify(mMockAlarmManager).setExact(anyInt(), anyLong(), any(), any(), any());
     }
 }

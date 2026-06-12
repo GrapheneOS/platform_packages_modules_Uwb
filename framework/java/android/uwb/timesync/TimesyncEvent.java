@@ -79,7 +79,7 @@ public final class TimesyncEvent implements Parcelable {
     public static final int DIRECTION_RX = 0;
     public static final int DIRECTION_TX = 1;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({STATUS_SUCCESS, STATUS_UWB_DISABLED, STATUS_INTERNAL_ERROR})
     public @interface TimesyncStatus {}
