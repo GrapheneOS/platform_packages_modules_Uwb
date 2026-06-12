@@ -328,6 +328,9 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     asserts.assert_true(connected_devices, "No clients found connected to server")
     self.initiator.bt_addr = connected_devices[0]
 
+    # Initiate a connect call from responder
+    self.responder.ad.bluetooth.connectGatt(SERVICE_UUID)
+
   def _ble_disconnect(self):
     if self.responder.bt_addr and self.initiator.ad.bluetooth.disconnectGatt(SERVICE_UUID) is False:
             logging.error("Server did not disconnect %s", self.initiator.bt_addr)
