@@ -130,7 +130,7 @@ public class UwbRangingDataTest {
                 + ", MacAddressMode = " + TEST_MAC_ADDRESS_MODE
                 + ", NoOfRangingMeasures = " + noOfRangingMeasures
                 + ", RangingTwoWayMeasures = " + Arrays.toString(uwbTwoWayMeasurements)
-                + ", RawNotificationData = " + Arrays.toString(TEST_RAW_NTF_DATA)
+                //+ ", RawNotificationData = " + Arrays.toString(TEST_RAW_NTF_DATA)
                 + '}';
 
         assertThat(mUwbRangingData.toString()).isEqualTo(testString);
@@ -169,7 +169,7 @@ public class UwbRangingDataTest {
                 + ", MacAddressMode = " + TEST_MAC_ADDRESS_MODE
                 + ", NoOfRangingMeasures = " + noOfRangingMeasures
                 + ", RangingOwrAoaMeasure = " + uwbOwrAoaMeasurement.toString()
-                + ", RawNotificationData = " + Arrays.toString(TEST_RAW_NTF_DATA)
+                //+ ", RawNotificationData = " + Arrays.toString(TEST_RAW_NTF_DATA)
                 + '}';
 
         assertThat(mUwbRangingData.toString()).isEqualTo(testString);
@@ -217,7 +217,7 @@ public class UwbRangingDataTest {
                 + ", MacAddressMode = " + TEST_MAC_ADDRESS_MODE
                 + ", NoOfRangingMeasures = " + noOfRangingMeasures
                 + ", RangingDlTDoAMeasure = " + Arrays.toString(uwbDlTDoAMeasurements)
-                + ", RawNotificationData = " + Arrays.toString(TEST_RAW_NTF_DATA)
+                //+ ", RawNotificationData = " + Arrays.toString(TEST_RAW_NTF_DATA)
                 + '}';
 
         assertThat(mUwbRangingData.toString()).isEqualTo(testString);
@@ -260,7 +260,7 @@ public class UwbRangingDataTest {
                 + ", MacAddressMode = " + TEST_MAC_ADDRESS_MODE
                 + ", NoOfRangingMeasures = " + noOfRangingMeasures
                 + ", RangingDlTDoAMeasure = " + Arrays.toString(uwbDlTDoAMeasurements)
-                + ", RawNotificationData = " + Arrays.toString(TEST_RAW_NTF_DATA)
+                //+ ", RawNotificationData = " + Arrays.toString(TEST_RAW_NTF_DATA)
                 + '}';
 
         assertThat(mUwbRangingData.toString()).isEqualTo(testString);

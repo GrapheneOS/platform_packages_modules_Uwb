@@ -666,6 +666,21 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
             @Override
             public void onFailure(@NonNull Throwable t) {
                 Log.w(TAG, "Continuous OOB listener failed for peer", t);
+                synchronized (OobInitiatorRangingSession.this) {
+                    if (t instanceof ConnectionClosedException e) {
+                        if (e.getReason() == ConnectionClosedException.Reason.REQUESTED) {
+                            Log.i(TAG, "No longer listening for OOB messages - "
+                                    + "OOB connection closed by local request");
+                        } else {
+                            Log.w(TAG, "Stopping session due to unexpected OOB connection closure "
+                                    + "with reason " + e.getReason());
+                            OobInitiatorRangingSession.super.stop(InternalReason.NO_PEERS_FOUND);
+                        }
+                    } else {
+                        Log.e(TAG, "Stopping session due to OOB connection failure " + t);
+                        OobInitiatorRangingSession.super.stop(InternalReason.INTERNAL_ERROR);
+                    }
+                }
             }
         }, mOobExecutor);
     }

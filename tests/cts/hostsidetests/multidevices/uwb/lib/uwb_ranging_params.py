@@ -204,8 +204,8 @@ class FiraParamEnums:
   #   - 1: Ranging Control Phase (RCP) is excluded from Ranging Phase (RP)
   #        (always set to 1)
   # - b6: Measurement Report Phase (MRP)
-  #   - 1: Measurement Report Phase (MRP) is not present (default)
-  #   - 0: Measurement Report Phase (MRP) is present
+  #   - 0: Measurement Report Phase (MRP) is not present (default)
+  #   - 1: Measurement Report Phase (MRP) is present
   # - b7: Measurement Report Message (MRM)
   #   - UWBS shall ignore this bit
   DEFAULT_CONTENTION_BASED_RANGING_ROUND_CONTROL = 0x06

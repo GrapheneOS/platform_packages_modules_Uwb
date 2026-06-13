@@ -27,6 +27,7 @@ import android.annotation.RequiresPermission;
 import android.annotation.TestApi;
 import android.content.AttributionSource;
 import android.os.CancellationSignal;
+import android.os.IBinder;
 import android.os.RemoteException;
 import android.ranging.oob.DeviceHandle;
 import android.ranging.oob.OobHandle;
@@ -77,6 +78,16 @@ public final class RangingSession implements AutoCloseable {
     private final Map<RangingDevice, android.ranging.oob.TransportHandle> mTransportHandles =
             new ConcurrentHashMap<>();
     private @Nullable Integer mDlTdoaSessionId = null;
+    private boolean mClosePending = false;
+    private boolean mIsClosed = false;
+    private final IBinder.DeathRecipient mDeathRecipient = new IBinder.DeathRecipient() {
+        @Override
+        public void binderDied() {
+            Log.e(TAG, "Ranging service died");
+            mIsClosed = true;
+            destroyTransportHandles();
+        }
+    };
 
     @Hide
     public RangingSession(RangingSessionManager rangingSessionManager,
@@ -89,6 +100,11 @@ public final class RangingSession implements AutoCloseable {
         mRangingAdapter = rangingAdapter;
         mCallback = callback;
         mExecutor = executor;
+        try {
+            mRangingAdapter.asBinder().linkToDeath(mDeathRecipient, 0);
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to link to death recipient", e);
+        }
     }
 
     /**
@@ -416,7 +432,13 @@ public final class RangingSession implements AutoCloseable {
 
     @Hide
     public void onOpenFailed(@Callback.Reason int reason) {
-        mExecutor.execute(() -> mCallback.onOpenFailed(reason));
+        mIsClosed = true;
+        mExecutor.execute(() -> {
+            mCallback.onOpenFailed(reason);
+            if (mClosePending) {
+                destroyTransportHandles();
+            }
+        });
     }
 
     @Hide
@@ -451,7 +473,13 @@ public final class RangingSession implements AutoCloseable {
 
     @Hide
     public void onClosed(@Callback.Reason int reason) {
-        mExecutor.execute(() -> mCallback.onClosed(reason));
+        mIsClosed = true;
+        mExecutor.execute(() -> {
+            mCallback.onClosed(reason);
+            if (mClosePending) {
+                destroyTransportHandles();
+            }
+        });
     }
 
     @Hide
@@ -469,6 +497,18 @@ public final class RangingSession implements AutoCloseable {
     @Override
     public void close() {
         stop();
+        mClosePending = true;
+        if (mIsClosed) {
+            destroyTransportHandles();
+        }
+    }
+
+    private void destroyTransportHandles() {
+        try {
+            mRangingAdapter.asBinder().unlinkToDeath(mDeathRecipient, 0);
+        } catch (Exception e) {
+            // ignore
+        }
         mTransportHandles.values().forEach(transportHandle -> {
             try {
                 transportHandle.close();

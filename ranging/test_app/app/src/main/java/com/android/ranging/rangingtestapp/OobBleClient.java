@@ -109,6 +109,9 @@ public class OobBleClient implements TransportHandle {
                     byte[] data = new byte[MAX_DATA_SIZE];
                     int dataSize = OobBleClient.this.mSocket.getInputStream().read(data);
                     printLog("Received data size: " + dataSize);
+                    if (dataSize == -1) {
+                        break;
+                    }
                     if (dataSize > 0) {
                         mReceiveExecutor.execute(() -> {
                             mReceiveCallback.onReceiveData(Arrays.copyOf(data, dataSize));
@@ -134,6 +137,13 @@ public class OobBleClient implements TransportHandle {
     @Override
     public void close() {
         mOobBleClientConnectionThread.interrupt();
+        if (mSocket != null) {
+            try {
+                mSocket.close();
+            } catch (IOException e) {
+                printLog("Failed to close socket " + e);
+            }
+        }
     }
 
     private void printLog(String log) {
