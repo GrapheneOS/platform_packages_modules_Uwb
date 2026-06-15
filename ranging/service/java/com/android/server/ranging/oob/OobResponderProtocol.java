@@ -34,6 +34,7 @@ import static com.android.server.ranging.common.RangingUtils.privateAddressIfUse
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
+import android.location.LocationRequest;
 import android.net.MacAddress;
 import android.ranging.RangingCapabilities;
 import android.ranging.RangingManager;
@@ -52,9 +53,7 @@ import android.ranging.wifi.rtt.RttRangingCapabilities;
 import android.ranging.wifi.rtt.RttRangingParams;
 import android.util.Log;
 
-import android.location.LocationRequest;
 import androidx.annotation.NonNull;
-import java.time.Duration;
 
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
@@ -65,8 +64,6 @@ import com.android.server.ranging.oob.packets.BleCsConfiguration;
 import com.android.server.ranging.oob.packets.BleRssiCapabilities;
 import com.android.server.ranging.oob.packets.BleRssiConfiguration;
 import com.android.server.ranging.oob.packets.Capabilities;
-import com.android.server.ranging.oob.packets.LocationConfiguration;
-import com.android.server.ranging.oob.packets.LocationCapabilities;
 import com.android.server.ranging.oob.packets.CapabilitiesRequest;
 import com.android.server.ranging.oob.packets.CapabilitiesResponseV1;
 import com.android.server.ranging.oob.packets.CapabilitiesResponseV2;
@@ -74,6 +71,8 @@ import com.android.server.ranging.oob.packets.Configuration;
 import com.android.server.ranging.oob.packets.ConfigurationRequestV1;
 import com.android.server.ranging.oob.packets.ConfigurationRequestV3;
 import com.android.server.ranging.oob.packets.DiscoveryChannels;
+import com.android.server.ranging.oob.packets.LocationCapabilities;
+import com.android.server.ranging.oob.packets.LocationConfiguration;
 import com.android.server.ranging.oob.packets.OobMessage;
 import com.android.server.ranging.oob.packets.PreambleType;
 import com.android.server.ranging.oob.packets.TechnologySet;
@@ -98,6 +97,7 @@ import com.google.common.collect.ImmutableBiMap;
 import com.google.common.collect.ImmutableSet;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Set;
 
@@ -125,7 +125,7 @@ public class OobResponderProtocol {
      * technology. The specific response version depends on the negotiated protocol version.
      */
     public OobMessage getCapabilitiesResponse(CapabilitiesRequest request) {
-        if (request.getVersion() instanceof Version.Future) {
+        if (Byte.compareUnsigned(request.getVersion().toByte(), Version.Current.toByte()) >= 0) {
             mVersion = Version.Current;
         } else {
             mVersion = request.getVersion();
