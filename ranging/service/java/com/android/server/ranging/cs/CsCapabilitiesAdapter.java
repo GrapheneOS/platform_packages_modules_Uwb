@@ -23,6 +23,7 @@ import static android.ranging.RangingCapabilities.NOT_SUPPORTED;
 import android.annotation.NonNull;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothStatusCodes;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -61,8 +62,18 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
     public @RangingTechnologyAvailability int getAvailability() {
         if (mBluetoothManager == null) {
             return NOT_SUPPORTED;
-        } else if (mBluetoothManager.getAdapter().getState() == BluetoothAdapter.STATE_ON) {
-            return ENABLED;
+        }
+        BluetoothAdapter adapter = mBluetoothManager.getAdapter();
+        if (adapter == null) {
+            return NOT_SUPPORTED;
+        }
+        if (adapter.getState() == BluetoothAdapter.STATE_ON) {
+            if (adapter.isDistanceMeasurementSupported()
+                    == BluetoothStatusCodes.FEATURE_SUPPORTED) {
+                return ENABLED;
+            } else {
+                return NOT_SUPPORTED;
+            }
         } else {
             return DISABLED_USER;
         }

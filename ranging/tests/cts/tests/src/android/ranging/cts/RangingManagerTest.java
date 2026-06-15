@@ -53,6 +53,7 @@ import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
 import android.annotation.SuppressLint;
+import android.app.AppOpsManager;
 import android.app.UiAutomation;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -261,58 +262,60 @@ public class RangingManagerTest {
             }
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
-        } finally {
-            uiAutomation.dropShellPermissionIdentity();
         }
     }
 
+    private void enableLocation() {
+        LocationManager locationManager = mContext.getSystemService(LocationManager.class);
+        assertNotNull("LocationManager should not be null", locationManager);
+        if (!locationManager.isLocationEnabled()) {
+            UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
+            uiAutomation.adoptShellPermissionIdentity();
+            locationManager.setLocationEnabledForUser(true, android.os.UserHandle.CURRENT);
+            for (int i = 0; i < 10 && !locationManager.isLocationEnabled(); i++) {
+                SystemClock.sleep(500);
+            }
+        }
+        assertTrue("Location should be enabled", locationManager.isLocationEnabled());
+    }
+
     private void enableWifiNanRtt() throws InterruptedException {
-        assertTrue("Wi-Fi Aware requires Location to be Enabled",
-                (mContext.getSystemService(LocationManager.class).isLocationEnabled()));
+        enableLocation();
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
-        try {
-            WifiManager wifiManager = mContext.getSystemService(WifiManager.class);
-            assertNotNull("Wi-Fi Manager", wifiManager);
+        WifiManager wifiManager = mContext.getSystemService(WifiManager.class);
+        assertNotNull("Wi-Fi Manager", wifiManager);
 
-            WifiAwareManager wifiAwareManager = mContext.getSystemService(WifiAwareManager.class);
-            assertNotNull("Wi-Fi Aware Manager", wifiAwareManager);
+        WifiAwareManager wifiAwareManager = mContext.getSystemService(WifiAwareManager.class);
+        assertNotNull("Wi-Fi Aware Manager", wifiAwareManager);
 
-            // Turn on Wi-Fi
-            if (!wifiManager.isWifiEnabled()) {
-                wifiManager.setWifiEnabled(true);
-            }
+        // Turn on Wi-Fi
+        if (!wifiManager.isWifiEnabled()) {
+            wifiManager.setWifiEnabled(true);
+        }
 
-            IntentFilter intentFilter = new IntentFilter();
-            intentFilter.addAction(WifiAwareManager.ACTION_WIFI_AWARE_STATE_CHANGED);
-            WifiAwareStateBroadcastReceiver receiver = new WifiAwareStateBroadcastReceiver();
-            mContext.registerReceiver(receiver, intentFilter);
-            if (!wifiAwareManager.isAvailable()) {
-                assertTrue("Timeout waiting for Wi-Fi Aware to change status",
-                        receiver.waitForStateChange());
-                assertTrue("Wi-Fi Aware is not available (should be)",
-                        wifiAwareManager.isAvailable());
-            }
-        } finally {
-            uiAutomation.dropShellPermissionIdentity();
+        IntentFilter intentFilter = new IntentFilter();
+        intentFilter.addAction(WifiAwareManager.ACTION_WIFI_AWARE_STATE_CHANGED);
+        WifiAwareStateBroadcastReceiver receiver = new WifiAwareStateBroadcastReceiver();
+        mContext.registerReceiver(receiver, intentFilter);
+        if (!wifiAwareManager.isAvailable()) {
+            assertTrue("Timeout waiting for Wi-Fi Aware to change status",
+                    receiver.waitForStateChange());
+            assertTrue("Wi-Fi Aware is not available (should be)",
+                    wifiAwareManager.isAvailable());
         }
     }
 
     private void enableWifi() throws InterruptedException {
-        assertTrue("Wi-Fi Ranging requires Location to be Enabled",
-                (mContext.getSystemService(LocationManager.class).isLocationEnabled()));
+        enableLocation();
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
-        try {
-            WifiManager wifiManager = mContext.getSystemService(WifiManager.class);
-            assertNotNull("Wi-Fi Manager", wifiManager);
+        WifiManager wifiManager = mContext.getSystemService(WifiManager.class);
+        assertNotNull("Wi-Fi Manager", wifiManager);
 
-            // Turn on Wi-Fi
-            if (!wifiManager.isWifiEnabled()) {
-                wifiManager.setWifiEnabled(true);
-            }
-        } finally {
-            uiAutomation.dropShellPermissionIdentity();
+        // Turn on Wi-Fi
+        if (!wifiManager.isWifiEnabled()) {
+            wifiManager.setWifiEnabled(true);
         }
     }
 
@@ -751,14 +754,13 @@ public class RangingManagerTest {
     @RequiresFlagsEnabled(Flags.FLAG_RANGING_LOCATION_ENABLED)
     public void testLocationRawRangingSession() throws Exception {
         assumeTrue(mSupportedTechnologies.contains(RangingManager.LOCATION));
-        assertTrue("Location must be enabled for this test",
-                (mContext.getSystemService(LocationManager.class).isLocationEnabled()));
-
-        LocationManager locationManager = mContext.getSystemService(LocationManager.class);
-        setupMockLocation(locationManager);
+        enableLocation();
 
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
+
+        LocationManager locationManager = mContext.getSystemService(LocationManager.class);
+        setupMockLocation(locationManager);
         SystemUtil.runShellCommand(
                 "cmd ranging simulate-app-state-change android.ranging.cts foreground");
 
@@ -839,14 +841,13 @@ public class RangingManagerTest {
     @RequiresFlagsEnabled(Flags.FLAG_RANGING_LOCATION_ENABLED)
     public void testLocationRawRangingSession_OneToMany() throws Exception {
         assumeTrue(mSupportedTechnologies.contains(RangingManager.LOCATION));
-        assertTrue("Location must be enabled for this test",
-                (mContext.getSystemService(LocationManager.class).isLocationEnabled()));
-
-        LocationManager locationManager = mContext.getSystemService(LocationManager.class);
-        setupMockLocation(locationManager);
+        enableLocation();
 
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
+
+        LocationManager locationManager = mContext.getSystemService(LocationManager.class);
+        setupMockLocation(locationManager);
         SystemUtil.runShellCommand(
                 "cmd ranging simulate-app-state-change android.ranging.cts foreground");
 
@@ -2585,11 +2586,12 @@ public class RangingManagerTest {
     }
 
     private void setupMockLocation(LocationManager locationManager) {
-        try {
-            LocationUtils.registerMockLocationProvider(getInstrumentation(), true);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        AppOpsManager appOpsManager = mContext.getSystemService(AppOpsManager.class);
+        assertNotNull("AppOpsManager should not be null", appOpsManager);
+        appOpsManager.setMode(AppOpsManager.OPSTR_MOCK_LOCATION,
+                android.os.Process.myUid(), mContext.getPackageName(), AppOpsManager.MODE_ALLOWED);
+        appOpsManager.setMode(AppOpsManager.OPSTR_MOCK_LOCATION,
+                2000, "com.android.shell", AppOpsManager.MODE_ALLOWED);
         locationManager.addTestProvider(
                 LocationManager.FUSED_PROVIDER,
                 false, // requiresNetwork
