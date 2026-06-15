@@ -50,7 +50,7 @@ public final class RangingDevice implements Parcelable {
         long mostSigBits = in.readLong();
         long leastSigBits = in.readLong();
         mId = new UUID(mostSigBits, leastSigBits);
-        mDlTdoaUwbAddress = in.readParcelable(UwbAddress.class.getClassLoader());
+        mDlTdoaUwbAddress = in.readParcelable(UwbAddress.class.getClassLoader(), UwbAddress.class);
     }
 
     @Override

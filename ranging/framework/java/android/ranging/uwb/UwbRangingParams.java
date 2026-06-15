@@ -50,12 +50,14 @@ public final class UwbRangingParams implements Parcelable {
         mSessionId = in.readInt();
         mSubSessionId = in.readInt();
         mConfigId = in.readInt();
-        mDeviceAddress = in.readParcelable(UwbAddress.class.getClassLoader());
+        mDeviceAddress = in.readParcelable(UwbAddress.class.getClassLoader(), UwbAddress.class);
         mSessionKeyInfo = in.readBlob();
         mSubSessionKeyInfo = in.readBlob();
-        mComplexChannel = in.readParcelable(UwbComplexChannel.class.getClassLoader());
+        mComplexChannel =
+                in.readParcelable(
+                        UwbComplexChannel.class.getClassLoader(), UwbComplexChannel.class);
         mRangingUpdateRate = in.readInt();
-        mPeerAddress = in.readParcelable(UwbAddress.class.getClassLoader());
+        mPeerAddress = in.readParcelable(UwbAddress.class.getClassLoader(), UwbAddress.class);
         mSlotDurationMillis = in.readInt();
         mUwb4abRangingParams = in.readParcelable(Uwb4abRangingParams.class.getClassLoader());
     }

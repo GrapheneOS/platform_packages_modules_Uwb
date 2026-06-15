@@ -43,8 +43,10 @@ public final class RawResponderRangingConfig extends RangingConfig implements Pa
 
     private RawResponderRangingConfig(Parcel in) {
         setRangingSessionType(in.readInt());
-        mRawRangingDevice = in.readParcelable(
-                android.ranging.raw.RawRangingDevice.class.getClassLoader());
+        mRawRangingDevice =
+                in.readParcelable(
+                        android.ranging.raw.RawRangingDevice.class.getClassLoader(),
+                        android.ranging.raw.RawRangingDevice.class);
     }
 
     @NonNull
