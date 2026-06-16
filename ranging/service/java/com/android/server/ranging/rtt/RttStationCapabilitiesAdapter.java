@@ -20,7 +20,7 @@ import static android.ranging.RangingCapabilities.DISABLED_USER;
 import static android.ranging.RangingCapabilities.ENABLED;
 import static android.ranging.RangingCapabilities.NOT_SUPPORTED;
 
-import android.annotation.FlaggedApi;
+
 import android.annotation.NonNull;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -30,14 +30,14 @@ import android.ranging.wifi.rtt.RttStationRangingCapabilities;
 
 import androidx.annotation.Nullable;
 
-import com.android.ranging.flags.Flags;
+
 import com.android.ranging.rtt.backend.RttServiceImpl;
 import com.android.server.ranging.CapabilitiesProvider.CapabilitiesAdapter;
 import com.android.server.ranging.CapabilitiesProvider.TechnologyAvailabilityListener;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
 
-@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_25Q4)
+
 public class RttStationCapabilitiesAdapter extends CapabilitiesAdapter {
 
     private final Context mContext;

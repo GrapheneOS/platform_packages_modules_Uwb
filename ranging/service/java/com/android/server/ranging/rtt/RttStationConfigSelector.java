@@ -23,7 +23,7 @@ import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_NORMAL;
 
 import static com.android.server.ranging.common.ConfigurationUtils.getUpdateRateFromDurationRange;
 
-import android.annotation.FlaggedApi;
+
 import android.ranging.RangingDevice;
 import android.ranging.SessionConfig;
 import android.ranging.oob.OobInitiatorRangingConfig;
@@ -35,7 +35,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.android.ranging.flags.Flags;
+
 import com.android.server.ranging.common.RangingUtils.InternalReason;
 import com.android.server.ranging.oob.packets.Capabilities;
 import com.android.server.ranging.oob.packets.Configuration;
@@ -53,7 +53,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_25Q4)
+
 public class RttStationConfigSelector extends ConfigurationManager.ConfigSelector {
     private static final String TAG = RttStationConfigSelector.class.getSimpleName();
 

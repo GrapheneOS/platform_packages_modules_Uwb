@@ -103,7 +103,6 @@ public final class RangingManager {
     /**
      * WiFi Round Trip Time (WiFi-STA-AP-RTT 8011.mc) technology.
      */
-    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_25Q4)
     public static final int WIFI_STA_RTT = 4;
 
     /**

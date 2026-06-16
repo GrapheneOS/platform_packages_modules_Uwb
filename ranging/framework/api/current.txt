@@ -193,7 +193,7 @@ package android.ranging {
     field public static final int UWB = 0; // 0x0
     field public static final int WIFI_NAN_RTT = 2; // 0x2
     field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int WIFI_PD = 5; // 0x5
-    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") public static final int WIFI_STA_RTT = 4; // 0x4
+    field public static final int WIFI_STA_RTT = 4; // 0x4
   }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static interface RangingManager.RangingCapabilitiesCallback {
@@ -776,7 +776,7 @@ package android.ranging.wifi.rtt {
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.wifi.rtt.RttStationRangingCapabilities> CREATOR;
   }
 
-  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") public final class RttStationRangingParams implements android.os.Parcelable {
+  public final class RttStationRangingParams implements android.os.Parcelable {
     method public int describeContents();
     method @NonNull public String getBssid();
     method public int getChannelWidth();
@@ -786,7 +786,7 @@ package android.ranging.wifi.rtt {
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.wifi.rtt.RttStationRangingParams> CREATOR;
   }
 
-  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") public static final class RttStationRangingParams.Builder {
+  public static final class RttStationRangingParams.Builder {
     ctor public RttStationRangingParams.Builder(@NonNull String);
     method @NonNull public android.ranging.wifi.rtt.RttStationRangingParams build();
     method @NonNull public android.ranging.wifi.rtt.RttStationRangingParams.Builder setChannelWidth(int);
