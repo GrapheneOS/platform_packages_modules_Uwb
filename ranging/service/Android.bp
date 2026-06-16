@@ -32,7 +32,6 @@ filegroup {
     srcs: [
         "java/**/*.java",
         ":service-uwb-shared-with-ranging-srcs",
-        ":statslog-ranging-java-gen",
         ":ranging-oob-packets",
     ],
 }
@@ -69,6 +68,7 @@ java_library {
         "ranging_aconfig_flags_lib",
         "wifi_aconfig_flags_lib",
         "bluetooth_exported_flags_java_lib",
+        "statslog-ranging",
     ],
 
     apex_available: [
@@ -146,13 +146,13 @@ gensrcs {
 
 // Metrics logging
 // ============================================================
-genrule {
-    name: "statslog-ranging-java-gen",
-    tools: ["stats-log-api-gen"],
-    cmd: "$(location stats-log-api-gen) " +
-        "--java $(out) " +
-        "--module ranging " +
-        "--javaPackage com.android.server.ranging.telemetry " +
-        "--javaClass RangingStatsLog",
-    out: ["com/android/server/ranging/metrics/RangingStatsLog.java"],
+java_stats_log_library {
+    name: "statslog-ranging",
+    module_name: "ranging",
+    package_name: "com.android.server.ranging.telemetry",
+    class_name: "RangingStatsLog",
+    sdk_version: "module_current",
+    libs: ["framework-statsd.stubs.module_lib"],
+    min_sdk_version: "33",
+    apex_available: ["com.android.uwb"],
 }

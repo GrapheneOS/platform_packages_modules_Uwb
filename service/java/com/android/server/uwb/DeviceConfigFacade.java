@@ -23,6 +23,8 @@ import android.util.Log;
 
 import com.android.uwb.resources.R;
 
+import java.util.Arrays;
+
 /**
  * This class allows getting all configurable flags from DeviceConfig.
  */
@@ -885,5 +887,67 @@ public class DeviceConfigFacade {
      */
     public boolean isDlTdoaRangingIndexesUpdateSupported() {
         return mIsDlTdoaRangingIndexesUpdateSupported;
+    }
+
+    @Override
+    public String toString() {
+        return "DeviceConfigFacade{"
+                + "mRangingResultLogIntervalMs=" + mRangingResultLogIntervalMs
+                + ", mDeviceErrorBugreportEnabled=" + mDeviceErrorBugreportEnabled
+                + ", mSessionInitErrorBugreportEnabled=" + mSessionInitErrorBugreportEnabled
+                + ", mBugReportMinIntervalMs=" + mBugReportMinIntervalMs
+                + ", mEnableFilters=" + mEnableFilters
+                + ", mFilterDistanceInliersPercent=" + mFilterDistanceInliersPercent
+                + ", mFilterDistanceWindow=" + mFilterDistanceWindow
+                + ", mFilterAngleInliersPercent=" + mFilterAngleInliersPercent
+                + ", mFilterAngleWindow=" + mFilterAngleWindow
+                + ", mPoseSourceType=" + mPoseSourceType
+                + ", mEnablePrimerEstElevation=" + mEnablePrimerEstElevation
+                + ", mEnablePrimerAoA=" + mEnablePrimerAoA
+                + ", mEnablePrimerFov=" + mEnablePrimerFov
+                + ", mPrimerFovDegree=" + mPrimerFovDegree
+                + ", mEnableBackAzimuth=" + mEnableBackAzimuth
+                + ", mEnableBackAzimuthMasking=" + mEnableBackAzimuthMasking
+                + ", mBackAzimuthWindow=" + mBackAzimuthWindow
+                + ", mFrontAzimuthRadiansPerSecond=" + mFrontAzimuthRadiansPerSecond
+                + ", mBackAzimuthRadiansPerSecond=" + mBackAzimuthRadiansPerSecond
+                + ", mMirrorScoreStdRadians=" + mMirrorScoreStdRadians
+                + ", mBackNoiseInfluenceCoeff=" + mBackNoiseInfluenceCoeff
+                + ", mPredictionTimeoutSeconds=" + mPredictionTimeoutSeconds
+                + ", mAdvertiseAoaCriteriaAngle=" + mAdvertiseAoaCriteriaAngle
+                + ", mAdvertiseTimeThresholdMillis=" + mAdvertiseTimeThresholdMillis
+                + ", mAdvertiseArraySizeToCheck=" + mAdvertiseArraySizeToCheck
+                + ", mAdvertiseArrayStartIndexToCalVariance="
+                + mAdvertiseArrayStartIndexToCalVariance
+                + ", mAdvertiseArrayEndIndexToCalVariance=" + mAdvertiseArrayEndIndexToCalVariance
+                + ", mAdvertiseTrustedVarianceValue=" + mAdvertiseTrustedVarianceValue
+                + ", mRxDataMaxPacketsToStore=" + mRxDataMaxPacketsToStore
+                + ", mBackgroundRangingEnabled=" + mBackgroundRangingEnabled
+                + ", mRangingErrorStreakTimerEnabled=" + mRangingErrorStreakTimerEnabled
+                + ", mCccRangingStoppedParamsSendEnabled=" + mCccRangingStoppedParamsSendEnabled
+                + ", mCccAbsoluteUwbInitiationTimeEnabled=" + mCccAbsoluteUwbInitiationTimeEnabled
+                + ", mLocationUseForCountryCodeEnabled=" + mLocationUseForCountryCodeEnabled
+                + ", mUwbDisabledUntilFirstToggle=" + mUwbDisabledUntilFirstToggle
+                + ", mCccSupportedSyncCodesLittleEndian=" + mCccSupportedSyncCodesLittleEndian
+                + ", mCccSupportedRangeDataNtfConfig=" + mCccSupportedRangeDataNtfConfig
+                + ", mPersistentCacheUseForCountryCodeEnabled="
+                + mPersistentCacheUseForCountryCodeEnabled
+                + ", mHwIdleTurnOffEnabled=" + mHwIdleTurnOffEnabled
+                + ", mFusedCountryCodeProviderEnabled=" + mFusedCountryCodeProviderEnabled
+                + ", mMccMncOemOverrideList=" + Arrays.toString(mMccMncOemOverrideList)
+                + ", mIsRandomHopmodekeySupported=" + mIsRandomHopmodekeySupported
+                + ", mFiraExtensionForCCCSupported=" + mFiraExtensionForCCCSupported
+                + ", mIs16ByteHopmodekeyEnabled=" + mIs16ByteHopmodekeyEnabled
+                + ", mIsAndroidSpecificTimesyncSupported=" + mIsAndroidSpecificTimesyncSupported
+                + ", mIsAospTimesyncSupported=" + mIsAospTimesyncSupported
+                + ", mTimesyncUncertainty=" + mTimesyncUncertainty
+                + ", mTimesyncDeviceOffset=" + mTimesyncDeviceOffset
+                + ", mTimesyncClockSkewPpm=" + mTimesyncClockSkewPpm
+                + ", mTimesyncBleTimeUncertainty=" + mTimesyncBleTimeUncertainty
+                + ", mTimesyncAccuracyVerified=" + mTimesyncAccuracyVerified
+                + ", mTimesyncBleTimeUncertaintyIncluded=" + mTimesyncBleTimeUncertaintyIncluded
+                + ", mIsDlTdoaRangingIndexesUpdateSupported="
+                + mIsDlTdoaRangingIndexesUpdateSupported
+                + '}';
     }
 }
