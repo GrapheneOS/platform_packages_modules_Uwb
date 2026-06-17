@@ -329,6 +329,10 @@ public final class RangingSession implements AutoCloseable {
         }
         byte[] rangingRoundIndexes = DlTdoaRangingParams.getDlTdoaRangingRoundsFiraPacket(
                         firaOobDtPackets, mDlTdoaSessionId);
+        if (rangingRoundIndexes == null || rangingRoundIndexes.length == 0) {
+            Log.w(TAG, "No ranging round indexes found in FiRa OOB packets");
+            return;
+        }
         updateDlTdoaRangingRounds(rangingRoundIndexes);
     }
 

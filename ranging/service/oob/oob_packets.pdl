@@ -1,5 +1,8 @@
 // Adapted from https://source.android.com/docs/core/connect/ranging-oob-spec
 
+// DO NOT UPDATE THIS FILE WITHOUT FIRST READING
+// go/android-ranging/grapi/oob-protocol#version-update-procedure
+
 little_endian_packets
 
 // Common definitions.
@@ -32,12 +35,17 @@ enum Motion: 8 {
 }
 
 enum Technology: 8 {
+    // Version 1
     UWB = 0x0,
+    // Version 1
     BLE_CS = 0x1,
+    // Version 1
     WIFI_NAN_RTT = 0x2,
+    // Version 1
     BLE_RSSI = 0x3,
-    // Version 4(In-Development)
+    // Version 3
     WIFI_PD = 0x5,
+    // Version 4
     LOCATION = 0x6,
     RESERVED = ..,
 }
@@ -47,7 +55,6 @@ struct TechnologySet {
     ble_cs: 1,
     wifi_nan_rtt: 1,
     ble_rssi: 1,
-    // Version 4(In-Development)
     _reserved_: 1,
     wifi_pd: 1,
     location: 1,
@@ -271,8 +278,21 @@ struct WifiPdUnauthenticatedConfiguration: WifiPdConfiguration(pasn_mode = UNAUT
     empty: 8[] // Empty payload.
 }
 
+struct LocationCapabilities: Capabilities(technology = LOCATION) {
+    latitude_longitude: 1,
+    altitude: 1,
+    bearing: 1,
+    _reserved_: 5,
+}
+
+struct LocationConfiguration: Configuration(technology = LOCATION) {
+    active: 8, // 1: active, 0: paused
+    interval_ms: 32,
+}
+
 // Protocol-level packets.
 
+// Version 1
 packet CapabilitiesRequest: OobMessage(id = CAPABILITIES_REQUEST) {
     requested_technologies: TechnologySet,
 }
@@ -282,7 +302,6 @@ packet CapabilitiesResponseV1: OobMessage(version = V1, id = CAPABILITIES_RESPON
     capabilities: Capabilities[],
 }
 
-// Version 2
 packet CapabilitiesResponseV2: OobMessage(id = CAPABILITIES_RESPONSE) {
     supported_technologies: TechnologySet,
     capabilities: Capabilities[],
@@ -303,34 +322,27 @@ packet ConfigurationRequestV3: OobMessage(id = CONFIGURATION_REQUEST) {
     supported_motion : MotionIndicator,
 }
 
+// Version 1
 packet ConfigurationResponse: OobMessage(id = CONFIGURATION_RESPONSE) {
     configured_technologies: TechnologySet,
 }
 
+// Version 1
 packet StopRequest: OobMessage(id = STOP_REQUEST) {
     technologies_to_stop: TechnologySet,
 }
 
+// Version 1
 packet StopResponse: OobMessage(id = STOP_RESPONSE) {
     stopped_technologies: TechnologySet,
 }
 
+// Version 3
 packet MotionNotification: OobMessage(id = MOTION_NOTIFICATION) {
     motion: Motion,
 }
 
-struct LocationCapabilities: Capabilities(technology = LOCATION) {
-    latitude_longitude: 1,
-    altitude: 1,
-    bearing: 1,
-    _reserved_: 5,
-}
-
-struct LocationConfiguration: Configuration(technology = LOCATION) {
-    active: 8, // 1: active, 0: paused
-    interval_ms: 32,
-}
-
+// Version 4
 packet LocationUpdate: OobMessage(id = LOCATION_UPDATE) {
     latitude: 64,
     longitude: 64,
