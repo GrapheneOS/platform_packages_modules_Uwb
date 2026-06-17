@@ -24,7 +24,10 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.ranging.RangingCapabilities;
 
@@ -48,6 +51,9 @@ public class BleRssiCapabilitiesAdapter extends CapabilitiesProvider.Capabilitie
         mContext = context;
         if (isSupported(mContext, injector)) {
             mBluetoothManager = mContext.getSystemService(BluetoothManager.class);
+            BluetoothStateChangeReceiver receiver = new BluetoothStateChangeReceiver();
+            IntentFilter filter = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
+            mContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {
             mBluetoothManager = null;
         }
@@ -77,5 +83,17 @@ public class BleRssiCapabilitiesAdapter extends CapabilitiesProvider.Capabilitie
     @Override
     public RangingCapabilities.TechnologyCapabilities getCapabilities() {
         return null;
+    }
+
+    private class BluetoothStateChangeReceiver extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            TechnologyAvailabilityListener listener = getAvailabilityListener();
+            if (listener != null) {
+                listener.onAvailabilityChange(
+                        getAvailability(),
+                        CapabilitiesProvider.AvailabilityChangedReason.SYSTEM_POLICY);
+            }
+        }
     }
 }
