@@ -1624,12 +1624,14 @@ public class UwbManagerSnippet implements Snippet {
     private void adoptShellPermission() {
         UiAutomation uia = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         uia.adoptShellPermissionIdentity();
-        try {
-            Class<?> cls = Class.forName("android.app.UiAutomation");
-            Method destroyMethod = cls.getDeclaredMethod("destroy");
-            destroyMethod.invoke(uia);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Failed to cleaup Ui Automation", e);
+        if (Build.VERSION.SDK_INT < 37) {
+            try {
+                Class<?> cls = Class.forName("android.app.UiAutomation");
+                Method destroyMethod = cls.getDeclaredMethod("destroy");
+                destroyMethod.invoke(uia);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Failed to cleaup Ui Automation", e);
+            }
         }
     }
 
