@@ -45,12 +45,14 @@ public class Utils {
         // Need to drop the UI Automation to allow other snippets to get access
         // to global UI automation.
         // Using reflection here since the method is not public.
-        try {
-            Class<?> cls = Class.forName("android.app.UiAutomation");
-            Method destroyMethod = cls.getDeclaredMethod("destroy");
-            destroyMethod.invoke(uia);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Failed to cleaup Ui Automation", e);
+        if (android.os.Build.VERSION.SDK_INT < 37) {
+            try {
+                Class<?> cls = Class.forName("android.app.UiAutomation");
+                Method destroyMethod = cls.getDeclaredMethod("destroy");
+                destroyMethod.invoke(uia);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Failed to cleaup Ui Automation", e);
+            }
         }
     }
 
