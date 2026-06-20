@@ -20,7 +20,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.mock;
 
 import android.content.AttributionSource;
 import android.location.LocationRequest;
@@ -28,8 +27,8 @@ import android.ranging.RangingDevice;
 import android.ranging.SessionConfig;
 import android.ranging.oob.OobInitiatorRangingConfig;
 
-import com.android.server.ranging.oob.packets.Capabilities;
 import com.android.server.ranging.oob.packets.Configuration;
+import com.android.server.ranging.oob.packets.LocationCapabilities;
 import com.android.server.ranging.oob.packets.LocationConfiguration;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
 
@@ -65,7 +64,10 @@ public class LocationConfigSelectorTest {
         when(mMockOobConfig.getSlowestRangingInterval()).thenReturn(Duration.ofMillis(500));
         when(mMockOobConfig.getFastestRangingInterval()).thenReturn(Duration.ofMillis(200));
 
-        mSelector.addPeerCapabilities(mMockPeerDevice, mock(Capabilities.class), com.android.server.ranging.oob.packets.DeviceType.Phone);
+        mSelector.addPeerCapabilities(
+                mMockPeerDevice,
+                new LocationCapabilities.Builder().build(),
+                com.android.server.ranging.oob.packets.DeviceType.Phone);
         Set<TechnologyConfig> result = mSelector.selectLocalConfigs(ImmutableSet.of(mMockPeerDevice));
 
         assertNotNull(result);
@@ -84,7 +86,10 @@ public class LocationConfigSelectorTest {
         when(mMockOobConfig.getSlowestRangingInterval()).thenReturn(Duration.ofMillis(3000));
         when(mMockOobConfig.getFastestRangingInterval()).thenReturn(Duration.ofMillis(1500));
 
-        mSelector.addPeerCapabilities(mMockPeerDevice, mock(Capabilities.class), com.android.server.ranging.oob.packets.DeviceType.Phone);
+        mSelector.addPeerCapabilities(
+                mMockPeerDevice,
+                new LocationCapabilities.Builder().build(),
+                com.android.server.ranging.oob.packets.DeviceType.Phone);
         Set<TechnologyConfig> result = mSelector.selectLocalConfigs(ImmutableSet.of(mMockPeerDevice));
 
         assertNotNull(result);
