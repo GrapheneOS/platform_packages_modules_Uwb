@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothStatusCodes;
 import android.content.Context;
 import android.content.pm.PackageManager;
 
@@ -71,6 +72,8 @@ public class CsCapabilitiesAdapterTest {
         when(mMockContext.getSystemService(BluetoothManager.class)).thenReturn(
                 mMockBluetoothManager);
         when(mMockRangingInjector.isRangingTechnologyEnabled(any())).thenReturn(true);
+        when(mMockBluetoothAdapter.isDistanceMeasurementSupported()).thenReturn(
+                BluetoothStatusCodes.FEATURE_SUPPORTED);
         mAdapter = new CsCapabilitiesAdapter(mMockContext, mMockListener, mMockRangingInjector);
     }
 
