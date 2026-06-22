@@ -3312,8 +3312,8 @@ public class UwbManagerTest {
     public void testAliroRangingSessionTimestamp() throws Exception {
         assumeFalse(isEmulator());
         AliroSpecificationParams params = getAliroSpecificationParams();
-        assumeTrue(params.isAospTimesyncSupported());
         assumeTrue(params != null && params.getProtocolVersions() != null);
+        assumeTrue(params.isAospTimesyncSupported());
         if (getVsrApiLevel() >= Build.VERSION_CODES.CINNAMON_BUN) {
             assertTrue(
                     params.getProtocolVersions().stream()
