@@ -43,6 +43,7 @@ android_test {
         "com.uwb.support.dltdoa",
         "com.uwb.support.radar",
         "uwb_flags_lib",
+        "ranging_aconfig_flags_lib",
     ],
     srcs: ["src/**/*.java"],
     platform_apis: true,
