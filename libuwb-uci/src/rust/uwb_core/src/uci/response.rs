@@ -103,7 +103,6 @@ impl UciResponse {
             Self::SessionQueryMaxDataSize(result) => Self::matches_result_retry(result),
             Self::SessionSetRfTestConfig(resp) => Self::matches_status_retry(&resp.status),
             Self::RfTest(result) => Self::matches_result_retry(result),
-            // TODO(b/273376343): Implement retry logic for Data packet send.
             Self::SendUciData(_result) => false,
             Self::CreateLogicalLink(result) => Self::matches_result_retry(result),
             Self::GetLogicalLinkParams(result) => Self::matches_result_retry(result),
