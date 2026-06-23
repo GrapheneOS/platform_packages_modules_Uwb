@@ -59,6 +59,7 @@ _TEST_CASES = (
     "test_contention_based_ranging_ss_twr_session",
     # Enable below test to check data transfer bandwidth.
     #"test_data_bandwidth",
+    "test_ranging_fira_4ab_ranging_only",
 )
 
 class RangingTest(uwb_base_test.UwbBaseTest):
@@ -521,6 +522,30 @@ class RangingTest(uwb_base_test.UwbBaseTest):
         uwb_ranging_params.FiraParamEnums
             .HAS_HYBRID_SCHEDULED_RANGING_SUPPORT_MASK,
     )
+
+  def _is_4ab_supported(self, device: uwb_ranging_decorator.UwbRangingDecorator) -> bool:
+    """Checks if device supports 15.4ab ranging.
+
+    Args:
+      device: uwb device object.
+    """
+    spec_info = device.ad.uwb.getSpecificationInfo()
+    fira_caps = spec_info.get("fira", {})
+    return fira_caps.get("4ab_nb_mms_supported", False)
+
+  def _is_4ab_ranging_mode_supported(
+      self, device: uwb_ranging_decorator.UwbRangingDecorator, ranging_mode: int
+  ) -> bool:
+    """Checks if device supports 15.4ab ranging mode.
+
+    Args:
+      device: uwb device object.
+      ranging_mode: ranging mode to check.
+    """
+    spec_info = device.ad.uwb.getSpecificationInfo()
+    fira_caps = spec_info.get("fira", {})
+    supported_modes = fira_caps.get("supported_4abNbMms_ranging_modes", [])
+    return ranging_mode in supported_modes
 
   def _verify_one_to_one_ranging_airplane_mode_toggle(
       self, initiator: uwb_ranging_decorator.UwbRangingDecorator,
@@ -2689,6 +2714,85 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     self._verify_one_to_one_ranging(self.initiator, self.responder,
                                     initiator_params, responder_params,
                                     self.responder_addr)
+    self.responder.stop_ranging()
+    self.initiator.stop_ranging()
+
+  def test_ranging_fira_4ab_ranging_only(self):
+    """Verifies 15.4ab ranging session configuration."""
+    asserts.skip_if(
+        not self._is_4ab_supported(self.initiator),
+        "4ab is not supported on initiator",
+    )
+    asserts.skip_if(
+        not self._is_4ab_supported(self.responder),
+        "4ab is not supported on responder",
+    )
+    asserts.skip_if(
+        not self._is_4ab_ranging_mode_supported(
+            self.initiator,
+            uwb_ranging_params.FiraParamEnums.FOUR_AB_RANGING_MODE_RANGING_ONLY,
+        ),
+        "4ab Ranging Only mode is not supported on initiator",
+    )
+    asserts.skip_if(
+        not self._is_4ab_ranging_mode_supported(
+            self.responder,
+            uwb_ranging_params.FiraParamEnums.FOUR_AB_RANGING_MODE_RANGING_ONLY,
+        ),
+        "4ab Ranging Only mode is not supported on responder",
+    )
+
+    initiator_params = uwb_ranging_params.UwbRangingParams(
+        device_role=uwb_ranging_params.FiraParamEnums.DEVICE_ROLE_INITIATOR,
+        device_type=uwb_ranging_params.FiraParamEnums.DEVICE_TYPE_CONTROLLER,
+        device_address=self.initiator_addr,
+        destination_addresses=[self.responder_addr],
+        multi_node_mode=uwb_ranging_params.FiraParamEnums.MULTI_NODE_MODE_UNICAST,
+        ranging_interval_ms=240,
+        slots_per_ranging_round=6,
+        in_band_termination_attempt_count=3,
+        four_ab_num_fragments=5,
+        four_ab_nb_channel=1,
+        four_ab_cca_mode=True,
+        four_ab_cca_duration=10,
+        four_ab_ranging_mode=uwb_ranging_params.FiraParamEnums.FOUR_AB_RANGING_MODE_RANGING_ONLY,
+        four_ab_phy_parameter_set=uwb_ranging_params.FiraParamEnums.FOUR_AB_PHY_PARAMETER_SET_0,
+        four_ab_rp_slot_nb=5,
+        four_ab_rsf_code_idx=1,
+        four_ab_rsf_zeros=1,
+        four_ab_msr=1,
+        four_ab_rif_length=10,
+        four_ab_report_mode=1,
+    )
+    responder_params = uwb_ranging_params.UwbRangingParams(
+        device_role=uwb_ranging_params.FiraParamEnums.DEVICE_ROLE_RESPONDER,
+        device_type=uwb_ranging_params.FiraParamEnums.DEVICE_TYPE_CONTROLEE,
+        device_address=self.responder_addr,
+        destination_addresses=[self.initiator_addr],
+        multi_node_mode=uwb_ranging_params.FiraParamEnums.MULTI_NODE_MODE_UNICAST,
+        ranging_interval_ms=240,
+        slots_per_ranging_round=6,
+        in_band_termination_attempt_count=3,
+        four_ab_num_fragments=5,
+        four_ab_nb_channel=1,
+        four_ab_cca_mode=True,
+        four_ab_cca_duration=10,
+        four_ab_ranging_mode=uwb_ranging_params.FiraParamEnums.FOUR_AB_RANGING_MODE_RANGING_ONLY,
+        four_ab_phy_parameter_set=uwb_ranging_params.FiraParamEnums.FOUR_AB_PHY_PARAMETER_SET_0,
+        four_ab_rp_slot_nb=5,
+        four_ab_rsf_code_idx=1,
+        four_ab_rsf_zeros=1,
+        four_ab_msr=1,
+        four_ab_rif_length=10,
+        four_ab_report_mode=1,
+    )
+    self._verify_one_to_one_ranging(
+        self.initiator,
+        self.responder,
+        initiator_params,
+        responder_params,
+        self.responder_addr,
+    )
     self.responder.stop_ranging()
     self.initiator.stop_ranging()
 

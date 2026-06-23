@@ -67,13 +67,20 @@ public class StaticRangingEngine implements RangingEngine {
                             .findFirst()
                             .ifPresent(toStart::add);
             case RANGING_MODE_HIGH_ACCURACY -> {
-                if (mTechnologies.contains(mTechnologyRanking.getFirst())) {
-                    toStart.add(mTechnologyRanking.getFirst());
-                }
+                mTechnologyRanking.stream()
+                        .filter(mTechnologies::contains)
+                        .filter(StaticRangingEngine::isHighAccuracy)
+                        .findFirst()
+                        .ifPresent(toStart::add);
             }
             case RANGING_MODE_FUSED -> toStart.addAll(mTechnologies);
         }
         return toStart;
+    }
+
+    private static boolean isHighAccuracy(RangingTechnology technology) {
+        return technology == RangingTechnology.UWB
+                || technology == RangingTechnology.UWB_4AB_NB_MMS;
     }
 
     @Override

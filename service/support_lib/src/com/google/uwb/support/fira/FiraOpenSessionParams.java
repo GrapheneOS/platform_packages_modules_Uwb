@@ -163,6 +163,21 @@ public class FiraOpenSessionParams extends FiraParams {
     private final int mSecureRangingCswLength;
     private final int mApplicationDataEndpoint;
     @DlTdoaMeasurementVersion private final int mDlTdoaMeasurementVersion;
+    private final int m4abNbMmsNumFragments;
+    private final int m4abNbMmsNbChannel;
+    private final boolean m4abNbMmsCcaMode;
+    private final int m4abNbMmsCcaDuration;
+    private final int m4abNbMmsRangingMode;
+    private final int m4abNbMmsPhyParameterSet;
+    private final int m4abNbMmsRpSlotNb;
+    private final int m4abNbMmsRsfCodeIdx;
+    private final int m4abNbMmsRsfZeros;
+    private final int m4abNbMmsMsr;
+    private final int m4abNbMmsRifLength;
+    private final int m4abNbMmsReportMode;
+    @Nullable private final byte[] m4abNbMmsDeviceIrk;
+    @Nullable private final byte[] m4abNbMmsDstIrk;
+    @Nullable private final byte[] m4abNbMmsDstRpaPrand;
 
     private static final int BUNDLE_VERSION_1 = 1;
     private static final int BUNDLE_VERSION_CURRENT = BUNDLE_VERSION_1;
@@ -279,6 +294,21 @@ public class FiraOpenSessionParams extends FiraParams {
     private static final String KEY_APPLICATION_DATA_ENDPOINT = "application_data_endpoint";
     private static final String KEY_ANTENNA_MODE = "antenna_mode";
     private static final String KEY_DLTDOA_MEASUREMENT_VERSION = "dltdoa_measurement_version";
+    private static final String KEY_4AB_NB_MMS_NUM_FRAGMENTS = "4ab_nb_mms_num_fragments";
+    private static final String KEY_4AB_NB_MMS_NB_CHANNEL = "4ab_nb_mms_nb_channel";
+    private static final String KEY_4AB_NB_MMS_CCA_MODE = "4ab_nb_mms_cca_mode";
+    private static final String KEY_4AB_NB_MMS_CCA_DURATION = "4ab_nb_mms_cca_duration";
+    private static final String KEY_4AB_NB_MMS_RANGING_MODE = "4ab_nb_mms_ranging_mode";
+    private static final String KEY_4AB_NB_MMS_PHY_PARAMETER_SET = "4ab_nb_mms_phy_parameter_set";
+    private static final String KEY_4AB_NB_MMS_RP_SLOT_NB = "4ab_nb_mms_rp_slot_nb";
+    private static final String KEY_4AB_NB_MMS_RSF_CODE_IDX = "4ab_nb_mms_rsf_code_idx";
+    private static final String KEY_4AB_NB_MMS_RSF_ZEROS = "4ab_nb_mms_rsf_zeros";
+    private static final String KEY_4AB_NB_MMS_MSR = "4ab_nb_mms_msr";
+    private static final String KEY_4AB_NB_MMS_RIF_LENGTH = "4ab_nb_mms_rif_length";
+    private static final String KEY_4AB_NB_MMS_REPORT_MODE = "4ab_nb_mms_report_mode";
+    private static final String KEY_4AB_NB_MMS_DEVICE_IRK = "4ab_nb_mms_device_irk";
+    private static final String KEY_4AB_NB_MMS_DST_IRK = "4ab_nb_mms_dst_irk";
+    private static final String KEY_4AB_NB_MMS_DST_RPA_PRAND = "4ab_nb_mms_dst_rpa_prand";
 
     private FiraOpenSessionParams(
             FiraProtocolVersion protocolVersion,
@@ -371,7 +401,22 @@ public class FiraOpenSessionParams extends FiraParams {
             @SecureRangingNefaLevel int secureRangingNefaLevel,
             int secureRangingCswLength,
             int applicationDataEndpoint,
-            int dltdoaMeasurementVersion) {
+            int dltdoaMeasurementVersion,
+            int numFragments4abNbMms,
+            int nbChannel4abNbMms,
+            boolean ccaMode4abNbMms,
+            int ccaDuration4abNbMms,
+            int rangingMode4abNbMms,
+            int phyParameterSet4abNbMms,
+            int rpSlotNb4abNbMms,
+            int rsfCodeIdx4abNbMms,
+            int rsfZeros4abNbMms,
+            int msr4abNbMms,
+            int rifLength4abNbMms,
+            int reportMode4abNbMms,
+            @Nullable byte[] deviceIrk4abNbMms,
+            @Nullable byte[] dstIrk4abNbMms,
+            @Nullable byte[] dstRpaPrand4abNbMms) {
         mProtocolVersion = protocolVersion;
         mSessionId = sessionId;
         mSessionType = sessionType;
@@ -463,6 +508,21 @@ public class FiraOpenSessionParams extends FiraParams {
         mSecureRangingCswLength = secureRangingCswLength;
         mApplicationDataEndpoint = applicationDataEndpoint;
         mDlTdoaMeasurementVersion = dltdoaMeasurementVersion;
+        m4abNbMmsNumFragments = numFragments4abNbMms;
+        m4abNbMmsNbChannel = nbChannel4abNbMms;
+        m4abNbMmsCcaMode = ccaMode4abNbMms;
+        m4abNbMmsCcaDuration = ccaDuration4abNbMms;
+        m4abNbMmsRangingMode = rangingMode4abNbMms;
+        m4abNbMmsPhyParameterSet = phyParameterSet4abNbMms;
+        m4abNbMmsRpSlotNb = rpSlotNb4abNbMms;
+        m4abNbMmsRsfCodeIdx = rsfCodeIdx4abNbMms;
+        m4abNbMmsRsfZeros = rsfZeros4abNbMms;
+        m4abNbMmsMsr = msr4abNbMms;
+        m4abNbMmsRifLength = rifLength4abNbMms;
+        m4abNbMmsReportMode = reportMode4abNbMms;
+        m4abNbMmsDeviceIrk = deviceIrk4abNbMms;
+        m4abNbMmsDstIrk = dstIrk4abNbMms;
+        m4abNbMmsDstRpaPrand = dstRpaPrand4abNbMms;
     }
 
     @Override
@@ -863,6 +923,84 @@ public class FiraOpenSessionParams extends FiraParams {
         return mDlTdoaMeasurementVersion;
     }
 
+    /** Gets the 4abNbMms num fragments. */
+    public int get4abNbMmsNumFragments() {
+        return m4abNbMmsNumFragments;
+    }
+
+    /** Gets the 4abNbMms nb channel. */
+    public int get4abNbMmsNbChannel() {
+        return m4abNbMmsNbChannel;
+    }
+
+    /** Gets the 4abNbMms cca mode. */
+    public boolean get4abNbMmsCcaMode() {
+        return m4abNbMmsCcaMode;
+    }
+
+    /** Gets the 4abNbMms cca duration. */
+    public int get4abNbMmsCcaDuration() {
+        return m4abNbMmsCcaDuration;
+    }
+
+    /** Gets the 4abNbMms ranging mode. */
+    public int get4abNbMmsRangingMode() {
+        return m4abNbMmsRangingMode;
+    }
+
+    /** Gets the 4abNbMms phy parameter set. */
+    public int get4abNbMmsPhyParameterSet() {
+        return m4abNbMmsPhyParameterSet;
+    }
+
+    /** Gets the 4abNbMms rp slot nb. */
+    public int get4abNbMmsRpSlotNb() {
+        return m4abNbMmsRpSlotNb;
+    }
+
+    /** Gets the 4abNbMms rsf code idx. */
+    public int get4abNbMmsRsfCodeIdx() {
+        return m4abNbMmsRsfCodeIdx;
+    }
+
+    /** Gets the 4abNbMms rsf zeros. */
+    public int get4abNbMmsRsfZeros() {
+        return m4abNbMmsRsfZeros;
+    }
+
+    /** Gets the 4abNbMms msr. */
+    public int get4abNbMmsMsr() {
+        return m4abNbMmsMsr;
+    }
+
+    /** Gets the 4abNbMms rif length. */
+    public int get4abNbMmsRifLength() {
+        return m4abNbMmsRifLength;
+    }
+
+    /** Gets the 4abNbMms report mode. */
+    public int get4abNbMmsReportMode() {
+        return m4abNbMmsReportMode;
+    }
+
+    /** Gets the 4abNbMms device irk. */
+    @Nullable
+    public byte[] get4abNbMmsDeviceIrk() {
+        return m4abNbMmsDeviceIrk;
+    }
+
+    /** Gets the 4abNbMms dst irk. */
+    @Nullable
+    public byte[] get4abNbMmsDstIrk() {
+        return m4abNbMmsDstIrk;
+    }
+
+    /** Gets the 4abNbMms dst rpa prand. */
+    @Nullable
+    public byte[] get4abNbMmsDstRpaPrand() {
+        return m4abNbMmsDstRpaPrand;
+    }
+
     @Nullable
     private static int[] byteArrayToIntArray(@Nullable byte[] bytes) {
         if (bytes == null) {
@@ -1014,6 +1152,28 @@ public class FiraOpenSessionParams extends FiraParams {
         bundle.putInt(KEY_SECURE_RANGING_CSW_LENGTH, mSecureRangingCswLength);
         bundle.putInt(KEY_APPLICATION_DATA_ENDPOINT, mApplicationDataEndpoint);
         bundle.putInt(KEY_DLTDOA_MEASUREMENT_VERSION, mDlTdoaMeasurementVersion);
+        bundle.putInt(KEY_4AB_NB_MMS_NUM_FRAGMENTS, m4abNbMmsNumFragments);
+        bundle.putInt(KEY_4AB_NB_MMS_NB_CHANNEL, m4abNbMmsNbChannel);
+        bundle.putBoolean(KEY_4AB_NB_MMS_CCA_MODE, m4abNbMmsCcaMode);
+        bundle.putInt(KEY_4AB_NB_MMS_CCA_DURATION, m4abNbMmsCcaDuration);
+        bundle.putInt(KEY_4AB_NB_MMS_RANGING_MODE, m4abNbMmsRangingMode);
+        bundle.putInt(KEY_4AB_NB_MMS_PHY_PARAMETER_SET, m4abNbMmsPhyParameterSet);
+        bundle.putInt(KEY_4AB_NB_MMS_RP_SLOT_NB, m4abNbMmsRpSlotNb);
+        bundle.putInt(KEY_4AB_NB_MMS_RSF_CODE_IDX, m4abNbMmsRsfCodeIdx);
+        bundle.putInt(KEY_4AB_NB_MMS_RSF_ZEROS, m4abNbMmsRsfZeros);
+        bundle.putInt(KEY_4AB_NB_MMS_MSR, m4abNbMmsMsr);
+        bundle.putInt(KEY_4AB_NB_MMS_RIF_LENGTH, m4abNbMmsRifLength);
+        bundle.putInt(KEY_4AB_NB_MMS_REPORT_MODE, m4abNbMmsReportMode);
+        if (m4abNbMmsDeviceIrk != null) {
+            bundle.putIntArray(KEY_4AB_NB_MMS_DEVICE_IRK, byteArrayToIntArray(m4abNbMmsDeviceIrk));
+        }
+        if (m4abNbMmsDstIrk != null) {
+            bundle.putIntArray(KEY_4AB_NB_MMS_DST_IRK, byteArrayToIntArray(m4abNbMmsDstIrk));
+        }
+        if (m4abNbMmsDstRpaPrand != null) {
+            bundle.putIntArray(
+                    KEY_4AB_NB_MMS_DST_RPA_PRAND, byteArrayToIntArray(m4abNbMmsDstRpaPrand));
+        }
         return bundle;
     }
 
@@ -1161,6 +1321,24 @@ public class FiraOpenSessionParams extends FiraParams {
                         KEY_APPLICATION_DATA_ENDPOINT, APPLICATION_DATA_ENDPOINT_DEFAULT))
                 .setDlTdoaMeasurementVersion(bundle.getInt(
                         KEY_DLTDOA_MEASUREMENT_VERSION, 1));
+
+        builder.set4abNbMmsNumFragments(bundle.getInt(KEY_4AB_NB_MMS_NUM_FRAGMENTS));
+        builder.set4abNbMmsNbChannel(bundle.getInt(KEY_4AB_NB_MMS_NB_CHANNEL));
+        builder.set4abNbMmsCcaMode(bundle.getBoolean(KEY_4AB_NB_MMS_CCA_MODE));
+        builder.set4abNbMmsCcaDuration(bundle.getInt(KEY_4AB_NB_MMS_CCA_DURATION));
+        builder.set4abNbMmsRangingMode(bundle.getInt(KEY_4AB_NB_MMS_RANGING_MODE));
+        builder.set4abNbMmsPhyParameterSet(bundle.getInt(KEY_4AB_NB_MMS_PHY_PARAMETER_SET));
+        builder.set4abNbMmsRpSlotNb(bundle.getInt(KEY_4AB_NB_MMS_RP_SLOT_NB));
+        builder.set4abNbMmsRsfCodeIdx(bundle.getInt(KEY_4AB_NB_MMS_RSF_CODE_IDX));
+        builder.set4abNbMmsRsfZeros(bundle.getInt(KEY_4AB_NB_MMS_RSF_ZEROS));
+        builder.set4abNbMmsMsr(bundle.getInt(KEY_4AB_NB_MMS_MSR));
+        builder.set4abNbMmsRifLength(bundle.getInt(KEY_4AB_NB_MMS_RIF_LENGTH));
+        builder.set4abNbMmsReportMode(bundle.getInt(KEY_4AB_NB_MMS_REPORT_MODE));
+        builder.set4abNbMmsDeviceIrk(
+                intArrayToByteArray(bundle.getIntArray(KEY_4AB_NB_MMS_DEVICE_IRK)));
+        builder.set4abNbMmsDstIrk(intArrayToByteArray(bundle.getIntArray(KEY_4AB_NB_MMS_DST_IRK)));
+        builder.set4abNbMmsDstRpaPrand(
+                intArrayToByteArray(bundle.getIntArray(KEY_4AB_NB_MMS_DST_RPA_PRAND)));
 
         if (builder.isTimeScheduledTwrSession()) {
 
@@ -1445,6 +1623,22 @@ public class FiraOpenSessionParams extends FiraParams {
         @DlTdoaMeasurementVersion
         private int mDlTdoaMeasurementVersion = DL_TDOA_MEASUREMENT_VERSION_1;
 
+        private int m4abNbMmsNumFragments = 0;
+        private int m4abNbMmsNbChannel = 0;
+        private boolean m4abNbMmsCcaMode = false;
+        private int m4abNbMmsCcaDuration = 0;
+        private int m4abNbMmsRangingMode = 0;
+        private int m4abNbMmsPhyParameterSet = 0;
+        private int m4abNbMmsRpSlotNb = 0;
+        private int m4abNbMmsRsfCodeIdx = 0;
+        private int m4abNbMmsRsfZeros = 0;
+        private int m4abNbMmsMsr = 0;
+        private int m4abNbMmsRifLength = 0;
+        private int m4abNbMmsReportMode = 0;
+        @Nullable private byte[] m4abNbMmsDeviceIrk = null;
+        @Nullable private byte[] m4abNbMmsDstIrk = null;
+        @Nullable private byte[] m4abNbMmsDstRpaPrand = null;
+
         public Builder() {
         }
 
@@ -1541,6 +1735,21 @@ public class FiraOpenSessionParams extends FiraParams {
             mSecureRangingNefaLevel = builder.mSecureRangingNefaLevel;
             mSecureRangingCswLength = builder.mSecureRangingCswLength;
             mApplicationDataEndpoint = builder.mApplicationDataEndpoint;
+            m4abNbMmsNumFragments = builder.m4abNbMmsNumFragments;
+            m4abNbMmsNbChannel = builder.m4abNbMmsNbChannel;
+            m4abNbMmsCcaMode = builder.m4abNbMmsCcaMode;
+            m4abNbMmsCcaDuration = builder.m4abNbMmsCcaDuration;
+            m4abNbMmsRangingMode = builder.m4abNbMmsRangingMode;
+            m4abNbMmsPhyParameterSet = builder.m4abNbMmsPhyParameterSet;
+            m4abNbMmsRpSlotNb = builder.m4abNbMmsRpSlotNb;
+            m4abNbMmsRsfCodeIdx = builder.m4abNbMmsRsfCodeIdx;
+            m4abNbMmsRsfZeros = builder.m4abNbMmsRsfZeros;
+            m4abNbMmsMsr = builder.m4abNbMmsMsr;
+            m4abNbMmsRifLength = builder.m4abNbMmsRifLength;
+            m4abNbMmsReportMode = builder.m4abNbMmsReportMode;
+            m4abNbMmsDeviceIrk = builder.m4abNbMmsDeviceIrk;
+            m4abNbMmsDstIrk = builder.m4abNbMmsDstIrk;
+            m4abNbMmsDstRpaPrand = builder.m4abNbMmsDstRpaPrand;
         }
 
         public Builder(@NonNull FiraOpenSessionParams params) {
@@ -1637,6 +1846,21 @@ public class FiraOpenSessionParams extends FiraParams {
             mSecureRangingCswLength = params.mSecureRangingCswLength;
             mApplicationDataEndpoint = params.mApplicationDataEndpoint;
             mDlTdoaMeasurementVersion = params.mDlTdoaMeasurementVersion;
+            m4abNbMmsNumFragments = params.m4abNbMmsNumFragments;
+            m4abNbMmsNbChannel = params.m4abNbMmsNbChannel;
+            m4abNbMmsCcaMode = params.m4abNbMmsCcaMode;
+            m4abNbMmsCcaDuration = params.m4abNbMmsCcaDuration;
+            m4abNbMmsRangingMode = params.m4abNbMmsRangingMode;
+            m4abNbMmsPhyParameterSet = params.m4abNbMmsPhyParameterSet;
+            m4abNbMmsRpSlotNb = params.m4abNbMmsRpSlotNb;
+            m4abNbMmsRsfCodeIdx = params.m4abNbMmsRsfCodeIdx;
+            m4abNbMmsRsfZeros = params.m4abNbMmsRsfZeros;
+            m4abNbMmsMsr = params.m4abNbMmsMsr;
+            m4abNbMmsRifLength = params.m4abNbMmsRifLength;
+            m4abNbMmsReportMode = params.m4abNbMmsReportMode;
+            m4abNbMmsDeviceIrk = params.m4abNbMmsDeviceIrk;
+            m4abNbMmsDstIrk = params.m4abNbMmsDstIrk;
+            m4abNbMmsDstRpaPrand = params.m4abNbMmsDstRpaPrand;
         }
 
         public FiraOpenSessionParams.Builder setProtocolVersion(FiraProtocolVersion version) {
@@ -2402,11 +2626,177 @@ public class FiraOpenSessionParams extends FiraParams {
                 if (mRangingRoundUsage == RANGING_ROUND_USAGE_SS_TWR_DEFERRED_MODE
                         || mRangingRoundUsage == RANGING_ROUND_USAGE_DS_TWR_DEFERRED_MODE
                         || mRangingRoundUsage == RANGING_ROUND_USAGE_SS_TWR_NON_DEFERRED_MODE
-                        || mRangingRoundUsage == RANGING_ROUND_USAGE_DS_TWR_NON_DEFERRED_MODE) {
+                        || mRangingRoundUsage == RANGING_ROUND_USAGE_DS_TWR_NON_DEFERRED_MODE
+                        || mRangingRoundUsage == RANGING_ROUND_USAGE_4AB_NB_MMS_SS_TWR) {
                     return true;
                 }
             }
             return false;
+        }
+
+        /**
+         * Sets the 4abNbMms num fragments.
+         *
+         * @param numFragments the 4abNbMms num fragments to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsNumFragments(int numFragments) {
+            m4abNbMmsNumFragments = numFragments;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms nb channel.
+         *
+         * @param channel the 4abNbMms nb channel to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsNbChannel(int channel) {
+            m4abNbMmsNbChannel = channel;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms cca mode.
+         *
+         * @param mode the 4abNbMms cca mode to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsCcaMode(boolean mode) {
+            m4abNbMmsCcaMode = mode;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms cca duration.
+         *
+         * @param duration the 4abNbMms cca duration to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsCcaDuration(int duration) {
+            m4abNbMmsCcaDuration = duration;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms ranging mode.
+         *
+         * @param mode the 4abNbMms ranging mode to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsRangingMode(int mode) {
+            m4abNbMmsRangingMode = mode;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms phy parameter set.
+         *
+         * @param set the 4abNbMms phy parameter set to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsPhyParameterSet(int set) {
+            m4abNbMmsPhyParameterSet = set;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms rp slot nb.
+         *
+         * @param nb the 4abNbMms rp slot nb to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsRpSlotNb(int nb) {
+            m4abNbMmsRpSlotNb = nb;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms rsf code idx.
+         *
+         * @param idx the 4abNbMms rsf code idx to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsRsfCodeIdx(int idx) {
+            m4abNbMmsRsfCodeIdx = idx;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms rsf zeros.
+         *
+         * @param zeros the 4abNbMms rsf zeros to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsRsfZeros(int zeros) {
+            m4abNbMmsRsfZeros = zeros;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms msr.
+         *
+         * @param msr the 4abNbMms msr to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsMsr(int msr) {
+            m4abNbMmsMsr = msr;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms rif length.
+         *
+         * @param length the 4abNbMms rif length to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsRifLength(int length) {
+            m4abNbMmsRifLength = length;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms report mode.
+         *
+         * @param mode the 4abNbMms report mode to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsReportMode(int mode) {
+            m4abNbMmsReportMode = mode;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms device irk.
+         *
+         * @param irk the 4abNbMms device irk to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsDeviceIrk(@Nullable byte[] irk) {
+            m4abNbMmsDeviceIrk = irk;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms dst irk.
+         *
+         * @param irk the 4abNbMms dst irk to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsDstIrk(@Nullable byte[] irk) {
+            m4abNbMmsDstIrk = irk;
+            return this;
+        }
+
+        /**
+         * Sets the 4abNbMms dst rpa prand.
+         *
+         * @param prand the 4abNbMms dst rpa prand to set.
+         * @return this builder.
+         */
+        public FiraOpenSessionParams.Builder set4abNbMmsDstRpaPrand(@Nullable byte[] prand) {
+            m4abNbMmsDstRpaPrand = prand;
+            return this;
         }
 
         /**
@@ -2521,7 +2911,22 @@ public class FiraOpenSessionParams extends FiraParams {
                     mSecureRangingNefaLevel,
                     mSecureRangingCswLength,
                     mApplicationDataEndpoint,
-                    mDlTdoaMeasurementVersion);
+                    mDlTdoaMeasurementVersion,
+                    m4abNbMmsNumFragments,
+                    m4abNbMmsNbChannel,
+                    m4abNbMmsCcaMode,
+                    m4abNbMmsCcaDuration,
+                    m4abNbMmsRangingMode,
+                    m4abNbMmsPhyParameterSet,
+                    m4abNbMmsRpSlotNb,
+                    m4abNbMmsRsfCodeIdx,
+                    m4abNbMmsRsfZeros,
+                    m4abNbMmsMsr,
+                    m4abNbMmsRifLength,
+                    m4abNbMmsReportMode,
+                    m4abNbMmsDeviceIrk,
+                    m4abNbMmsDstIrk,
+                    m4abNbMmsDstRpaPrand);
         }
     }
 }

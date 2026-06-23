@@ -1,5 +1,7 @@
 """Class for UWB ranging parameters for testing."""
 
+# pylint: skip-file
+
 import dataclasses
 from enum import IntEnum
 from typing import List, Optional
@@ -12,6 +14,7 @@ class ConfigId(IntEnum):
   PROVISIONED_MULTICAST_DS_TWR = 4
   PROVISIONED_INDIVIDUAL_MULTICAST_DS_TWR = 5
   PROVISIONED_UNICAST_DS_TWR_VERY_FAST = 6
+  UWB_4AB = 7
 
 
 class RangingUpdateRate(IntEnum):

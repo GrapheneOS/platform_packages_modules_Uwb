@@ -367,6 +367,15 @@ public final class ConfigurationManager {
                         .setAntennaMode(
                                 (byte) Utils.convertToFiraAntennaMode(
                                         rangingParameters.getAntennaMode()));
+
+        if (rangingParameters.getUwb4abParameters() != null) {
+            builder.set4abNbMmsNbChannel(rangingParameters.getUwb4abParameters().getNbChannel())
+                    .set4abNbMmsRangingMode(
+                            rangingParameters.getUwb4abParameters().getRangingMode())
+                    .set4abNbMmsPhyParameterSet(
+                            rangingParameters.getUwb4abParameters().getPhyParameterSet());
+        }
+
         // Turn off RRRM if the client does not want data notification.
         if (rangingParameters
                 .getUwbRangeDataNtfConfig()

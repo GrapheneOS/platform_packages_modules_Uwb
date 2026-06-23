@@ -874,7 +874,7 @@ fn parse_hybrid_controller_config_phase_list(
         let start_slot_index = u16::from_le_bytes(byte_array[(i + 4)..(i + 6)].try_into().unwrap());
         let end_slot_index = u16::from_le_bytes(byte_array[(i + 6)..(i + 8)].try_into().unwrap());
         let control = byte_array[i + 8];
-        const MAC_ADDRESS_BIT_MASK: u8 = 0x01;
+        const MAC_ADDRESS_BIT_MASK: u8 = 0x03;
 
         match MacAddressIndicator::try_from(control & MAC_ADDRESS_BIT_MASK)
             .map_err(|_| Error::BadParameters)?
@@ -905,6 +905,20 @@ fn parse_hybrid_controller_config_phase_list(
                     mac_address: extended_mac_address.to_vec(),
                 };
                 i += PHASE_LIST_EXTENDED_ADDRESS_SIZE;
+                controller_phase_list.push(phase_list);
+            }
+            MacAddressIndicator::RpaAddress => {
+                let mut rpa_address = [0; 3];
+                const PHASE_LIST_RPA_ADDRESS_SIZE: usize = 12;
+                rpa_address.copy_from_slice(&byte_array[(i + 9)..(i + 12)]);
+                let phase_list = ControllerPhaseList {
+                    session_token,
+                    start_slot_index,
+                    end_slot_index,
+                    control,
+                    mac_address: rpa_address.to_vec(),
+                };
+                i += PHASE_LIST_RPA_ADDRESS_SIZE;
                 controller_phase_list.push(phase_list);
             }
         };

@@ -618,18 +618,23 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
         RangingCapabilities capabilities = mInjector.getCapabilitiesProvider().getCapabilities();
 
         return switch (technology) {
-            case RangingTechnology.UWB -> UwbConfigSelector.isCapableOfConfig(
-                    mSessionConfig, mConfig, capabilities.getUwbCapabilities());
-            case RangingTechnology.CS -> CsConfigSelector.isCapableOfConfig(
-                    mConfig, capabilities.getCsCapabilities());
-            case RangingTechnology.RTT -> RttConfigSelector.isCapableOfConfig(
-                    mConfig, capabilities.getRttRangingCapabilities());
-            case RangingTechnology.RSSI -> BleRssiConfigSelector.isCapableOfConfig(
-                    mConfig, capabilities.isTechnologyEnabled(RangingManager.BLE_RSSI));
-            case RangingTechnology.RTT_STATION -> RttStationConfigSelector.isCapableOfConfig(
-                    mConfig, capabilities.getRttStationRangingCapabilities());
-            case RangingTechnology.WIFI_PD -> WifiPdConfigSelector.isCapableOfConfig(
-                    mConfig, capabilities.getWifiPdRangingCapabilities());
+            case RangingTechnology.UWB, RangingTechnology.UWB_4AB_NB_MMS ->
+                    UwbConfigSelector.isCapableOfConfig(
+                            mSessionConfig, mConfig, capabilities.getUwbCapabilities());
+            case RangingTechnology.CS ->
+                    CsConfigSelector.isCapableOfConfig(mConfig, capabilities.getCsCapabilities());
+            case RangingTechnology.RTT ->
+                    RttConfigSelector.isCapableOfConfig(
+                            mConfig, capabilities.getRttRangingCapabilities());
+            case RangingTechnology.RSSI ->
+                    BleRssiConfigSelector.isCapableOfConfig(
+                            mConfig, capabilities.isTechnologyEnabled(RangingManager.BLE_RSSI));
+            case RangingTechnology.RTT_STATION ->
+                    RttStationConfigSelector.isCapableOfConfig(
+                            mConfig, capabilities.getRttStationRangingCapabilities());
+            case RangingTechnology.WIFI_PD ->
+                    WifiPdConfigSelector.isCapableOfConfig(
+                            mConfig, capabilities.getWifiPdRangingCapabilities());
             case RangingTechnology.LOCATION ->
                     capabilities.isTechnologyEnabled(RangingManager.LOCATION);
         };

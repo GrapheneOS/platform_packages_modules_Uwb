@@ -103,7 +103,7 @@ class UwbRangingDecorator():
     self.ad.uwb.startFiraRangingSession(self._callback_keys[session])
     self.verify_callback_received("Started", session)
 
-  def fira_create_logical_link(self, session: int, params: dict):
+  def fira_create_logical_link(self, session: int, params: dict, timeout: int = 10):
     """Creates a logical link in an existing FIRA ranging session.
 
     Args:
@@ -111,6 +111,7 @@ class UwbRangingDecorator():
         params: A dictionary representing LogicalLinkParams.
     """
     self.ad.uwb.firaCreateLogicalLink(self._callback_keys[session], params)
+    self.verify_callback_received("LogicalLinkCreated", session, timeout)
 
   def fira_get_logical_link_params(self, session: int) -> bool:
     """Retrieves logical link parameters for a given FIRA ranging session based on connect ID.

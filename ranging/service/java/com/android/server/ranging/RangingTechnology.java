@@ -24,12 +24,12 @@ import android.ranging.RangingManager;
 
 import com.android.server.ranging.blerssi.BleRssiCapabilitiesAdapter;
 import com.android.server.ranging.cs.CsCapabilitiesAdapter;
+import com.android.server.ranging.location.LocationCapabilitiesAdapter;
 import com.android.server.ranging.rtt.RttCapabilitiesAdapter;
 import com.android.server.ranging.rtt.RttStationCapabilitiesAdapter;
 import com.android.server.ranging.uwb.UwbCapabilitiesAdapter;
 import com.android.server.ranging.wifipd.WifiPdCapabilitiesAdapter;
 
-import com.android.server.ranging.location.LocationCapabilitiesAdapter;
 import com.google.common.collect.ImmutableList;
 
 import java.util.BitSet;
@@ -45,7 +45,8 @@ public enum RangingTechnology {
     RSSI(3), // BLE RSSI.
     RTT_STATION(4), // WiFi RTT 802.11mc
     WIFI_PD(5), // WiFi PD
-    LOCATION(6); // Fused Location Provider (FLP)
+    LOCATION(6), // Fused Location Provider (FLP)
+    UWB_4AB_NB_MMS(7); // UWB 15.4abNbMms Narrow-Band Assisted Ranging
 
     public static final ImmutableList<RangingTechnology> TECHNOLOGIES =
             ImmutableList.copyOf(RangingTechnology.values());
@@ -86,6 +87,8 @@ public enum RangingTechnology {
         switch (this) {
             case UWB:
                 return UwbCapabilitiesAdapter.isSupported(context, injector);
+            case UWB_4AB_NB_MMS:
+                return UwbCapabilitiesAdapter.isUwb4abSupported(context, injector);
             case CS:
                 return CsCapabilitiesAdapter.isSupported(context, injector);
             case RTT:

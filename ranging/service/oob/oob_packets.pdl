@@ -47,6 +47,8 @@ enum Technology: 8 {
     WIFI_PD = 0x5,
     // Version 4
     LOCATION = 0x6,
+    // Version 4
+    UWB_4AB_NB_MMS = 0x7,
     RESERVED = ..,
 }
 
@@ -58,7 +60,8 @@ struct TechnologySet {
     _reserved_: 1,
     wifi_pd: 1,
     location: 1,
-    _reserved_: 9,
+    uwb_4abNbMms: 1,
+    _reserved_: 8,
 }
 
 enum TechnologyTransitioning: 8 {
@@ -105,6 +108,19 @@ struct UwbCapabilities: Capabilities(technology = UWB) {
     min_interval: 16,
     min_slot_duration: 8,
     roles: 8,
+}
+
+struct Uwb4abNbMmsCapabilities: Capabilities(technology = UWB_4AB_NB_MMS) {
+    address: 8[2],
+    channels: 32,
+    preamble_indexes: 32,
+    config_ids: 32,
+    min_interval: 16,
+    min_slot_duration: 8,
+    roles: 8,
+    supported_4abNbMms_ranging_modes: 8,
+    supported_4abNbMms_phy_parameter_sets: 8,
+    supported_4abNbMms_nb_channels_mask: 32,
 }
 
 struct BleCsCapabilitiesV1: Capabilities(technology = BLE_CS) {
@@ -190,6 +206,43 @@ struct UwbConfiguration: Configuration(technology = UWB) {
     country_code: 8[2],
     device_role: UwbDeviceRole,
     device_mode: UwbDeviceMode,
+}
+
+struct Uwb4abNbMmsConfiguration: Configuration(technology = UWB_4AB_NB_MMS) {
+    address: 8[2],
+    session_id: 32,
+    config_id: 8,
+    channel: 8,
+    preamble_index: 8,
+    interval: 16,
+    slot_duration: 8,
+    _size_(session_key): 8,
+    session_key: 8[],
+    country_code: 8[2],
+    device_role: UwbDeviceRole,
+    device_mode: UwbDeviceMode,
+
+    // 4abNbMms fields
+    num_fragments_rsf: 8,
+    num_fragments_rif: 8,
+    selected_nb_channel: 8,
+    cca_mode: 8,
+    cca_duration: 8,
+    ranging_mode: 8,
+    phy_parameter_set: 8,
+    rp_slot_nb: 8,
+    rsf_code_index: 8,
+    rsf_zeros: 8,
+    msr: 8,
+    rif_length: 8,
+    report_mode: 8,
+    device_irk: 8[16],
+
+    _size_(dst_irks): 8,
+    dst_irks: 8[],
+
+    _size_(dst_rpa_prands): 8,
+    dst_rpa_prands: 8[],
 }
 
 struct BleCsConfiguration: Configuration(technology = BLE_CS) {

@@ -32,6 +32,7 @@ import static com.google.uwb.support.fira.FiraParams.RANGING_DEVICE_TYPE_CONTROL
 import static com.google.uwb.support.fira.FiraParams.RANGING_DEVICE_TYPE_CONTROLLER;
 import static com.google.uwb.support.fira.FiraParams.RANGING_DEVICE_TYPE_DT_TAG;
 import static com.google.uwb.support.fira.FiraParams.RANGING_DEVICE_UT_TAG;
+import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_4AB_NB_MMS_SS_TWR;
 import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_DL_TDOA;
 import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_SS_TWR_DEFERRED_MODE;
 import static com.google.uwb.support.fira.FiraParams.RANGING_ROUND_USAGE_UL_TDOA;
@@ -156,6 +157,7 @@ public class FiraEncoderTest {
     private static final String RANGING_ROUND_USAGE_SS_TWR_TLV = "010101";
     private static final String RANGING_ROUND_USAGE_UL_TDOA_TLV = "010100";
     private static final String RANGING_ROUND_USAGE_Dl_TDOA_TLV = "010105";
+    private static final String RANGING_ROUND_USAGE_4AB_NB_MMS_SS_TWR_TLV = "01010B";
     private static final String STS_CONFIG_STATIC_TLV = "020100";
     private static final String STS_CONFIG_PROVISIONED_TLV = "020103";
     private static final String MULTI_NODE_MODE_UNICAST_TLV = "030100";
@@ -227,6 +229,40 @@ public class FiraEncoderTest {
     private static final String SESSION_TIME_BASE_TLV = "48090101000000C8000000";
     private static final String SECURE_RANGING_NEFA_LEVEL = "4A0102";
     private static final String SECURE_RANGING_CSW_LENGTH = "4B0104";
+
+    private static final String UWB_4AB_NB_MMS_NUM_FRAGMENTS_TLV = "EB020A00";
+    private static final String UWB_4AB_NB_MMS_NB_CHANNEL_TLV = "EC020500";
+    private static final String UWB_4AB_NB_MMS_CCA_MODE_TLV = "ED0101";
+    private static final String UWB_4AB_NB_MMS_CCA_DURATION_TLV = "EE0120";
+    private static final String UWB_4AB_NB_MMS_RANGING_MODE_TLV = "EF0101";
+    private static final String UWB_4AB_NB_MMS_PHY_PARAMETER_SET_TLV = "F00102";
+    private static final String UWB_4AB_NB_MMS_RP_SLOT_NB_TLV = "F1021400";
+    private static final String UWB_4AB_NB_MMS_RSF_CODE_IDX_TLV = "F20123";
+    private static final String UWB_4AB_NB_MMS_RSF_ZEROS_TLV = "F30110";
+    private static final String UWB_4AB_NB_MMS_MSR_TLV = "F40140";
+    private static final String UWB_4AB_NB_MMS_RIF_LENGTH_TLV = "F50180";
+    private static final String UWB_4AB_NB_MMS_REPORT_MODE_TLV = "F60101";
+    private static final String UWB_4AB_NB_MMS_DEVICE_IRK_TLV =
+            "F7100102030405060708090A0B0C0D0E0F10";
+    private static final String UWB_4AB_NB_MMS_DST_IRK_TLV = "F8100102030405060708090A0B0C0D0E0F10";
+    private static final String UWB_4AB_NB_MMS_DST_RPA_PRAND_TLV = "F903010203";
+
+    private static final String UWB_4AB_NB_MMS_ALL_TLVS =
+            UWB_4AB_NB_MMS_NUM_FRAGMENTS_TLV
+                    + UWB_4AB_NB_MMS_NB_CHANNEL_TLV
+                    + UWB_4AB_NB_MMS_CCA_MODE_TLV
+                    + UWB_4AB_NB_MMS_CCA_DURATION_TLV
+                    + UWB_4AB_NB_MMS_RANGING_MODE_TLV
+                    + UWB_4AB_NB_MMS_PHY_PARAMETER_SET_TLV
+                    + UWB_4AB_NB_MMS_RP_SLOT_NB_TLV
+                    + UWB_4AB_NB_MMS_RSF_CODE_IDX_TLV
+                    + UWB_4AB_NB_MMS_RSF_ZEROS_TLV
+                    + UWB_4AB_NB_MMS_MSR_TLV
+                    + UWB_4AB_NB_MMS_RIF_LENGTH_TLV
+                    + UWB_4AB_NB_MMS_REPORT_MODE_TLV
+                    + UWB_4AB_NB_MMS_DEVICE_IRK_TLV
+                    + UWB_4AB_NB_MMS_DST_IRK_TLV
+                    + UWB_4AB_NB_MMS_DST_RPA_PRAND_TLV;
 
     @Mock private UwbInjector mUwbInjector;
 
@@ -1066,6 +1102,227 @@ public class FiraEncoderTest {
         TlvBuffer tlvs = mFiraEncoder.getTlvBuffer(params, PROTOCOL_VERSION_2_0);
 
         assertThat(tlvs.getNoOfParams()).isEqualTo(50);
+        assertThat(tlvs.getByteArray()).isEqualTo(expected_data);
+    }
+
+    @Test
+    public void testFiraOpenSessionParams4abNbMms() throws Exception {
+        byte[] irk = new byte[] {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+        FiraOpenSessionParams params =
+                new FiraOpenSessionParams.Builder(TEST_FIRA_OPEN_SESSION_COMMON_PARAMS)
+                        .set4abNbMmsNumFragments(10)
+                        .set4abNbMmsNbChannel(5)
+                        .set4abNbMmsCcaMode(true)
+                        .set4abNbMmsCcaDuration(32)
+                        .set4abNbMmsRangingMode(1)
+                        .set4abNbMmsPhyParameterSet(2)
+                        .set4abNbMmsRpSlotNb(20)
+                        .set4abNbMmsRsfCodeIdx(35)
+                        .set4abNbMmsRsfZeros(16)
+                        .set4abNbMmsMsr(64)
+                        .set4abNbMmsRifLength(128)
+                        .set4abNbMmsReportMode(1)
+                        .set4abNbMmsDeviceIrk(irk)
+                        .set4abNbMmsDstIrk(irk)
+                        .set4abNbMmsDstRpaPrand(new byte[] {1, 2, 3})
+                        .build();
+
+        FiraOpenSessionParams fromBundle = FiraOpenSessionParams.fromBundle(params.toBundle());
+        assertThat(fromBundle.get4abNbMmsNumFragments()).isEqualTo(10);
+        assertThat(fromBundle.get4abNbMmsNbChannel()).isEqualTo(5);
+        assertThat(fromBundle.get4abNbMmsCcaMode()).isTrue();
+        assertThat(fromBundle.get4abNbMmsCcaDuration()).isEqualTo(32);
+        assertThat(fromBundle.get4abNbMmsRangingMode()).isEqualTo(1);
+        assertThat(fromBundle.get4abNbMmsPhyParameterSet()).isEqualTo(2);
+        assertThat(fromBundle.get4abNbMmsRpSlotNb()).isEqualTo(20);
+        assertThat(fromBundle.get4abNbMmsRsfCodeIdx()).isEqualTo(35);
+        assertThat(fromBundle.get4abNbMmsRsfZeros()).isEqualTo(16);
+        assertThat(fromBundle.get4abNbMmsMsr()).isEqualTo(64);
+        assertThat(fromBundle.get4abNbMmsRifLength()).isEqualTo(128);
+        assertThat(fromBundle.get4abNbMmsReportMode()).isEqualTo(1);
+        assertThat(fromBundle.get4abNbMmsDeviceIrk()).isEqualTo(irk);
+        assertThat(fromBundle.get4abNbMmsDstIrk()).isEqualTo(irk);
+        assertThat(fromBundle.get4abNbMmsDstRpaPrand()).isEqualTo(new byte[] {1, 2, 3});
+
+        TlvBuffer tlvs = mFiraEncoder.getTlvBuffer(params, PROTOCOL_VERSION_1_1);
+
+        assertThat(tlvs.getNoOfParams()).isEqualTo(61);
+
+        byte[] expected_data;
+        if (!SdkLevel.isAtLeastU()) {
+            expected_data =
+                    UwbUtil.getByteArray(
+                            "01010102010003010004010906020604080260090B01000C01030D01010E01040F02"
+                                + "00001002204E11010012010313010014"
+                                + "010A1501021601001701011A01011B0119"
+                                + "1F01002201012301002401002501322601002901012A0200002C01002D01002E"
+                                + "01012F01013202000035010131010009"
+                                + "04C8000000000101050101070206042B0400"
+                                + "0000001C01002702780528061A5577477E7D1D0807D59E4707D56022EA0100"
+                                    + UWB_4AB_NB_MMS_ALL_TLVS);
+        } else {
+            expected_data =
+                    UwbUtil.getByteArray(
+                            RANGING_ROUND_USAGE_SS_TWR_TLV
+                                    + STS_CONFIG_STATIC_TLV
+                                    + MULTI_NODE_MODE_UNICAST_TLV
+                                    + CHANNEL_NUMBER_TLV
+                                    + DEVICE_MAC_ADDRESS_TLV
+                                    + SLOT_DURATION_TLV
+                                    + MAC_FCS_TYPE_TLV
+                                    + RANGING_ROUND_CONTROL_TLV
+                                    + AOA_RESULT_REQ_TLV
+                                    + RANGE_DATA_NTF_CONFIG_AOA_LEVEL_TLV
+                                    + RANGE_DATA_NTF_PROXIMITY_NEAR_TLV
+                                    + RANGE_DATA_NTF_PROXIMITY_FAR_TLV
+                                    + DEVICE_ROLE_RESPONDER_TLV
+                                    + RFRAME_CONFIG_TLV
+                                    + RSSI_REPORTING_TLV
+                                    + PREAMBLE_CODE_INDEX_TLV
+                                    + SFD_ID_TLV
+                                    + PSDU_DATA_RATE_TLV
+                                    + PREAMBLE_DURATION_TLV
+                                    + RANGING_TIME_STRUCT_TLV
+                                    + SLOTS_PER_RR_TLV
+                                    + PRF_MODE_TLV
+                                    + SCHEDULED_MODE_TIME_SCHEDULED_TLV
+                                    + KEY_ROTATION_TLV
+                                    + KEY_ROTATION_RATE_TLV
+                                    + SESSION_PRIORITY_TLV
+                                    + MAC_ADDRESS_MODE_TLV
+                                    + NUMBER_OF_STS_SEGMENTS_TLV
+                                    + MAX_RR_RETRY_TLV
+                                    + HOPPING_MODE_TLV
+                                    + BLOCK_STRIDE_LENGTH_TLV
+                                    + RESULT_REPORT_CONFIG_TLV
+                                    + IN_BAND_TERMINATION_ATTEMPT_COUNT_TLV
+                                    + MAX_NUMBER_OF_MEASUREMENTS_TLV
+                                    + STS_LENGTH_TLV
+                                    + BPRF_PHR_DATA_RATE_TLV
+                                    + RANGING_INTERVAL_TLV
+                                    + DEVICE_TYPE_CONTROLLER_TLV
+                                    + NUMBER_OF_CONTROLEES_TLV
+                                    + DST_MAC_ADDRESS_TLV
+                                    + UWB_INITIATION_TIME_TLV
+                                    + TX_ADAPTIVE_PAYLOAD_POWER_TLV
+                                    + VENDOR_ID_TLV
+                                    + STATIC_STS_IV_TLV
+                                    + RANGE_DATA_NTF_AOA_BOUND_TLV
+                                    + ANTENNA_MODE_TLV
+                                    + UWB_4AB_NB_MMS_ALL_TLVS);
+        }
+        assertThat(tlvs.getByteArray()).isEqualTo(expected_data);
+    }
+
+    @Test
+    public void testFiraOpenSessionParams4abNbMmsSsTwr() throws Exception {
+        byte[] irk = new byte[] {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+        FiraOpenSessionParams params =
+                new FiraOpenSessionParams.Builder(TEST_FIRA_OPEN_SESSION_COMMON_PARAMS)
+                        .setRangingRoundUsage(RANGING_ROUND_USAGE_4AB_NB_MMS_SS_TWR)
+                        .set4abNbMmsNumFragments(10)
+                        .set4abNbMmsNbChannel(5)
+                        .set4abNbMmsCcaMode(true)
+                        .set4abNbMmsCcaDuration(32)
+                        .set4abNbMmsRangingMode(1)
+                        .set4abNbMmsPhyParameterSet(2)
+                        .set4abNbMmsRpSlotNb(20)
+                        .set4abNbMmsRsfCodeIdx(35)
+                        .set4abNbMmsRsfZeros(16)
+                        .set4abNbMmsMsr(64)
+                        .set4abNbMmsRifLength(128)
+                        .set4abNbMmsReportMode(1)
+                        .set4abNbMmsDeviceIrk(irk)
+                        .set4abNbMmsDstIrk(irk)
+                        .set4abNbMmsDstRpaPrand(new byte[] {1, 2, 3})
+                        .build();
+
+        FiraOpenSessionParams fromBundle = FiraOpenSessionParams.fromBundle(params.toBundle());
+        assertThat(fromBundle.getRangingRoundUsage())
+                .isEqualTo(RANGING_ROUND_USAGE_4AB_NB_MMS_SS_TWR);
+        assertThat(fromBundle.get4abNbMmsNumFragments()).isEqualTo(10);
+        assertThat(fromBundle.get4abNbMmsNbChannel()).isEqualTo(5);
+        assertThat(fromBundle.get4abNbMmsCcaMode()).isTrue();
+        assertThat(fromBundle.get4abNbMmsCcaDuration()).isEqualTo(32);
+        assertThat(fromBundle.get4abNbMmsRangingMode()).isEqualTo(1);
+        assertThat(fromBundle.get4abNbMmsPhyParameterSet()).isEqualTo(2);
+        assertThat(fromBundle.get4abNbMmsRpSlotNb()).isEqualTo(20);
+        assertThat(fromBundle.get4abNbMmsRsfCodeIdx()).isEqualTo(35);
+        assertThat(fromBundle.get4abNbMmsRsfZeros()).isEqualTo(16);
+        assertThat(fromBundle.get4abNbMmsMsr()).isEqualTo(64);
+        assertThat(fromBundle.get4abNbMmsRifLength()).isEqualTo(128);
+        assertThat(fromBundle.get4abNbMmsReportMode()).isEqualTo(1);
+        assertThat(fromBundle.get4abNbMmsDeviceIrk()).isEqualTo(irk);
+        assertThat(fromBundle.get4abNbMmsDstIrk()).isEqualTo(irk);
+        assertThat(fromBundle.get4abNbMmsDstRpaPrand()).isEqualTo(new byte[] {1, 2, 3});
+
+        TlvBuffer tlvs = mFiraEncoder.getTlvBuffer(params, PROTOCOL_VERSION_1_1);
+
+        assertThat(tlvs.getNoOfParams()).isEqualTo(61);
+
+        byte[] expected_data;
+        if (!SdkLevel.isAtLeastU()) {
+            expected_data =
+                    UwbUtil.getByteArray(
+                            "01010B02010003010004010906020604080260090B01000C01030D01010E01040F02"
+                                + "00001002204E11010012010313010014"
+                                + "010A1501021601001701011A01011B0119"
+                                + "1F01002201012301002401002501322601002901012A0200002C01002D01002E"
+                                + "01012F01013202000035010131010009"
+                                + "04C8000000000101050101070206042B0400"
+                                + "0000001C01002702780528061A5577477E7D1D0807D59E4707D56022EA0100"
+                                    + UWB_4AB_NB_MMS_ALL_TLVS);
+        } else {
+            expected_data =
+                    UwbUtil.getByteArray(
+                            RANGING_ROUND_USAGE_4AB_NB_MMS_SS_TWR_TLV
+                                    + STS_CONFIG_STATIC_TLV
+                                    + MULTI_NODE_MODE_UNICAST_TLV
+                                    + CHANNEL_NUMBER_TLV
+                                    + DEVICE_MAC_ADDRESS_TLV
+                                    + SLOT_DURATION_TLV
+                                    + MAC_FCS_TYPE_TLV
+                                    + RANGING_ROUND_CONTROL_TLV
+                                    + AOA_RESULT_REQ_TLV
+                                    + RANGE_DATA_NTF_CONFIG_AOA_LEVEL_TLV
+                                    + RANGE_DATA_NTF_PROXIMITY_NEAR_TLV
+                                    + RANGE_DATA_NTF_PROXIMITY_FAR_TLV
+                                    + DEVICE_ROLE_RESPONDER_TLV
+                                    + RFRAME_CONFIG_TLV
+                                    + RSSI_REPORTING_TLV
+                                    + PREAMBLE_CODE_INDEX_TLV
+                                    + SFD_ID_TLV
+                                    + PSDU_DATA_RATE_TLV
+                                    + PREAMBLE_DURATION_TLV
+                                    + RANGING_TIME_STRUCT_TLV
+                                    + SLOTS_PER_RR_TLV
+                                    + PRF_MODE_TLV
+                                    + SCHEDULED_MODE_TIME_SCHEDULED_TLV
+                                    + KEY_ROTATION_TLV
+                                    + KEY_ROTATION_RATE_TLV
+                                    + SESSION_PRIORITY_TLV
+                                    + MAC_ADDRESS_MODE_TLV
+                                    + NUMBER_OF_STS_SEGMENTS_TLV
+                                    + MAX_RR_RETRY_TLV
+                                    + HOPPING_MODE_TLV
+                                    + BLOCK_STRIDE_LENGTH_TLV
+                                    + RESULT_REPORT_CONFIG_TLV
+                                    + IN_BAND_TERMINATION_ATTEMPT_COUNT_TLV
+                                    + MAX_NUMBER_OF_MEASUREMENTS_TLV
+                                    + STS_LENGTH_TLV
+                                    + BPRF_PHR_DATA_RATE_TLV
+                                    + RANGING_INTERVAL_TLV
+                                    + DEVICE_TYPE_CONTROLLER_TLV
+                                    + NUMBER_OF_CONTROLEES_TLV
+                                    + DST_MAC_ADDRESS_TLV
+                                    + UWB_INITIATION_TIME_TLV
+                                    + TX_ADAPTIVE_PAYLOAD_POWER_TLV
+                                    + VENDOR_ID_TLV
+                                    + STATIC_STS_IV_TLV
+                                    + RANGE_DATA_NTF_AOA_BOUND_TLV
+                                    + ANTENNA_MODE_TLV
+                                    + UWB_4AB_NB_MMS_ALL_TLVS);
+        }
         assertThat(tlvs.getByteArray()).isEqualTo(expected_data);
     }
 }

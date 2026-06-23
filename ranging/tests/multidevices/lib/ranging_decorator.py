@@ -1,3 +1,4 @@
+# pylint: skip-file
 import copy
 import dataclasses
 from enum import IntEnum, StrEnum
@@ -26,6 +27,7 @@ class RangingTechnology(IntEnum):
   WIFI_STA_RTT = 4
   WIFI_PD = 5
   LOCATION = 6
+  UWB_4AB = 7
 
 
 class Event(StrEnum):

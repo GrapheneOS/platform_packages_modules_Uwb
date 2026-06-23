@@ -53,10 +53,13 @@ import androidx.annotation.Nullable;
 import com.android.ranging.uwb.backend.internal.RangingTimingParams;
 import com.android.ranging.uwb.backend.internal.Utils;
 import com.android.server.ranging.RangingInjector;
+import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
 import com.android.server.ranging.oob.packets.Capabilities;
 import com.android.server.ranging.oob.packets.Configuration;
 import com.android.server.ranging.oob.packets.DeviceType;
+import com.android.server.ranging.oob.packets.Uwb4abNbMmsCapabilities;
+import com.android.server.ranging.oob.packets.Uwb4abNbMmsConfiguration;
 import com.android.server.ranging.oob.packets.UwbCapabilities;
 import com.android.server.ranging.oob.packets.UwbConfiguration;
 import com.android.server.ranging.oob.packets.UwbDeviceMode;
@@ -92,6 +95,7 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
                         .boxed()
                         .collect(Collectors.toSet());
 
+    private final RangingTechnology mTechnology;
     private final SessionConfig mSessionConfig;
     private final OobInitiatorRangingConfig mOobConfig;
     private final BiMap<RangingDevice, UwbAddress> mPeerAddresses;
@@ -105,6 +109,10 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
     private long mMinRangingIntervalMs;
     private final String mCountryCode;
     private final RangingInjector mInjector;
+
+    private final Set<Integer> m4abNbMmsRangingModes = new HashSet<>();
+    private final Set<Integer> m4abNbMmsPhyParameterSets = new HashSet<>();
+    private final Set<Integer> m4abNbMmsNbChannels = new HashSet<>();
 
     private @Nullable SelectedUwbConfig mSelectedConfig = null;
 
@@ -157,13 +165,14 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
     }
 
     public UwbConfigSelector(
+            @NonNull RangingTechnology technology,
             @NonNull SessionConfig sessionConfig,
             @NonNull OobInitiatorRangingConfig oobConfig,
             @NonNull SessionHandle sessionHandle,
             @Nullable UwbRangingCapabilities capabilities,
             @NonNull DeviceType localDeviceType,
-            @NonNull RangingInjector injector
-    ) {
+            @NonNull RangingInjector injector) {
+        mTechnology = technology;
         mSessionConfig = sessionConfig;
         mOobConfig = oobConfig;
         mLocalDeviceType = localDeviceType;
@@ -176,6 +185,20 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
         mMinRangingIntervalMs = capabilities.getMinimumRangingInterval().toMillis();
         mCountryCode = capabilities.getCountryCode();
         mInjector = injector;
+
+        if (mTechnology == RangingTechnology.UWB_4AB_NB_MMS && capabilities != null) {
+            if (capabilities.getUwb4abCapabilities() != null) {
+                m4abNbMmsRangingModes.addAll(
+                        capabilities.getUwb4abCapabilities().getSupported4abNbMmsRangingModes());
+                m4abNbMmsPhyParameterSets.addAll(
+                        capabilities
+                                .getUwb4abCapabilities()
+                                .getSupported4abNbMmsPhyParameterSets());
+            }
+            for (int i = 2; i <= 249; i++) {
+                m4abNbMmsNbChannels.add(i);
+            }
+        }
     }
 
     /**
@@ -187,25 +210,94 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
             @NonNull RangingDevice peer, @NonNull Capabilities baseCapabilities,
             @NonNull DeviceType deviceType
     ) throws ConfigSelectionException {
-        if (!(baseCapabilities instanceof UwbCapabilities capabilities)) {
+        if (mTechnology == RangingTechnology.UWB_4AB_NB_MMS) {
+            addUwb4abPeerCapabilities(peer, baseCapabilities, deviceType);
+        } else {
+            addUwbPeerCapabilities(peer, baseCapabilities, deviceType);
+        }
+    }
+
+    private void addUwb4abPeerCapabilities(
+            @NonNull RangingDevice peer,
+            @NonNull Capabilities baseCapabilities,
+            @NonNull DeviceType deviceType)
+            throws ConfigSelectionException {
+        if (!(baseCapabilities instanceof Uwb4abNbMmsCapabilities caps)) {
+            throw new ConfigSelectionException(
+                    "Peer "
+                            + peer
+                            + " expected UWB 4abNbMms capabilities but got "
+                            + baseCapabilities,
+                    InternalReason.PEER_CAPABILITIES_MISMATCH);
+        }
+
+        m4abNbMmsRangingModes.retainAll(
+                bitset(Byte.toUnsignedInt(caps.getSupported4abNbMmsRangingModes())));
+        m4abNbMmsPhyParameterSets.retainAll(
+                bitset(Byte.toUnsignedInt(caps.getSupported4abNbMmsPhyParameterSets())));
+        int nbChannelsMask = caps.getSupported4abNbMmsNbChannelsMask();
+        if (nbChannelsMask != 0) {
+            m4abNbMmsNbChannels.retainAll(bitset(nbChannelsMask));
+        }
+
+        updateCommonPeerCapabilities(
+                peer,
+                caps.getAddress(),
+                caps.getConfigIds(),
+                caps.getChannels(),
+                caps.getPreambleIndexes(),
+                Byte.toUnsignedInt(caps.getMinSlotDuration()),
+                Short.toUnsignedLong(caps.getMinInterval()),
+                caps.getRoles(),
+                deviceType);
+    }
+
+    private void addUwbPeerCapabilities(
+            @NonNull RangingDevice peer,
+            @NonNull Capabilities baseCapabilities,
+            @NonNull DeviceType deviceType)
+            throws ConfigSelectionException {
+        if (!(baseCapabilities instanceof UwbCapabilities caps)) {
             throw new ConfigSelectionException(
                     "Peer " + peer + " expected UWB capabilities but got " + baseCapabilities,
                     InternalReason.PEER_CAPABILITIES_MISMATCH);
         }
-        if ((capabilities.getRoles() & UwbDeviceRole.Initiator.toByte()) != 1) {
+
+        updateCommonPeerCapabilities(
+                peer,
+                caps.getAddress(),
+                caps.getConfigIds(),
+                caps.getChannels(),
+                caps.getPreambleIndexes(),
+                Byte.toUnsignedInt(caps.getMinSlotDuration()),
+                Short.toUnsignedLong(caps.getMinInterval()),
+                caps.getRoles(),
+                deviceType);
+    }
+
+    private void updateCommonPeerCapabilities(
+            RangingDevice peer,
+            byte[] address,
+            int configIds,
+            int channels,
+            int preambleIndexes,
+            int minSlotDuration,
+            long minInterval,
+            byte roles,
+            DeviceType deviceType)
+            throws ConfigSelectionException {
+        if ((roles & UwbDeviceRole.Initiator.toByte()) != 1) {
             throw new ConfigSelectionException(
                     "Peer does not support initiator role",
                     InternalReason.PEER_CAPABILITIES_MISMATCH);
         }
 
-        mPeerAddresses.put(peer, UwbAddress.fromBytes(capabilities.getAddress()));
-        mConfigIds.retainAll(bitset(capabilities.getConfigIds()));
-        mChannels.retainAll(bitset(capabilities.getChannels()));
-        mPreambleIndexes.retainAll(bitset(capabilities.getPreambleIndexes(), i -> i + 1));
-        mMinSlotDurationMs = Math.max(
-                mMinSlotDurationMs, Byte.toUnsignedInt(capabilities.getMinSlotDuration()));
-        mMinRangingIntervalMs = Math.max(
-                mMinRangingIntervalMs, Short.toUnsignedLong(capabilities.getMinInterval()));
+        mPeerAddresses.put(peer, UwbAddress.fromBytes(address));
+        mConfigIds.retainAll(bitset(configIds));
+        mChannels.retainAll(bitset(channels));
+        mPreambleIndexes.retainAll(bitset(preambleIndexes, i -> i + 1));
+        mMinSlotDurationMs = Math.max(mMinSlotDurationMs, minSlotDuration);
+        mMinRangingIntervalMs = Math.max(mMinRangingIntervalMs, minInterval);
         mPeerDeviceTypes.put(peer, deviceType);
     }
 
@@ -240,6 +332,8 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
         private final @RawRangingDevice.RangingUpdateRate int mRangingUpdateRate;
         private final Map<RangingDevice, UwbDeviceRole> mPeerRoles;
 
+        private final @Nullable SelectedUwb4abParameters mSelectedUwb4abParameters;
+
         SelectedUwbConfig(Set<RangingDevice> peers) throws ConfigSelectionException {
             mSessionId = ThreadLocalRandom.current().nextInt();
             mSessionKeyInfo = selectSessionKeyInfo();
@@ -249,6 +343,54 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
             mPreambleIndex = selectPreambleIndex();
             mRangingUpdateRate = selectRangingUpdateRate();
             mPeerRoles = selectPeerRole(peers);
+
+            if (mTechnology == RangingTechnology.UWB_4AB_NB_MMS) {
+                mSelectedUwb4abParameters = new SelectedUwb4abParameters();
+            } else {
+                mSelectedUwb4abParameters = null;
+            }
+        }
+
+        private class SelectedUwb4abParameters {
+            private final int mRangingMode;
+            private final int mPhyParameterSet;
+            private final int mNbChannel;
+
+            SelectedUwb4abParameters() throws ConfigSelectionException {
+                mRangingMode = select4abNbMmsRangingMode();
+                mPhyParameterSet = select4abNbMmsPhyParameterSet();
+                mNbChannel = select4abNbMmsNbChannel();
+            }
+
+            private int select4abNbMmsRangingMode() throws ConfigSelectionException {
+                if (m4abNbMmsRangingModes.isEmpty()) {
+                    throw new ConfigSelectionException(
+                            "No common 4abNbMms ranging mode",
+                            InternalReason.PEER_CAPABILITIES_MISMATCH);
+                }
+                if (m4abNbMmsRangingModes.contains(0)) {
+                    return 0;
+                }
+                return m4abNbMmsRangingModes.iterator().next();
+            }
+
+            private int select4abNbMmsPhyParameterSet() throws ConfigSelectionException {
+                if (m4abNbMmsPhyParameterSets.isEmpty()) {
+                    throw new ConfigSelectionException(
+                            "No common 4abNbMms PHY parameter set",
+                            InternalReason.PEER_CAPABILITIES_MISMATCH);
+                }
+                return m4abNbMmsPhyParameterSets.iterator().next();
+            }
+
+            private int select4abNbMmsNbChannel() throws ConfigSelectionException {
+                if (m4abNbMmsNbChannels.isEmpty()) {
+                    throw new ConfigSelectionException(
+                            "No common 4abNbMms narrow-band channel",
+                            InternalReason.PEER_CAPABILITIES_MISMATCH);
+                }
+                return m4abNbMmsNbChannels.iterator().next();
+            }
         }
 
         // In the future we can look into combining these into a single multicast session somehow.
@@ -256,37 +398,99 @@ public class UwbConfigSelector extends ConfigurationManager.ConfigSelector {
         public @NonNull ImmutableSet<TechnologyConfig> getLocalConfigs(Set<RangingDevice> peers) {
             return peers.stream()
                     .map(
-                            peer ->
-                                    new UwbConfig.Builder(
-                                                    new UwbRangingParams.Builder(
-                                                                    mSessionId,
-                                                                    mConfigId,
-                                                                    mLocalAddress,
-                                                                    mPeerAddresses.get(peer))
-                                                            .setSessionKeyInfo(mSessionKeyInfo)
-                                                            .setComplexChannel(
-                                                                    new UwbComplexChannel.Builder()
-                                                                            .setChannel(mChannel)
-                                                                            .setPreambleIndex(
-                                                                                    mPreambleIndex)
-                                                                            .build())
-                                                            .setRangingUpdateRate(
-                                                                    mRangingUpdateRate)
-                                                            .setSlotDuration(mMinSlotDurationMs)
-                                                            .build())
-                                            .setSessionConfig(mSessionConfig)
-                                            .setDeviceRole(
-                                                    mPeerRoles.get(peer) == UwbDeviceRole.Initiator
-                                                            ? DEVICE_ROLE_RESPONDER
-                                                            : DEVICE_ROLE_INITIATOR)
-                                            .setPeerAddresses(
-                                                    ImmutableBiMap.of(
-                                                            peer, mPeerAddresses.get(peer)))
-                                            .build())
+                            peer -> {
+                                UwbComplexChannel complexChannel =
+                                        new UwbComplexChannel.Builder()
+                                                .setChannel(mChannel)
+                                                .setPreambleIndex(mPreambleIndex)
+                                                .build();
+                                UwbRangingParams rangingParams =
+                                        new UwbRangingParams.Builder(
+                                                        mSessionId,
+                                                        mConfigId,
+                                                        mLocalAddress,
+                                                        mPeerAddresses.get(peer))
+                                                .setSessionKeyInfo(mSessionKeyInfo)
+                                                .setComplexChannel(complexChannel)
+                                                .setRangingUpdateRate(mRangingUpdateRate)
+                                                .setSlotDuration(mMinSlotDurationMs)
+                                                .build();
+                                int deviceRole =
+                                        mPeerRoles.get(peer) == UwbDeviceRole.Initiator
+                                                ? DEVICE_ROLE_RESPONDER
+                                                : DEVICE_ROLE_INITIATOR;
+                                UwbConfig.Builder builder =
+                                        new UwbConfig.Builder(rangingParams)
+                                                .setSessionConfig(mSessionConfig)
+                                                .setDeviceRole(deviceRole)
+                                                .setPeerAddresses(
+                                                        ImmutableBiMap.of(
+                                                                peer, mPeerAddresses.get(peer)));
+                                if (mTechnology == RangingTechnology.UWB_4AB_NB_MMS) {
+                                    builder.set4abParameters(
+                                            new com.android.server.ranging.uwb.Uwb4abParameters
+                                                            .Builder()
+                                                    .setNbChannel(
+                                                            mSelectedUwb4abParameters.mNbChannel)
+                                                    .setRangingMode(
+                                                            mSelectedUwb4abParameters.mRangingMode)
+                                                    .setPhyParameterSet(
+                                                            mSelectedUwb4abParameters
+                                                                    .mPhyParameterSet)
+                                                    .build());
+                                }
+                                return builder.build();
+                            })
                     .collect(ImmutableSet.toImmutableSet());
         }
 
         public @NonNull Configuration getPeerConfig(RangingDevice peer) {
+            if (mTechnology == RangingTechnology.UWB_4AB_NB_MMS) {
+                return getUwb4abPeerConfig(peer);
+            } else {
+                return getUwbPeerConfig(peer);
+            }
+        }
+
+        private @NonNull Configuration getUwb4abPeerConfig(RangingDevice peer) {
+            byte[] dummyIrk = new byte[16];
+            return new Uwb4abNbMmsConfiguration.Builder()
+                    .setAddress(mLocalAddress.getAddressBytes())
+                    .setSessionId(mSessionId)
+                    .setConfigId((byte) mConfigId)
+                    .setChannel((byte) mChannel)
+                    .setPreambleIndex((byte) mPreambleIndex)
+                    .setInterval(
+                            (short)
+                                    Utils.getRangingTimingParams((int) mConfigId)
+                                            .getRangingInterval((int) mRangingUpdateRate))
+                    .setSlotDuration((byte) mMinSlotDurationMs)
+                    .setSessionKey(mSessionKeyInfo)
+                    .setCountryCode(mCountryCode.getBytes(StandardCharsets.US_ASCII))
+                    .setDeviceRole(mPeerRoles.get(peer))
+                    .setDeviceMode(UwbDeviceMode.Controller)
+
+                    // 4abNbMms fields
+                    .setNumFragmentsRsf((byte) 10)
+                    .setNumFragmentsRif((byte) 10)
+                    .setSelectedNbChannel((byte) mSelectedUwb4abParameters.mNbChannel)
+                    .setCcaMode((byte) 1)
+                    .setCcaDuration((byte) 32)
+                    .setRangingMode((byte) mSelectedUwb4abParameters.mRangingMode)
+                    .setPhyParameterSet((byte) mSelectedUwb4abParameters.mPhyParameterSet)
+                    .setRpSlotNb((byte) 20)
+                    .setRsfCodeIndex((byte) 35)
+                    .setRsfZeros((byte) 16)
+                    .setMsr((byte) 64)
+                    .setRifLength((byte) 128)
+                    .setReportMode((byte) 1)
+                    .setDeviceIrk(dummyIrk)
+                    .setDstIrks(new byte[0])
+                    .setDstRpaPrands(new byte[0])
+                    .build();
+        }
+
+        private @NonNull Configuration getUwbPeerConfig(RangingDevice peer) {
             return new UwbConfiguration.Builder()
                     .setAddress(mLocalAddress.getAddressBytes())
                     .setSessionId(mSessionId)

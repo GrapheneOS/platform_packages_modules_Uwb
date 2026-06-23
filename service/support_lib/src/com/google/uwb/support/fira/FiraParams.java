@@ -190,6 +190,7 @@ public abstract class FiraParams extends Params {
                 RANGING_ROUND_USAGE_ADS_TWR_NON_DEFERRED_MODE_CONTENTION_BASED,
                 RANGING_ROUND_USAGE_DATA_TRANSFER_MODE,
                 RANGING_ROUND_USAGE_HYBRID_RANGING_MODE,
+                RANGING_ROUND_USAGE_4AB_NB_MMS_SS_TWR,
             })
     public @interface RangingRoundUsage {}
 
@@ -225,6 +226,9 @@ public abstract class FiraParams extends Params {
 
     /** Hybrid ranging mode */
     public static final int RANGING_ROUND_USAGE_HYBRID_RANGING_MODE = 0x0A;
+
+    /** Multi-millisecond Single-Sided Two-Way Ranging */
+    public static final int RANGING_ROUND_USAGE_4AB_NB_MMS_SS_TWR = 0x0B;
 
     /** Multi-Node mode */
     @IntDef(
@@ -978,7 +982,8 @@ public abstract class FiraParams extends Params {
         HAS_DATA_TRANSFER_SUPPORT(1 << 7),
         HAS_ALIRO_DS_TWR_DEFERRED_SUPPORT(1 << 8),
         HAS_SS_TWR_NON_DEFERRED_SUPPORT(1 << 9),
-        HAS_DS_TWR_NON_DEFERRED_SUPPORT(1 << 10);
+        HAS_DS_TWR_NON_DEFERRED_SUPPORT(1 << 10),
+        HAS_4AB_NB_MMS_SS_TWR_SUPPORT(1 << 11);
 
         private final long mValue;
 

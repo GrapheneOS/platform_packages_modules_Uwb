@@ -191,6 +191,7 @@ package android.ranging {
     field public static final int BLE_RSSI = 3; // 0x3
     field @FlaggedApi("com.android.ranging.flags.ranging_location_enabled") public static final int LOCATION = 6; // 0x6
     field public static final int UWB = 0; // 0x0
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int UWB_4AB_NB_MMS = 7; // 0x7
     field public static final int WIFI_NAN_RTT = 2; // 0x2
     field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final int WIFI_PD = 5; // 0x5
     field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_25q4") public static final int WIFI_STA_RTT = 4; // 0x4
@@ -578,6 +579,31 @@ package android.ranging.uwb {
     method @NonNull public android.ranging.uwb.DlTdoaRangingParams.Builder setSlotsPerRangingRound(@IntRange(from=1) int);
   }
 
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public final class Uwb4abCapabilities implements android.os.Parcelable {
+    method public int describeContents();
+    method @NonNull public java.util.List<Integer> getSupported4abNbMmsPhyParameterSets();
+    method @NonNull public java.util.List<Integer> getSupported4abNbMmsRangingModes();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.uwb.Uwb4abCapabilities> CREATOR;
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int PHY_PARAMETER_SET_4AB_NB_MMS_1 = 1; // 0x1
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int PHY_PARAMETER_SET_4AB_NB_MMS_2 = 2; // 0x2
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int PHY_PARAMETER_SET_4AB_NB_MMS_3 = 3; // 0x3
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int PHY_PARAMETER_SET_4AB_NB_MMS_4 = 4; // 0x4
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int PHY_PARAMETER_SET_4AB_NB_MMS_5 = 5; // 0x5
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int PHY_PARAMETER_SET_4AB_NB_MMS_6 = 6; // 0x6
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int PHY_PARAMETER_SET_4AB_NB_MMS_7 = 7; // 0x7
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int PHY_PARAMETER_SET_4AB_NB_MMS_8 = 8; // 0x8
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int RANGING_MODE_4AB_NB_MMS_INTERLEAVED = 0; // 0x0
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int RANGING_MODE_4AB_NB_MMS_NON_INTERLEAVED = 1; // 0x1
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final class Uwb4abCapabilities.Builder {
+    ctor public Uwb4abCapabilities.Builder();
+    method @NonNull public android.ranging.uwb.Uwb4abCapabilities build();
+    method @NonNull public android.ranging.uwb.Uwb4abCapabilities.Builder setSupported4abNbMmsPhyParameterSets(@NonNull java.util.List<Integer>);
+    method @NonNull public android.ranging.uwb.Uwb4abCapabilities.Builder setSupported4abNbMmsRangingModes(@NonNull java.util.List<Integer>);
+  }
+
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class UwbAddress implements android.os.Parcelable {
     method @NonNull public static android.ranging.uwb.UwbAddress createRandomShortAddress();
     method public int describeContents();
@@ -634,6 +660,8 @@ package android.ranging.uwb {
     method @NonNull public java.util.List<Integer> getSupportedPreambleIndexes();
     method @NonNull public java.util.List<Integer> getSupportedRangingUpdateRates();
     method @NonNull public java.util.List<Integer> getSupportedSlotDurations();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @Nullable public android.ranging.uwb.Uwb4abCapabilities getUwb4abCapabilities();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public boolean is4abNbMmsSupported();
     method public boolean isAzimuthalAngleSupported();
     method public boolean isBackgroundRangingSupported();
     method public boolean isDistanceMeasurementSupported();
