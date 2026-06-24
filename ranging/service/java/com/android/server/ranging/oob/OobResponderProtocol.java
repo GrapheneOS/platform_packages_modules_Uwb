@@ -58,9 +58,12 @@ import java.time.Duration;
 
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
+import com.android.server.ranging.blegatt.BleGattServerHelper;
+import com.android.server.ranging.blegatt.BleGattUtils;
 import com.android.server.ranging.common.EmptyTechnologyConfig;
 import com.android.server.ranging.location.LocationConfig;
 import com.android.server.ranging.oob.packets.BleCsCapabilitiesV1;
+import com.android.server.ranging.oob.packets.BleCsCapabilitiesV4;
 import com.android.server.ranging.oob.packets.BleCsConfiguration;
 import com.android.server.ranging.oob.packets.BleRssiCapabilities;
 import com.android.server.ranging.oob.packets.BleRssiConfiguration;
@@ -108,6 +111,8 @@ public class OobResponderProtocol {
     private final RangingInjector mInjector;
     private final UwbAddress mLocalUwbAddress;
     private Version mVersion = Version.Current;
+
+    private BleGattServerHelper.BleGattServerConfig mBleGattServerConfig;
 
     public OobResponderProtocol(@NonNull RangingInjector injector) {
         mInjector = injector;
@@ -159,10 +164,47 @@ public class OobResponderProtocol {
                     .getSystemService(BluetoothManager.class).getAdapter();
             String localBluetoothAddress = (bluetoothAdapter != null) ?
                     bluetoothAdapter.getAddress() : FAKE_BLE_ADDRESS;
-            capabilities.add(new BleCsCapabilitiesV1.Builder()
-                    .setAddress(macAddressToBytes(privateAddressIfUserBuild(localBluetoothAddress)))
-                    .setSecurityLevels((byte) bitset(cs.getSupportedSecurityLevels()))
-                    .build());
+
+            if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+                int oobVersionInt = Byte.toUnsignedInt(mVersion.toByte());
+                switch (oobVersionInt) {
+                    case 1, 2, 3 -> {
+                        capabilities.add(
+                                new BleCsCapabilitiesV1.Builder()
+                                        .setAddress(
+                                                macAddressToBytes(privateAddressIfUserBuild(
+                                                        localBluetoothAddress)))
+                                        .setSecurityLevels(
+                                                (byte) bitset(cs.getSupportedSecurityLevels()))
+                                        .build());
+                    }
+                    default -> {
+                        mBleGattServerConfig = new BleGattServerHelper.BleGattServerConfig();
+                        capabilities.add(
+                                new BleCsCapabilitiesV4.Builder()
+                                        .setAddress(
+                                                macAddressToBytes(
+                                                        privateAddressIfUserBuild(
+                                                                localBluetoothAddress)))
+                                        .setSecurityLevels(
+                                                (byte) bitset(cs.getSupportedSecurityLevels()))
+                                        .setGattServiceUuid(
+                                                BleGattUtils.uuidToBytes(
+                                                        mBleGattServerConfig.getServiceUuid()))
+                                        .build());
+                    }
+                }
+            } else {
+                capabilities.add(
+                        new BleCsCapabilitiesV1.Builder()
+                                .setAddress(
+                                        macAddressToBytes(
+                                                privateAddressIfUserBuild(
+                                                            localBluetoothAddress)))
+                                .setSecurityLevels(
+                                        (byte) bitset(cs.getSupportedSecurityLevels()))
+                                .build());
+            }
         }
 
         RttRangingCapabilities wifiNan = myCapabilities.getRttRangingCapabilities();
@@ -365,5 +407,9 @@ public class OobResponderProtocol {
             case UwbDeviceRole.Initiator unused -> RangingPreference.DEVICE_ROLE_INITIATOR;
             case UwbDeviceRole.Responder unused -> RangingPreference.DEVICE_ROLE_RESPONDER;
         };
+    }
+
+    public BleGattServerHelper.BleGattServerConfig getBleGattServerConfig() {
+        return mBleGattServerConfig;
     }
 }
