@@ -34,6 +34,7 @@ import androidx.annotation.NonNull;
 import com.android.server.ranging.RangingAdapter;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingServiceManager.SessionListener;
+import com.android.server.ranging.blegatt.BleGattServerHelper;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
 import com.android.server.ranging.location.LocationAdapter;
 import com.android.server.ranging.oob.OobController;
@@ -45,7 +46,6 @@ import com.android.server.ranging.oob.packets.ConfigurationRequestV3;
 import com.android.server.ranging.oob.packets.LocationUpdate;
 import com.android.server.ranging.oob.packets.OobMessage;
 import com.android.server.ranging.oob.packets.StopRequest;
-import com.android.server.ranging.oob.packets.Version;
 
 import com.google.common.util.concurrent.FluentFuture;
 import com.google.common.util.concurrent.FutureCallback;
@@ -73,6 +73,7 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
     private OobHandle mPeer;
     private OobController.OobConnection mOobConnection;
     private OobResponderProtocol mProtocol;
+    private BleGattServerHelper mBleGattServerHelper;
 
     public OobResponderRangingSession(
             @NonNull AttributionSource attributionSource,
@@ -102,6 +103,7 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
         mPeer = new OobHandle(mSessionHandle, config.getDeviceHandle().getRangingDevice());
         mOobConnection = mInjector.getOobController().createConnection(mPeer);
         mProtocol = new OobResponderProtocol(mInjector);
+        mBleGattServerHelper = new BleGattServerHelper(mInjector.getContext());
 
         mOobConnection.receiveData().addCallback(mOobConnectionListener, mOobExecutor);
     }
@@ -113,19 +115,35 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
             Log.v(TAG, "Received " + message);
             (switch (message) {
                 case CapabilitiesRequest request ->
-                    sendCapabilityResponse(request).transformAsync(
-                            unused -> mOobConnection.receiveData(), mOobExecutor);
+                    sendCapabilityResponse(request)
+                            .transform(unused -> {
+                                if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+                                    startBleGattServer();
+                                }
+                                return null;
+                            }, mOobExecutor)
+                            .transformAsync(
+                                    unused -> mOobConnection.receiveData(), mOobExecutor);
                 case ConfigurationRequestV1 request -> {
+                    if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+                        stopBleGattAdvertising();
+                    }
                     OobResponderRangingSession.super.startAndKeepAliveUntilClosedExplicitly(
                             mProtocol.getConfigurations(mPeer, request));
                     yield mOobConnection.receiveData();
                 }
                 case ConfigurationRequestV3 request -> {
+                    if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+                        stopBleGattAdvertising();
+                    }
                     OobResponderRangingSession.super.startAndKeepAliveUntilClosedExplicitly(
                             mProtocol.getConfigurations(mPeer, request));
                     yield mOobConnection.receiveData();
                 }
                 case StopRequest request -> {
+                    if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+                        stopBleGattServer();
+                    }
                     OobResponderRangingSession.super.stopTechnologies(
                             technologyBitset(request.getTechnologiesToStop()),
                             InternalReason.REMOTE_REQUEST);
@@ -194,6 +212,48 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
 
     @Override
     public void close() {
+        if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+            stopBleGattServer();
+        }
         mOobConnection.close();
+    }
+
+    private void startBleGattServer() {
+        BleGattServerHelper.BleGattServerConfig config = mProtocol.getBleGattServerConfig();
+        if (config != null) {
+            Log.i(TAG, "Starting dynamic BLE GATT Server...");
+            mBleGattServerHelper.startServer(
+                    config.getServiceUuid(),
+                    new BleGattServerHelper.BleGattServerListener() {
+                        @Override
+                        public void onConnectionStateChange(
+                                android.bluetooth.BluetoothDevice device,
+                                int status,
+                                int newState) {
+                            Log.d(
+                                    TAG,
+                                    "BLE GATT connection state change: device="
+                                            + device
+                                            + ", newState="
+                                            + newState);
+                        }
+                    });
+
+        } else {
+            Log.i(TAG, "No BLE GATT Server config provided. Skipping BLE server start.");
+        }
+    }
+
+    private synchronized void stopBleGattAdvertising() {
+        if (mBleGattServerHelper != null) {
+            mBleGattServerHelper.stopAdvertising();
+        }
+    }
+
+    private synchronized void stopBleGattServer() {
+        if (mBleGattServerHelper != null) {
+            mBleGattServerHelper.stopServer();
+            mBleGattServerHelper = null;
+        }
     }
 }
