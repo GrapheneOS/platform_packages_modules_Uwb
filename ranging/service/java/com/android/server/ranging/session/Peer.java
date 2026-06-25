@@ -165,6 +165,10 @@ public class Peer implements AutoCloseable {
     }
 
     public synchronized void setNotUsingTechnology(@NonNull RangingTechnology technology) {
+        if (!mTechnologies.containsKey(technology)) {
+            Log.i(TAG, "setNotUsingTechnology: " + technology + " is already removed.");
+            return;
+        }
         mTechnologies.remove(technology).mDisconnectEvent.cancel();
         mFusionEngine.removeDataSource(technology);
     }
