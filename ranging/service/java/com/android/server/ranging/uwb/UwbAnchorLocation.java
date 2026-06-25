@@ -36,7 +36,166 @@ public final class UwbAnchorLocation {
     public static final int COORDINATE_RELATIVE_PLUS_Z_ELEMENT = 0x03;
     public static final int COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED = 0x04;
     public static final int COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED_PLUS_Z_ELEMENT = 0x05;
+    public static final int COORDINATE_WGS84_WITH_FLOOR_ELEVATION = 0x06;
+    public static final int COORDINATE_RELATIVE_WITH_FLOOR_ELEVATION = 0x07;
     public static final int COORDINATE_UNKNOWN = Integer.MAX_VALUE;
+
+    /**
+     * Represents a floor elevation of an anchor.
+     */
+    public static final class UwbFloorElevation {
+        private final int mFloorNumber;
+        private final int mHeightAboveFloor;
+
+        /**
+         * Parses the anchor floor elevation from the WGS-84 format.
+         *
+         * Anchor Floor Elevation is packed as 30 bits value in little-endian format first, then
+         * streamed after 33+33 bits of latitude and longitude cross byte boundaries.
+         *
+         * Octet[x]:    [b7]  |   [b6]  |   [b5]  |   [b4]  |   [b3]  |   [b2]  |   [b1]  |   [b0]
+         * -----------------------------------------------------------------------------------------
+         * Octet[7]:  ...
+         * Octet[8]:  lon.b24 | lon.b32 |  fh.b1  |  fh.b0  | RFU.b5  | RFU.b4  | RFU.b3  | RFU.b2
+         * Octet[9]:  RFU.b1  | RFU.b0  |  fh.b9  |  fh.b8  |  fh.b7  |  fh.b6  |  fh.b5  |  fh.b4
+         * Octet[10]:  fh.b3  |  fh.b2  |  fn.b4  |  fn.b3  |  fn.b2  |  fn.b1  |  fn.b0  |  fh.b12
+         * Octet[11]:  fh.b11 |  fh.b10 |  fs.b0  |  fn.b9  |  fn.b8  |  fn.b7  |  fn.b6  |  fn.b5
+         *
+         * reference: Table_CR2166 - 10 of https://groups.firaconsortium.org/wg/CSG/document/9306
+         */
+        private static UwbFloorElevation fromWgs84Bytes(@NonNull byte[] bytes, int offset) {
+            Objects.requireNonNull(bytes);
+
+            boolean aboveGround = parse1BitFloorSignFromWgs84(bytes, offset) == 0;
+            int floorMultiplier = aboveGround ? 1 : -1;
+            int floorNumber = parse10BitFloorNumberFromWgs84(bytes, offset);
+            int heightAboveFloor = parse13BitHeightAboveFloorFromWgs84(bytes, offset);
+            return new UwbFloorElevation(floorNumber * floorMultiplier, heightAboveFloor);
+        }
+
+        private static int parse1BitFloorSignFromWgs84(byte[] bytes, int offset) {
+            // b0 of floor sign = b5 of octet[11]: Floor Sign (0 = above ground, 1 = below ground)
+            long b11 = bytes[offset + 11] & 0xFFL;
+            long value = (b11 & 0x20) >> 5;
+            return (int) value;
+        }
+
+        private static int parse10BitFloorNumberFromWgs84(byte[] bytes, int offset) {
+            // b0..b4 of floor number = b1..b5 of octet[10]
+            // b5..b9 of floor number = b0..b4 of octet[11]
+            long b10 = bytes[offset + 10] & 0xFFL;
+            long b11 = bytes[offset + 11] & 0xFFL;
+            long value = ((b10 & 0x3E) >> 1) | ((b11 & 0x1F) << 5);
+            return (int) value;
+        }
+
+        private static int parse13BitHeightAboveFloorFromWgs84(byte[] bytes, int offset) {
+            // b0..b1 of height above floor = b4..b5 of octet[8]
+            // b2..b3 of height above floor = b6..b7 of octet[10]
+            // b4..b9 of height above floor = b0..b5 of octet[9]
+            // b10..b11 of height above floor = b6..b7 of octet[11]
+            // b12 of height above floor = b0 of octet[10]
+            long b8 = bytes[offset + 8] & 0xFFL;
+            long b9 = bytes[offset + 9] & 0xFFL;
+            long b10 = bytes[offset + 10] & 0xFFL;
+            long b11 = bytes[offset + 11] & 0xFFL;
+            long value = ((b8 & 0x30) >> 4) | ((b10 & 0xC0) >> (6 - 2)) | ((b9 & 0x3F) << 4)
+                    | ((b11 & 0xC0) << (10 - 6)) | ((b10 & 0x01) << 12);
+            return (int) value;
+        }
+
+        /**
+         * Parses the anchor floor elevation from the relative format.
+         *
+         * Anchor Floor Elevation is packed as 24 bits value in little-endian format first, then
+         * streamed after 28+28 bits of X and Y coordinates cross byte boundaries.
+         *
+         * Octet[x]:    [b7]  |   [b6]  |   [b5]  |   [b4]  |   [b3]  |   [b2]  |   [b1]  |   [b0]
+         * -----------------------------------------------------------------------------------------
+         * Octet[6]:  ...
+         * Octet[7]:   fh.b7  |  fh.b6  |  fh.b5  |  fh.b4  |  fh.b3  |  fh.b2  |  fh.b1  |  fh.b0
+         * Octet[8]:   fn.b2  |  fn.b1  |  fn.b0  |  fh.b12 |  fh.b11 |  fh.b10 |  fh.b9  |  fh.b8
+         * Octet[9]:   fs.b0  |  fn.b9  |  fn.b8  |  fn.b7  |  fn.b6  |  fn.b5  |  fn.b4  |  fn.b3
+         *
+         * reference: Table_CR2166 - 12 of https://groups.firaconsortium.org/wg/CSG/document/9306
+         */
+        private static UwbFloorElevation fromRelativeBytes(
+                @NonNull byte[] bytes, int offset) {
+            Objects.requireNonNull(bytes);
+
+            boolean aboveGround = parse1BitFloorSignFromRelative(bytes, offset) == 0;
+            int floorMultiplier = aboveGround ? 1 : -1;
+            int floorNumber = parse10BitFloorNumberFromRelative(bytes, offset);
+            int heightAboveFloor = parse13BitHeightAboveFloorFromRelative(bytes, offset);
+            return new UwbFloorElevation(floorNumber * floorMultiplier, heightAboveFloor);
+        }
+
+        private static int parse1BitFloorSignFromRelative(byte[] bytes, int offset) {
+            // b0 of floor sign = b7 of octet[9]: Floor Sign (0 = above ground, 1 = below ground)
+            long b9 = bytes[offset + 9] & 0xFFL;
+            long value = (b9 & 0x80) >> 7;
+            return (int) value;
+        }
+
+        private static int parse10BitFloorNumberFromRelative(byte[] bytes, int offset) {
+            // b0..b2 of floor number = b5..b7 of octet[8]
+            // b3..b9 of floor number = b0..b6 of octet[9]
+            long b8 = bytes[offset + 8] & 0xFFL;
+            long b9 = bytes[offset + 9] & 0xFFL;
+            long value = ((b8 & 0xE0) >> 5) | ((b9 & 0x7F) << 3);
+            return (int) value;
+        }
+
+        private static int parse13BitHeightAboveFloorFromRelative(byte[] bytes, int offset) {
+            // b0..b7 of height above floor = b0..b7 of octet[7]
+            // b8..b12 of height above floor = b0..b4 of octet[8]
+            long b7 = bytes[offset + 7] & 0xFFL;
+            long b8 = bytes[offset + 8] & 0xFFL;
+            long value = b7 | ((b8 & 0x1F) << 8);
+            return (int) value;
+        }
+
+        private UwbFloorElevation(int floorNumber, int heightAboveFloor) {
+            mFloorNumber = floorNumber;
+            mHeightAboveFloor = heightAboveFloor;
+        }
+
+        /**
+         * Returns the floor number. (-1023 to 1023)
+         */
+        public int getFloorNumber() {
+            return mFloorNumber;
+        }
+
+        /**
+         * Returns the height above floor in centimeters. (0 to 8191)
+         */
+        public int getHeightAboveFloor() {
+            return mHeightAboveFloor;
+        }
+
+        @Override
+        public String toString() {
+            return "UwbFloorElevation {"
+                    + " FloorNumber=" + mFloorNumber
+                    + ", HeightAboveFloor=" + mHeightAboveFloor
+                    + " }";
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof UwbFloorElevation)) return false;
+            UwbFloorElevation other = (UwbFloorElevation) o;
+            return Objects.equals(mFloorNumber, other.mFloorNumber)
+                    && Objects.equals(mHeightAboveFloor, other.mHeightAboveFloor);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(mFloorNumber, mHeightAboveFloor);
+        }
+    }
 
     /**
      * Represents a location in the WGS-84 coordinate system.
@@ -56,7 +215,10 @@ public final class UwbAnchorLocation {
         private final FixedPointNumber mLongitude;
         private final FixedPointNumber mAltitude;
 
-        private static UwbWgs84Location fromBytes(@NonNull byte[] bytes, int offset) {
+        private final boolean mHasAltitude;
+
+        private static UwbWgs84Location fromBytes(
+                @NonNull byte[] bytes, int offset, boolean hasAltitude) {
             Objects.requireNonNull(bytes);
 
             if (offset < 0 || bytes.length < offset + WGS84_BYTE_COUNT) {
@@ -70,9 +232,16 @@ public final class UwbAnchorLocation {
             // - Latitude: 33 bits (no shift relative to start)
             // - Longitude: 33 bits (shifted by 1 bit within bytes 4-8)
             // - Altitude: 30 bits (shifted by 2 bits within bytes 8-11)
+            // If Floor Elevation is present, then Altitude is not available. Original 30 bits of
+            // Altitude should be parsed as Floor Elevation instead.
 
             long rawLatitude = parse33BitLatitude(bytes, offset);
             long rawLongitude = parse33BitLongitude(bytes, offset);
+
+            if (!hasAltitude) {
+                return new UwbWgs84Location(rawLatitude, rawLongitude);
+            }
+
             long rawAltitude = parse30BitAltitude(bytes, offset);
 
             return new UwbWgs84Location(rawLatitude, rawLongitude, rawAltitude);
@@ -142,6 +311,19 @@ public final class UwbAnchorLocation {
             // Q9.21 format: 1 bit sign, 8 bits integer, 21 bits fractional.
             mAltitude = FixedPointNumber.create(
                     true, ALTITUDE_INTEGER_BITS, ALTITUDE_FRACTIONAL_BITS, rawAltitude);
+            mHasAltitude = true;
+        }
+
+        private UwbWgs84Location(long rawLatitude, long rawLongitude) {
+            // Q9.24 format: 1 bit sign, 8 bits integer, 24 bits fractional.
+            mLatitude = FixedPointNumber.create(
+                    true, LAT_LONG_INTEGER_BITS, LAT_LONG_FRACTIONAL_BITS, rawLatitude);
+            // Q9.24 format: 1 bit sign, 8 bits integer, 24 bits fractional.
+            mLongitude = FixedPointNumber.create(
+                    true, LAT_LONG_INTEGER_BITS, LAT_LONG_FRACTIONAL_BITS, rawLongitude);
+            // Skip parsing rest of the bytes as altitude is not available.
+            mAltitude = null;
+            mHasAltitude = false;
         }
 
         /**
@@ -166,9 +348,20 @@ public final class UwbAnchorLocation {
          * Returns the altitude in meters.
          *
          * <p>The unit is kilometer and the resolution of this value is about 0.476 mm.
+         * <p>Throws IllegalStateException if the value is not available.
          */
         public double getAltitude() {
+            if (!mHasAltitude) {
+                throw new IllegalStateException("Altitude is not available.");
+            }
             return mAltitude.getDoubleValue();
+        }
+
+        /**
+         * Returns whether the altitude is available.
+         */
+        public boolean hasAltitude() {
+            return mHasAltitude;
         }
 
         @Override
@@ -177,6 +370,7 @@ public final class UwbAnchorLocation {
                     + " Latitude=" + mLatitude
                     + ", Longitude=" + mLongitude
                     + ", Altitude=" + mAltitude
+                    + ", HasAltitude=" + mHasAltitude
                     + " }";
         }
 
@@ -187,12 +381,13 @@ public final class UwbAnchorLocation {
             UwbWgs84Location other = (UwbWgs84Location) o;
             return Objects.equals(mLatitude, other.mLatitude)
                     && Objects.equals(mLongitude, other.mLongitude)
-                    && Objects.equals(mAltitude, other.mAltitude);
+                    && Objects.equals(mAltitude, other.mAltitude)
+                    && mHasAltitude == other.mHasAltitude;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(mLatitude, mLongitude, mAltitude);
+            return Objects.hash(mLatitude, mLongitude, mAltitude, mHasAltitude);
         }
     }
 
@@ -209,8 +404,11 @@ public final class UwbAnchorLocation {
         private final int mY;
         private final int mZ;
 
+        private final boolean mHasZ;
+
         @NonNull
-        private static UwbRelativeLocation fromBytes(@NonNull byte[] bytes, int offset) {
+        private static UwbRelativeLocation fromBytes(
+                @NonNull byte[] bytes, int offset, boolean hasZ) {
             Objects.requireNonNull(bytes);
 
             if (offset < 0 || bytes.length < offset + XYZ_BYTE_COUNT) {
@@ -223,9 +421,16 @@ public final class UwbAnchorLocation {
             // - X: 28 bits (B0, B1, B2, and high nibble of B3)
             // - Y: 28 bits (low nibble of B3, B4, B5, and high nibble of B6)
             // - Z: 24 bits (B7, B8, B9)
+            // If Floor Elevation is present, then Z is not available. Original 24 bits of Z should
+            // be parsed as Floor Elevation instead.
 
             int x = parse28BitX(bytes, offset);
             int y = parse28BitY(bytes, offset);
+
+            if (!hasZ) {
+                return new UwbRelativeLocation(x, y);
+            }
+
             int z = parse24BitZ(bytes, offset);
 
             return new UwbRelativeLocation(x, y, z);
@@ -275,6 +480,15 @@ public final class UwbAnchorLocation {
             mX = x;
             mY = y;
             mZ = z;
+            mHasZ = true;
+        }
+
+        private UwbRelativeLocation(int x, int y) {
+            mX = x;
+            mY = y;
+            // Z is not available.
+            mZ = Integer.MAX_VALUE;
+            mHasZ = false;
         }
 
         /**
@@ -293,9 +507,21 @@ public final class UwbAnchorLocation {
 
         /**
          * Returns the Z coordinate in millimeters.
+         *
+         * <p>Throws IllegalStateException if the value is not available.
          */
         public int getZ() {
+            if (!mHasZ) {
+                throw new IllegalStateException("Z is not available.");
+            }
             return mZ;
+        }
+
+        /**
+         * Returns whether the Z coordinate is available.
+         */
+        public boolean hasZ() {
+            return mHasZ;
         }
 
         @Override
@@ -304,6 +530,7 @@ public final class UwbAnchorLocation {
                     + " X=" + mX
                     + ", Y=" + mY
                     + ", Z=" + mZ
+                    + ", HasZ=" + mHasZ
                     + " }";
         }
 
@@ -314,12 +541,13 @@ public final class UwbAnchorLocation {
             UwbRelativeLocation other = (UwbRelativeLocation) o;
             return mX == other.mX
                     && mY == other.mY
-                    && mZ == other.mZ;
+                    && mZ == other.mZ
+                    && mHasZ == other.mHasZ;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(mX, mY, mZ);
+            return Objects.hash(mX, mY, mZ, mHasZ);
         }
     }
 
@@ -557,6 +785,7 @@ public final class UwbAnchorLocation {
     private final @Nullable UwbWgs84Location mWgs84Location;
     private final @Nullable UwbRelativeLocation mRelativeLocation;
     private final @Nullable UwbZElementExtension mZElementExtension;
+    private final @Nullable UwbFloorElevation mFloorElevation;
 
     @NonNull
     public static UwbAnchorLocation fromBytesV1(int messageControl, @NonNull byte[] data) {
@@ -564,9 +793,20 @@ public final class UwbAnchorLocation {
 
         // [MessageControl] b6-b5: DT-Anchor location presence and type
         int locationPresenceAndType = (messageControl & 0b01100000) >> 5;
+        // [MessageControl] b11: Anchor Floor Elevation indicator
+        int anchorFloorElevationIndicator = (messageControl & 0b0100000000000) >> 11;
+
         return switch (locationPresenceAndType) {
-            case 0b01 -> fromBytesWithType(COORDINATE_WGS84, data, 0);
-            case 0b10 -> fromBytesWithType(COORDINATE_RELATIVE, data, 0);
+            case 0b01 -> fromBytesWithType(
+                    anchorFloorElevationIndicator == 0
+                            ? COORDINATE_WGS84
+                            : COORDINATE_WGS84_WITH_FLOOR_ELEVATION,
+                    data, 0);
+            case 0b10 -> fromBytesWithType(
+                    anchorFloorElevationIndicator == 0
+                            ? COORDINATE_RELATIVE
+                            : COORDINATE_RELATIVE_WITH_FLOOR_ELEVATION,
+                    data, 0);
             default -> fromBytesWithUnknownType(data);
         };
     }
@@ -597,36 +837,45 @@ public final class UwbAnchorLocation {
         UwbWgs84Location wgs84Location = null;
         UwbRelativeLocation relativeLocation = null;
         UwbZElementExtension zElementExtension = null;
+        UwbFloorElevation floorElevation = null;
 
         switch (type) {
             case COORDINATE_WGS84 -> {
-                wgs84Location = UwbWgs84Location.fromBytes(data, offset);
+                wgs84Location = UwbWgs84Location.fromBytes(data, offset, true);
             }
             case COORDINATE_RELATIVE, COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED -> {
-                relativeLocation = UwbRelativeLocation.fromBytes(data, offset);
+                relativeLocation = UwbRelativeLocation.fromBytes(data, offset, true);
             }
             case COORDINATE_WGS84_PLUS_Z_ELEMENT -> {
-                wgs84Location = UwbWgs84Location.fromBytes(data, offset);
+                wgs84Location = UwbWgs84Location.fromBytes(data, offset, true);
                 zElementExtension = UwbZElementExtension.fromBytes(
                         data, offset + UwbWgs84Location.WGS84_BYTE_COUNT);
             }
             case COORDINATE_RELATIVE_PLUS_Z_ELEMENT,
                  COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED_PLUS_Z_ELEMENT -> {
-                relativeLocation = UwbRelativeLocation.fromBytes(data, offset);
+                relativeLocation = UwbRelativeLocation.fromBytes(data, offset, true);
                 zElementExtension = UwbZElementExtension.fromBytes(
                         data, offset + UwbRelativeLocation.XYZ_BYTE_COUNT);
+            }
+            case COORDINATE_WGS84_WITH_FLOOR_ELEVATION -> {
+                wgs84Location = UwbWgs84Location.fromBytes(data, offset, false);
+                floorElevation = UwbFloorElevation.fromWgs84Bytes(data, offset);
+            }
+            case COORDINATE_RELATIVE_WITH_FLOOR_ELEVATION -> {
+                relativeLocation = UwbRelativeLocation.fromBytes(data, offset, false);
+                floorElevation = UwbFloorElevation.fromRelativeBytes(data, offset);
             }
             default -> {
                 return fromBytesWithUnknownType(data);
             }
         }
         return new UwbAnchorLocation(
-                type, data, wgs84Location, relativeLocation, zElementExtension);
+                type, data, wgs84Location, relativeLocation, zElementExtension, floorElevation);
     }
 
     @NonNull
     public static UwbAnchorLocation fromBytesWithUnknownType(@NonNull byte[] rawBytes) {
-        return new UwbAnchorLocation(COORDINATE_UNKNOWN, rawBytes, null, null, null);
+        return new UwbAnchorLocation(COORDINATE_UNKNOWN, rawBytes, null, null, null, null);
     }
 
     private UwbAnchorLocation(
@@ -634,7 +883,8 @@ public final class UwbAnchorLocation {
             @NonNull byte[] rawBytes,
             @Nullable UwbWgs84Location wgs84Location,
             @Nullable UwbRelativeLocation relativeLocation,
-            @Nullable UwbZElementExtension zElementExtension) {
+            @Nullable UwbZElementExtension zElementExtension,
+            @Nullable UwbFloorElevation floorElevation) {
         Objects.requireNonNull(rawBytes);
 
         mCoordinateType = coordinateType;
@@ -642,6 +892,7 @@ public final class UwbAnchorLocation {
         mWgs84Location = wgs84Location;
         mRelativeLocation = relativeLocation;
         mZElementExtension = zElementExtension;
+        mFloorElevation = floorElevation;
     }
 
     public int getCoordinateType() {
@@ -668,6 +919,11 @@ public final class UwbAnchorLocation {
         return mZElementExtension;
     }
 
+    @Nullable
+    public UwbFloorElevation getFloorElevation() {
+        return mFloorElevation;
+    }
+
     @Override
     public String toString() {
         return "UwbAnchorLocation {"
@@ -676,6 +932,7 @@ public final class UwbAnchorLocation {
                 + ", UwbWgs84Location=" + mWgs84Location
                 + ", UwbRelativeLocation=" + mRelativeLocation
                 + ", UwbZElementExtension=" + mZElementExtension
+                + ", UwbFloorElevation=" + mFloorElevation
                 + " }";
     }
 
@@ -688,12 +945,13 @@ public final class UwbAnchorLocation {
                 && Arrays.equals(mRawBytes, other.mRawBytes)
                 && Objects.equals(mWgs84Location, other.mWgs84Location)
                 && Objects.equals(mRelativeLocation, other.mRelativeLocation)
-                && Objects.equals(mZElementExtension, other.mZElementExtension);
+                && Objects.equals(mZElementExtension, other.mZElementExtension)
+                && Objects.equals(mFloorElevation, other.mFloorElevation);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(mCoordinateType, Arrays.hashCode(mRawBytes), mWgs84Location,
-                mRelativeLocation, mZElementExtension);
+                mRelativeLocation, mZElementExtension, mFloorElevation);
     }
 }

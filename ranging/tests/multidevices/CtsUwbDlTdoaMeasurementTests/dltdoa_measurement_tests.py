@@ -124,6 +124,10 @@ class DlTdoaMeasurementTests(RangingBaseTest):
       utils.set_snippet_foreground_state(self.tag.ad, isForeground=True)
     utils.set_screen_state(self.tag.ad, on=True)
 
+    # ACCESS_FINE_LOCATION permission and location service are required for
+    # DL-TDoA ranging to work.
+    utils.set_location_service(self.tag.ad, new_state=True)
+
   def teardown_test(self):
     super().teardown_test()
     mobly_utils.concurrent_exec(
@@ -136,6 +140,8 @@ class DlTdoaMeasurementTests(RangingBaseTest):
         param_list=[[self.tag.ad]],
         raise_on_exception=True,
     )
+
+    utils.set_location_service(self.tag.ad, new_state=False)
 
   def _validate_dl_tdoa_event_data(self, event_data: dict[str, typing.Any]):
     """Validates the DL-TDoA event data."""
@@ -220,6 +226,9 @@ class DlTdoaMeasurementTests(RangingBaseTest):
       asserts.assert_true("has_z_element_extension" in anchor_location_data,
           f"has_z_element_extension not found in anchor_location_data: "
               + f"{anchor_location_data}")
+      asserts.assert_true("has_floor_elevation" in anchor_location_data,
+          f"has_floor_elevation not found in anchor_location_data: "
+              + f"{anchor_location_data}")
 
       asserts.assert_true(
           anchor_location_data["coordinate_type"]
@@ -231,10 +240,8 @@ class DlTdoaMeasurementTests(RangingBaseTest):
       if anchor_location_data["coordinate_type"] in [
           CoordinateType.WGS84,
           CoordinateType.WGS84_PLUS_Z_ELEMENT,
+          CoordinateType.WGS84_WITH_FLOOR_ELEVATION,
       ]:
-        asserts.assert_true("has_wgs84_location" in anchor_location_data,
-            f"has_wgs84_location not found in anchor_location_data: "
-                + f"{anchor_location_data}")
         asserts.assert_true(anchor_location_data["has_wgs84_location"],
             f"has_wgs84_location is not set in anchor_location_data: "
                 + f"{anchor_location_data}"
@@ -245,10 +252,8 @@ class DlTdoaMeasurementTests(RangingBaseTest):
           CoordinateType.RELATIVE_PLUS_Z_ELEMENT,
           CoordinateType.RELATIVE_WITH_Z_GRAVITY_ALIGNED,
           CoordinateType.RELATIVE_WITH_Z_GRAVITY_ALIGNED_PLUS_Z_ELEMENT,
+          CoordinateType.RELATIVE_WITH_FLOOR_ELEVATION,
       ]:
-        asserts.assert_true("has_relative_location" in anchor_location_data,
-            f"has_relative_location not found in anchor_location_data: "
-                + f"{anchor_location_data}")
         asserts.assert_true(anchor_location_data["has_relative_location"],
             f"has_relative_location is not set in anchor_location_data: "
                 + f"{anchor_location_data}")
@@ -258,11 +263,16 @@ class DlTdoaMeasurementTests(RangingBaseTest):
           CoordinateType.RELATIVE_PLUS_Z_ELEMENT,
           CoordinateType.RELATIVE_WITH_Z_GRAVITY_ALIGNED_PLUS_Z_ELEMENT,
       ]:
-        asserts.assert_true("has_z_element_extension" in anchor_location_data,
-            f"has_z_element_extension not found in anchor_location_data: "
-                + f"{anchor_location_data}")
         asserts.assert_true(anchor_location_data["has_z_element_extension"],
             f"has_z_element_extension is not set in anchor_location_data: "
+                + f"{anchor_location_data}")
+
+      if anchor_location_data["coordinate_type"] in [
+          CoordinateType.WGS84_WITH_FLOOR_ELEVATION,
+          CoordinateType.RELATIVE_WITH_FLOOR_ELEVATION,
+      ]:
+        asserts.assert_true(anchor_location_data["has_floor_elevation"],
+            f"has_floor_elevation is not set in anchor_location_data: "
                 + f"{anchor_location_data}")
 
       if anchor_location_data["has_wgs84_location"]:
@@ -276,8 +286,13 @@ class DlTdoaMeasurementTests(RangingBaseTest):
         asserts.assert_true("longitude" in wgs84_location_data,
             f"longitude not found in wgs84_location_data: "
                 + f"{wgs84_location_data}")
-        asserts.assert_true("altitude" in wgs84_location_data,
-            f"altitude not found in wgs84_location_data: {wgs84_location_data}")
+        asserts.assert_true("has_altitude" in wgs84_location_data,
+            f"has_altitude not found in wgs84_location_data: "
+                + f"{wgs84_location_data}")
+        if wgs84_location_data["has_altitude"]:
+          asserts.assert_true("altitude" in wgs84_location_data,
+              f"altitude not found in wgs84_location_data: "
+                  + f"{wgs84_location_data}")
 
       if anchor_location_data["has_relative_location"]:
         asserts.assert_true("relative_location" in anchor_location_data,
@@ -289,8 +304,13 @@ class DlTdoaMeasurementTests(RangingBaseTest):
             f"x not found in relative_location_data: {relative_location_data}")
         asserts.assert_true("y" in relative_location_data,
             f"y not found in relative_location_data: {relative_location_data}")
-        asserts.assert_true("z" in relative_location_data,
-            f"z not found in relative_location_data: {relative_location_data}")
+        asserts.assert_true("has_z" in relative_location_data,
+            f"has_z not found in relative_location_data: "
+                + f"{relative_location_data}")
+        if relative_location_data["has_z"]:
+          asserts.assert_true("z" in relative_location_data,
+              f"z not found in relative_location_data: "
+                  + f"{relative_location_data}")
 
       if anchor_location_data["has_z_element_extension"]:
         asserts.assert_true("z_element_extension" in anchor_location_data,
@@ -351,6 +371,19 @@ class DlTdoaMeasurementTests(RangingBaseTest):
               f"upper not found in anchor_height_above_floor_range_data: "
                   + f"{anchor_height_above_floor_range_data}")
 
+      if anchor_location_data["has_floor_elevation"]:
+        asserts.assert_true("floor_elevation" in anchor_location_data,
+            f"floor_elevation not found in anchor_location_data: "
+                + f"{anchor_location_data}")
+        floor_elevation_data = anchor_location_data["floor_elevation"]
+
+        asserts.assert_true("floor_number" in floor_elevation_data,
+            f"floor_number not found in floor_elevation_data: "
+                + f"{floor_elevation_data}")
+        asserts.assert_true("height_above_floor_cm" in floor_elevation_data,
+            f"height_above_floor_cm not found in floor_elevation_data: "
+                + f"{floor_elevation_data}")
+
   @ApiTest(apis=[
     'android.ranging.DlTdoaMeasurement#getMeasurementVersion',
     'android.ranging.DlTdoaMeasurement#getMessageType',
@@ -377,10 +410,12 @@ class DlTdoaMeasurementTests(RangingBaseTest):
     'android.ranging.DlTdoaMeasurement#getSuperclusterId',
     'android.ranging.DlTdoaMeasurement.Wgs84Location#getLatitude',
     'android.ranging.DlTdoaMeasurement.Wgs84Location#getLongitude',
+    'android.ranging.DlTdoaMeasurement.Wgs84Location#hasAltitude',
     'android.ranging.DlTdoaMeasurement.Wgs84Location#getAltitude',
     'android.ranging.DlTdoaMeasurement.Wgs84Location#writeToParcel',
     'android.ranging.DlTdoaMeasurement.RelativeLocation#getX',
     'android.ranging.DlTdoaMeasurement.RelativeLocation#getY',
+    'android.ranging.DlTdoaMeasurement.RelativeLocation#hasZ',
     'android.ranging.DlTdoaMeasurement.RelativeLocation#getZ',
     'android.ranging.DlTdoaMeasurement.ZElementExtension#getAnchorFloorNumber',
     'android.ranging.DlTdoaMeasurement.ZElementExtension#isAnchorFloorNumberOutOfRange',
@@ -389,11 +424,14 @@ class DlTdoaMeasurementTests(RangingBaseTest):
     'android.ranging.DlTdoaMeasurement.ZElementExtension#isAnchorHeightAboveFloorOutOfRange',
     'android.ranging.DlTdoaMeasurement.ZElementExtension#getAnchorHeightAboveFloorUncertainty',
     'android.ranging.DlTdoaMeasurement.ZElementExtension#getAnchorHeightAboveFloorRange',
+    'android.ranging.DlTdoaMeasurement.FloorElevation#getFloorNumber',
+    'android.ranging.DlTdoaMeasurement.FloorElevation#getHeightAboveFloorCm',
     'android.ranging.DlTdoaMeasurement.AnchorLocation#getCoordinateType',
     'android.ranging.DlTdoaMeasurement.AnchorLocation#getRawBytes',
     'android.ranging.DlTdoaMeasurement.AnchorLocation#getWgs84Location(',
     'android.ranging.DlTdoaMeasurement.AnchorLocation#getRelativeLocation',
     'android.ranging.DlTdoaMeasurement.AnchorLocation#getZElementExtension',
+    'android.ranging.DlTdoaMeasurement.AnchorLocation#getFloorElevation',
   ])
   @CddTest(requirements = ['7.3.13/C-1-1,C-1-2'])
   def test_dl_tdoa_measurement(self):
