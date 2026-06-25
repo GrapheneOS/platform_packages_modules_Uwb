@@ -20,6 +20,7 @@ import android.app.UiAutomation;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.ranging.DlTdoaMeasurement;
 import android.ranging.DlTdoaMeasurement.AnchorLocation;
@@ -99,12 +100,14 @@ public class RangingSnippet implements Snippet {
     private void adoptShellPermission() {
         UiAutomation uia = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         uia.adoptShellPermissionIdentity();
-        try {
-            Class<?> cls = Class.forName("android.app.UiAutomation");
-            Method destroyMethod = cls.getDeclaredMethod("destroy");
-            destroyMethod.invoke(uia);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Failed to cleanup ui automation", e);
+        if (Build.VERSION.SDK_INT < 37) {
+            try {
+                Class<?> cls = Class.forName("android.app.UiAutomation");
+                Method destroyMethod = cls.getDeclaredMethod("destroy");
+                destroyMethod.invoke(uia);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Failed to cleanup ui automation", e);
+            }
         }
     }
 
