@@ -315,5 +315,23 @@
     next Rtt ranging request. (This does not apply on periodic Nan-Rtt ranging)-->
     <integer name="rtt_ranging_request_delay">1000</integer>
 
+    <!-- The lower threshold in centimeters for UWB swap (Make-Before-Break). -->
+    <integer name="uwb_engine_lower_swap_threshold_cm">600</integer>
+
+    <!-- The upper threshold in centimeters for UWB swap (Make-Before-Break). -->
+    <integer name="uwb_engine_upper_swap_threshold_cm">800</integer>
+
+    <!-- How long to wait after starting UWB before it is deemed to have failed (Make-Before-Break), in milliseconds. -->
+    <integer name="uwb_engine_uwb_start_timeout_ms">5000</integer>
+
+    <!-- How long to wait after starting the alternate technology before it is deemed to have failed (Make-Before-Break), in milliseconds. -->
+    <integer name="uwb_engine_alt_start_timeout_ms">5000</integer>
+
+    <!-- The lowest streak allowed (most consecutive ranging round failures) before UWB is deemed to have failed (Make-Before-Break). -->
+    <integer name="uwb_engine_uwb_min_allowed_streak">-6</integer>
+
+    <!-- The lowest streak allowed (most consecutive ranging round failures) before the alternate technology is deemed to have failed (Make-Before-Break). -->
+    <integer name="uwb_engine_alt_min_allowed_streak">-6</integer>
+
     <!-- ===== End of ranging stack overlay definitions ===== -->
 </resources>
