@@ -53,6 +53,7 @@ import com.android.server.ranging.common.NoOpRangingAdapter;
 import com.android.server.ranging.cs.CsAdapter;
 import com.android.server.ranging.cs.CsCapabilitiesAdapter;
 import com.android.server.ranging.cs.CsConfigSelector;
+import com.android.server.ranging.fusion.SensorFusionAlgorithmRegistry;
 import com.android.server.ranging.location.LocationAdapter;
 import com.android.server.ranging.location.LocationCapabilitiesAdapter;
 import com.android.server.ranging.location.LocationConfigSelector;
@@ -110,6 +111,7 @@ public class RangingInjector {
 
     private final Handler mAlarmHandler;
     private final DeviceConfigFacade mDeviceConfigFacade;
+    private final SensorFusionAlgorithmRegistry mSensorFusionAlgorithmRegistry;
 
     public RangingInjector(@NonNull Context context) {
         HandlerThread rangingHandlerThread = new HandlerThread("RangingServiceHandler");
@@ -126,6 +128,7 @@ public class RangingInjector {
         mAppOpsManager = context.getSystemService(AppOpsManager.class);
         mAlarmHandler = new Handler(mLooper);
         mDeviceConfigFacade = new DeviceConfigFacade(new Handler(mLooper), mContext);
+        mSensorFusionAlgorithmRegistry = new SensorFusionAlgorithmRegistry(mContext);
     }
 
     /**
@@ -146,6 +149,10 @@ public class RangingInjector {
             Log.e(TAG, "Could not access flag " + c + "#" + method + ": " + e);
             return false;
         }
+    }
+
+    public SensorFusionAlgorithmRegistry getSensorFusionAlgorithmRegistry() {
+        return mSensorFusionAlgorithmRegistry;
     }
 
     public Context getContext() {

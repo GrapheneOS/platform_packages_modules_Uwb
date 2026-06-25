@@ -29,6 +29,7 @@ import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.SessionConfig;
 import android.ranging.SessionHandle;
+import android.ranging.sensorfusion.Odometry;
 import android.ranging.raw.RawResponderRangingConfig;
 import android.util.Log;
 
@@ -54,6 +55,8 @@ import com.google.common.util.concurrent.ListeningExecutorService;
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
 import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -218,10 +221,15 @@ public class BaseRangingSession {
         }
     }
 
+    @GuardedBy("this")
     private Peer createPeer(RangingDevice device) {
+        Set<RangingTechnology> activeTechnologies = new HashSet<>();
+        for (TechnologyConfig config : mAdapters.keySet()) {
+            activeTechnologies.add(config.getTechnology());
+        }
         return new Peer(device, getPeerInfo(device), mSessionHandle, mSessionConfig,
                 new FusionEngineListener(device), mEventFactory, mAdapterExecutor,
-                mInjector);
+                mInjector, activeTechnologies);
     }
 
     public synchronized void removePeer(RangingDevice device) {
@@ -278,6 +286,12 @@ public class BaseRangingSession {
             }
         } else {
             Log.w(TAG, "injectDataForTesting: Peer not found");
+        }
+    }
+
+    public synchronized void addOdometry(Odometry odometry) {
+        for (Peer peer : mPeers.values()) {
+            peer.addOdometry(odometry);
         }
     }
 
@@ -399,9 +413,12 @@ public class BaseRangingSession {
         mSessionListener.onResults(peer, data);
     }
 
-    protected void reportPeerMotion(
+    protected synchronized void reportPeerMotion(
             @NonNull RangingDevice peer, @NonNull MotionState motion) {
-        Log.w(TAG, "reportPeerMotion is not implemented. Skip.");
+        Peer p = mPeers.get(peer);
+        if (p != null) {
+            p.feedToFusionEngine(motion);
+        }
     }
 
     protected void reportLocalLocationChanged(
@@ -571,6 +588,11 @@ public class BaseRangingSession {
                     onResults(mPeer, data);
                 }
             }
+        }
+
+        @Override
+        public void onSensorFusionFailed(int reason) {
+            mSessionListener.onSensorFusionFailed(reason);
         }
     }
 

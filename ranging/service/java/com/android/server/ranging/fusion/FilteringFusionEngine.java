@@ -19,6 +19,8 @@ package com.android.server.ranging.fusion;
 import android.ranging.RangingData;
 import android.ranging.RangingMeasurement;
 
+import com.google.common.util.concurrent.FluentFuture;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 
@@ -119,8 +121,8 @@ public class FilteringFusionEngine extends FusionEngine {
     }
 
     @Override
-    public void start(@NonNull Callback callback) {
-        super.start(callback);
+    public FluentFuture<Void> start(@NonNull Callback callback) {
+        return super.start(callback);
     }
 
     @Override

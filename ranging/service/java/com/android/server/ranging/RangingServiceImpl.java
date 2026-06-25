@@ -144,7 +144,7 @@ public class RangingServiceImpl extends IRangingAdapter.Stub {
     @Override
     public void addOdometry(SessionHandle sessionHandle, Odometry odometry) {
         enforceRangingPermission();
-        // TODO(527088031): Plumb to sensor fusion service
+        mRangingInjector.getRangingServiceManager().addOdometry(sessionHandle, odometry);
     }
 
     @Override

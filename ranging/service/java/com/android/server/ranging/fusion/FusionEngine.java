@@ -16,9 +16,14 @@
 
 package com.android.server.ranging.fusion;
 
+import android.ranging.MotionState;
+import android.ranging.sensorfusion.Odometry;
 import android.ranging.RangingData;
 
 import androidx.annotation.NonNull;
+
+import com.google.common.util.concurrent.FluentFuture;
+import com.google.common.util.concurrent.Futures;
 
 import com.android.server.ranging.RangingTechnology;
 
@@ -57,6 +62,13 @@ public abstract class FusionEngine {
          * @param data produced by the engine.
          */
         void onData(@NonNull RangingData data);
+
+        /**
+         * Called when the engine fails to start or encounters an unrecoverable error.
+         *
+         * @param reason the failure reason.
+         */
+        default void onSensorFusionFailed(int reason) {}
     }
 
     protected final DataFuser mFuser;
@@ -77,8 +89,9 @@ public abstract class FusionEngine {
      *
      * @param callback to notify on engine events.
      */
-    public void start(@NonNull Callback callback) {
+    public FluentFuture<Void> start(@NonNull Callback callback) {
         mCallback = callback;
+        return FluentFuture.from(Futures.immediateFuture(null));
     }
 
     /**
@@ -96,6 +109,22 @@ public abstract class FusionEngine {
         if (mCallback != null) {
             mFuser.fuse(data, getDataSources()).ifPresent(mCallback::onData);
         }
+    }
+
+    /**
+     * Feed motion state to the engine.
+     *
+     * @param motion the motion state of the peer.
+     */
+    public void updatePeerMotionState(@NonNull MotionState motion) {
+    }
+
+    /**
+     * Add odometry data to the engine.
+     *
+     * @param odometry the odometry data.
+     */
+    public void addOdometry(@NonNull Odometry odometry) {
     }
 
     /**
