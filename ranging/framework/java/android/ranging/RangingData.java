@@ -21,7 +21,8 @@ import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
-import android.annotation.TestApi;
+import android.annotation.SuppressLint;
+import android.annotation.SystemApi;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.ranging.RangingManager.RangingTechnology;
@@ -341,10 +342,9 @@ public final class RangingData implements Parcelable {
                 mVelocityMetersPerSec, mRangingDataExtras);
     }
 
-    /**
-     * Builder class for creating instances of {@link RangingData}.
-     */
-    @TestApi
+    /** Builder class for creating instances of {@link RangingData}. */
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
     public static final class Builder {
         private int mRangingTechnology = Integer.MIN_VALUE;
         private RangingMeasurement mDistance = null;
@@ -357,6 +357,31 @@ public final class RangingData implements Parcelable {
         private /* @android.bluetooth.le.Nadm */ byte mDetectedAttackLevel = (byte) 0xff;
         private double mVelocityMetersPerSec = Double.NaN;
         private RangingDataExtras mRangingDataExtras = null;
+
+        /** Default constructor for {@link Builder}. */
+        public Builder() {}
+
+        /**
+         * Constructor that initializes the builder with values from an existing {@link
+         * RangingData}.
+         *
+         * <p>Warning: this constructor does not defensive copy any fields.
+         *
+         * @param data The existing {@link RangingData} to copy values from.
+         */
+        public Builder(@NonNull RangingData data) {
+            mRangingTechnology = data.mRangingTechnology;
+            mDistance = data.mDistance;
+            mDistanceStdDevMeters = data.mDistanceStdDevMeters;
+            mAzimuth = data.mAzimuth;
+            mElevation = data.mElevation;
+            mRssi = data.mRssi;
+            mTimestamp = data.mTimestamp;
+            mDelaySpreadMeters = data.mDelaySpreadMeters;
+            mDetectedAttackLevel = data.mDetectedAttackLevel;
+            mVelocityMetersPerSec = data.mVelocityMetersPerSec;
+            mRangingDataExtras = data.mRangingDataExtras;
+        }
 
         /**
          * Sets the ranging technology.
@@ -439,13 +464,14 @@ public final class RangingData implements Parcelable {
         /**
          * Sets the standard deviation of distance in meters.
          *
-         * <p>Must be positive.</p>
+         * <p>Must be positive.
          *
          * @param stdDevMeters The standard deviation of distance in meters.
          * @return This {@link Builder} instance.
          * @throws IllegalArgumentException if the provided value is < 0.
          */
         @NonNull
+        @SuppressLint("MissingGetterMatchingBuilder")
         public Builder setDistanceStandardDeviation(double stdDevMeters) {
             if (stdDevMeters < 0) {
                 throw new IllegalArgumentException("Std Dev meters must be >= 0");
@@ -511,7 +537,7 @@ public final class RangingData implements Parcelable {
          * @return the additional ranging data
          */
         @NonNull
-        public Builder setRangingDataExtras(RangingDataExtras rangingDataExtras) {
+        public Builder setRangingDataExtras(@Nullable RangingDataExtras rangingDataExtras) {
             mRangingDataExtras = rangingDataExtras;
             return this;
         }

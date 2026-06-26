@@ -22,6 +22,7 @@ import android.annotation.FloatRange;
 import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
+import android.annotation.SuppressLint;
 import android.bluetooth.le.DistanceMeasurementResult;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -97,6 +98,7 @@ public final class BleSpecificData implements Parcelable {
      *
      * @return the delay spread in meters
      */
+    @SuppressLint("SupportAnnotationUsage")
     @IntRange(from = 0)
     public double getDelaySpreadMeters() {
         return mDelaySpreadMeters;
@@ -165,6 +167,7 @@ public final class BleSpecificData implements Parcelable {
          * @param delaySpreadMeters the delay spread in meters
          * @return the Builder instance
          */
+        @SuppressLint("SupportAnnotationUsage")
         @NonNull
         public Builder setDelaySpreadMeters(@IntRange(from = 0) double delaySpreadMeters) {
             mDelaySpreadMeters = delaySpreadMeters;
