@@ -661,7 +661,8 @@ public class UwbAdapter implements RangingAdapter {
             return new DlTdoaMeasurement.Wgs84Location(
                     wgs84Location.getLatitude(),
                     wgs84Location.getLongitude(),
-                    wgs84Location.getAltitude());
+                    wgs84Location.getAltitude(),
+                    wgs84Location.hasAltitude());
         }
 
         private static @Nullable DlTdoaMeasurement.RelativeLocation convertRelativeLocation(
@@ -672,7 +673,8 @@ public class UwbAdapter implements RangingAdapter {
             return new DlTdoaMeasurement.RelativeLocation(
                     relativeLocation.getX(),
                     relativeLocation.getY(),
-                    relativeLocation.getZ());
+                    relativeLocation.getZ(),
+                    relativeLocation.hasZ());
         }
 
         private static @Nullable DlTdoaMeasurement.ZElementExtension convertZElementExtension(
@@ -696,6 +698,16 @@ public class UwbAdapter implements RangingAdapter {
                     );
         }
 
+        private static @Nullable DlTdoaMeasurement.FloorElevation convertFloorElevation(
+                @Nullable UwbAnchorLocation.UwbFloorElevation floorElevation) {
+            if (floorElevation == null) {
+                return null;
+            }
+            return new DlTdoaMeasurement.FloorElevation(
+                    floorElevation.getFloorNumber(),
+                    floorElevation.getHeightAboveFloor());
+        }
+
         private static @DlTdoaMeasurement.AnchorLocation.CoordinateType int
                 convertCoordinateType(int coordinateType) {
             return switch (coordinateType) {
@@ -713,6 +725,10 @@ public class UwbAdapter implements RangingAdapter {
                         DlTdoaMeasurement
                                 .AnchorLocation
                                         .COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED_PLUS_Z_ELEMENT;
+                case UwbAnchorLocation.COORDINATE_WGS84_WITH_FLOOR_ELEVATION ->
+                        DlTdoaMeasurement.AnchorLocation.COORDINATE_WGS84_WITH_FLOOR_ELEVATION;
+                case UwbAnchorLocation.COORDINATE_RELATIVE_WITH_FLOOR_ELEVATION ->
+                        DlTdoaMeasurement.AnchorLocation.COORDINATE_RELATIVE_WITH_FLOOR_ELEVATION;
                 default -> DlTdoaMeasurement.AnchorLocation.COORDINATE_UNKNOWN;
             };
         }
@@ -735,7 +751,8 @@ public class UwbAdapter implements RangingAdapter {
                     location.getRawBytes(),
                     convertWgs84Location(location.getWgs84Location()),
                     convertRelativeLocation(location.getRelativeLocation()),
-                    convertZElementExtension(location.getZElementExtension()));
+                    convertZElementExtension(location.getZElementExtension()),
+                    convertFloorElevation(location.getFloorElevation()));
         }
 
         private static DlTdoaMeasurement convertDlTdoaMeasurement(

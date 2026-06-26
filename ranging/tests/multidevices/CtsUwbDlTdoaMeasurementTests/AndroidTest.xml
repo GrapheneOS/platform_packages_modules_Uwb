@@ -29,7 +29,10 @@
     </object>
 
     <device name="AndroidDevice">
-        <target_preparer class="AndroidInstallAppsDecorator" />
+        <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
+            <option name="grant-permissions" value="true" />
+            <option name="test-file-name" value="ranging_snippet.apk" />
+        </target_preparer>
     </device>
 
     <test class="MoblyAospTest" />

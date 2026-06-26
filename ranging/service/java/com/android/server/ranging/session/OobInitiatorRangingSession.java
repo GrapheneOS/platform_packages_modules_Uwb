@@ -380,12 +380,9 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
 
         EnumSet<RangingTechnology> requestedTechnologies = getTechnologiesToRequest();
         boolean isCsRequested = requestedTechnologies.contains(RangingTechnology.CS);
-        boolean isRssiRequested = requestedTechnologies.contains(RangingTechnology.RSSI);
 
-        if (!isCsRequested && !isRssiRequested) {
-            Log.i(
-                    TAG,
-                    "Neither BLE CS nor BLE RSSI is requested. Skipping dynamic GATT connection.");
+        if (!isCsRequested) {
+            Log.i(TAG, "BLE CS is not requested. Skipping dynamic GATT connection.");
             return FluentFuture.from(Futures.immediateFuture(responses));
         }
 
@@ -536,9 +533,10 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
                         + " because no Bluetooth bond exists with peer " + peer);
                 filteredCapabilities.remove(Technology.BleCs);
             } else if (!isConnected) {
-                Log.v(TAG, "Skipping " + Technology.BleCs
+                Log.v(TAG, "Skipping " + Technology.BleCs + ", " + Technology.BleRssi
                         + " because peer is not GATT connected " + peer);
                 filteredCapabilities.remove(Technology.BleCs);
+                filteredCapabilities.remove(Technology.BleRssi);
             } else {
                 Log.v(TAG, "Pseudo address: "
                         + RangingUtils.toAnonymizedMacAddress(bondedBluetoothDevice.getAddress()));
