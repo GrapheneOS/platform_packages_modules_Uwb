@@ -302,11 +302,10 @@ public class BleGattClientHelper {
             Consumer<BluetoothDevice> setConnectedBluetoothDevice) {
 
         Capabilities csCapabilities = capabilities.byTechnology().get(Technology.BleCs);
-        Capabilities rssiCapabilities = capabilities.byTechnology().get(Technology.BleRssi);
 
-        // Skip if peer is not capable of CS or RSSI
-        if (csCapabilities == null && rssiCapabilities == null) {
-            Log.i(TAG, "Peer " + device + " isn't capable of CS or RSSI. Skipping GATT.");
+        // Skip if peer is not capable of CS
+        if (csCapabilities == null) {
+            Log.i(TAG, "Peer " + device + " isn't capable of CS. Skipping GATT.");
             return FluentFuture.from(Futures.immediateFuture(responseData));
         }
         // Skip if peer version is not supporting GATT service
