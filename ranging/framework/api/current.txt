@@ -58,6 +58,7 @@ package android.ranging {
   @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final class DlTdoaMeasurement.AnchorLocation implements android.os.Parcelable {
     method public int describeContents();
     method public int getCoordinateType();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @Nullable public android.ranging.DlTdoaMeasurement.FloorElevation getFloorElevation();
     method @NonNull public byte[] getRawBytes();
     method @Nullable public android.ranging.DlTdoaMeasurement.RelativeLocation getRelativeLocation();
     method @Nullable public android.ranging.DlTdoaMeasurement.Wgs84Location getWgs84Location();
@@ -65,12 +66,22 @@ package android.ranging {
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field public static final int COORDINATE_RELATIVE = 1; // 0x1
     field public static final int COORDINATE_RELATIVE_PLUS_Z_ELEMENT = 3; // 0x3
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int COORDINATE_RELATIVE_WITH_FLOOR_ELEVATION = 7; // 0x7
     field public static final int COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED = 4; // 0x4
     field public static final int COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED_PLUS_Z_ELEMENT = 5; // 0x5
     field public static final int COORDINATE_UNKNOWN = 2147483647; // 0x7fffffff
     field public static final int COORDINATE_WGS84 = 0; // 0x0
     field public static final int COORDINATE_WGS84_PLUS_Z_ELEMENT = 2; // 0x2
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final int COORDINATE_WGS84_WITH_FLOOR_ELEVATION = 6; // 0x6
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.DlTdoaMeasurement.AnchorLocation> CREATOR;
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final class DlTdoaMeasurement.FloorElevation implements android.os.Parcelable {
+    method public int describeContents();
+    method @IntRange(from=0xfffffc01, to=1023) public int getFloorNumber();
+    method @IntRange(from=0, to=8191) public int getHeightAboveFloorCm();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.DlTdoaMeasurement.FloorElevation> CREATOR;
   }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final class DlTdoaMeasurement.RelativeLocation implements android.os.Parcelable {
@@ -78,6 +89,7 @@ package android.ranging {
     method @IntRange(from=0xf8000001, to=0x7ffffff) public int getX();
     method @IntRange(from=0xf8000001, to=0x7ffffff) public int getY();
     method @IntRange(from=0xff800001, to=0x7fffff) public int getZ();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public boolean hasZ();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.DlTdoaMeasurement.RelativeLocation> CREATOR;
   }
@@ -87,6 +99,7 @@ package android.ranging {
     method @FloatRange(from=-256.0, to=256.0, fromInclusive=false, toInclusive=false) public double getAltitude();
     method @FloatRange(from=-90.0, to=90.0) public double getLatitude();
     method @FloatRange(from=-180.0, to=180.0) public double getLongitude();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public boolean hasAltitude();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.DlTdoaMeasurement.Wgs84Location> CREATOR;
   }

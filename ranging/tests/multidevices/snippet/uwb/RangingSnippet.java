@@ -24,6 +24,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.ranging.DlTdoaMeasurement;
 import android.ranging.DlTdoaMeasurement.AnchorLocation;
+import android.ranging.DlTdoaMeasurement.FloorElevation;
 import android.ranging.DlTdoaMeasurement.RelativeLocation;
 import android.ranging.DlTdoaMeasurement.Wgs84Location;
 import android.ranging.DlTdoaMeasurement.ZElementExtension;
@@ -291,7 +292,11 @@ public class RangingSnippet implements Snippet {
 
                     wgs84LocationBundle.putDouble("latitude", wgs84Location.getLatitude());
                     wgs84LocationBundle.putDouble("longitude", wgs84Location.getLongitude());
-                    wgs84LocationBundle.putDouble("altitude", wgs84Location.getAltitude());
+
+                    wgs84LocationBundle.putBoolean("has_altitude", wgs84Location.hasAltitude());
+                    if (wgs84Location.hasAltitude()) {
+                        wgs84LocationBundle.putDouble("altitude", wgs84Location.getAltitude());
+                    }
                 }
 
                 RelativeLocation relativeLocation = anchorLocation.getRelativeLocation();
@@ -302,7 +307,11 @@ public class RangingSnippet implements Snippet {
 
                     relativeLocationBundle.putInt("x", relativeLocation.getX());
                     relativeLocationBundle.putInt("y", relativeLocation.getY());
-                    relativeLocationBundle.putInt("z", relativeLocation.getZ());
+
+                    relativeLocationBundle.putBoolean("has_z", relativeLocation.hasZ());
+                    if (relativeLocation.hasZ()) {
+                        relativeLocationBundle.putInt("z", relativeLocation.getZ());
+                    }
                 }
 
                 ZElementExtension zElementExtension = anchorLocation.getZElementExtension();
@@ -359,6 +368,17 @@ public class RangingSnippet implements Snippet {
                         anchorHeightAboveFloorRangeBundle.putDouble(
                                 "upper", anchorHeightAboveFloorRange.getUpper());
                     }
+                }
+
+                FloorElevation floorElevation = anchorLocation.getFloorElevation();
+                anchorLocationBundle.putBoolean("has_floor_elevation", floorElevation != null);
+                if (floorElevation != null) {
+                    Bundle floorElevationBundle = new Bundle();
+                    anchorLocationBundle.putBundle("floor_elevation", floorElevationBundle);
+
+                    floorElevationBundle.putInt("floor_number", floorElevation.getFloorNumber());
+                    floorElevationBundle.putInt("height_above_floor_cm",
+                            floorElevation.getHeightAboveFloorCm());
                 }
             }
 

@@ -80,12 +80,15 @@ public final class DlTdoaMeasurement implements Parcelable {
         private final double mLatitude;
         private final double mLongitude;
         private final double mAltitude;
+        private final boolean mHasAltitude;
 
         @Hide
-        public Wgs84Location(double latitude, double longitude, double altitude) {
+        public Wgs84Location(
+                double latitude, double longitude, double altitude, boolean hasAltitude) {
             mLatitude = latitude;
             mLongitude = longitude;
             mAltitude = altitude;
+            mHasAltitude = hasAltitude;
         }
 
         /**
@@ -112,10 +115,22 @@ public final class DlTdoaMeasurement implements Parcelable {
          * Returns the altitude in meters.
          *
          * <p>The unit is kilometer and the resolution of this value is about 0.476 mm.
+         * <p>Throws IllegalStateException if the value is not available.
          */
         @FloatRange(from = -256.0, to = 256.0, fromInclusive = false, toInclusive = false)
         public double getAltitude() {
+            if (!mHasAltitude) {
+                throw new IllegalStateException("Altitude is not available.");
+            }
             return mAltitude;
+        }
+
+        /**
+         * Returns whether the altitude is available.
+         */
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        public boolean hasAltitude() {
+            return mHasAltitude;
         }
 
         @Override
@@ -130,6 +145,7 @@ public final class DlTdoaMeasurement implements Parcelable {
             dest.writeDouble(mLatitude);
             dest.writeDouble(mLongitude);
             dest.writeDouble(mAltitude);
+            dest.writeBoolean(mHasAltitude);
         }
 
         public static final @NonNull Creator<Wgs84Location> CREATOR =
@@ -139,7 +155,8 @@ public final class DlTdoaMeasurement implements Parcelable {
                         return new Wgs84Location(
                                 in.readDouble(),
                                 in.readDouble(),
-                                in.readDouble());
+                                in.readDouble(),
+                                in.readBoolean());
                     }
 
                     @Override
@@ -153,6 +170,7 @@ public final class DlTdoaMeasurement implements Parcelable {
                     + " Latitude=" + mLatitude
                     + ", Longitude=" + mLongitude
                     + ", Altitude=" + mAltitude
+                    + ", HasAltitude=" + mHasAltitude
                     + " }";
         }
 
@@ -163,12 +181,13 @@ public final class DlTdoaMeasurement implements Parcelable {
             Wgs84Location other = (Wgs84Location) o;
             return Double.valueOf(mLatitude).equals(other.mLatitude)
                     && Double.valueOf(mLongitude).equals(other.mLongitude)
-                    && Double.valueOf(mAltitude).equals(other.mAltitude);
+                    && Double.valueOf(mAltitude).equals(other.mAltitude)
+                    && mHasAltitude == other.mHasAltitude;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(mLatitude, mLongitude, mAltitude);
+            return Objects.hash(mLatitude, mLongitude, mAltitude, mHasAltitude);
         }
     }
 
@@ -180,12 +199,14 @@ public final class DlTdoaMeasurement implements Parcelable {
         private final int mX;
         private final int mY;
         private final int mZ;
+        private final boolean mHasZ;
 
         @Hide
-        public RelativeLocation(int x, int y, int z) {
+        public RelativeLocation(int x, int y, int z, boolean hasZ) {
             mX = x;
             mY = y;
             mZ = z;
+            mHasZ = hasZ;
         }
 
         /**
@@ -206,10 +227,23 @@ public final class DlTdoaMeasurement implements Parcelable {
 
         /**
          * Returns the Z coordinate in millimeters.
+         *
+         * <p>Throws IllegalStateException if the value is not available.
          */
         @IntRange(from = -(1 << 23) + 1, to = (1 << 23) - 1)
         public int getZ() {
+            if (!mHasZ) {
+                throw new IllegalStateException("Z is not available.");
+            }
             return mZ;
+        }
+
+        /**
+         * Returns whether the Z coordinate is available.
+         */
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        public boolean hasZ() {
+            return mHasZ;
         }
 
         @Override
@@ -224,13 +258,15 @@ public final class DlTdoaMeasurement implements Parcelable {
             dest.writeInt(mX);
             dest.writeInt(mY);
             dest.writeInt(mZ);
+            dest.writeBoolean(mHasZ);
         }
 
         public static final @NonNull Creator<RelativeLocation> CREATOR =
                 new Creator<RelativeLocation>() {
                     @Override
                     public RelativeLocation createFromParcel(Parcel in) {
-                        return new RelativeLocation(in.readInt(), in.readInt(), in.readInt());
+                        return new RelativeLocation(
+                                in.readInt(), in.readInt(), in.readInt(), in.readBoolean());
                     }
 
                     @Override
@@ -245,6 +281,7 @@ public final class DlTdoaMeasurement implements Parcelable {
                     + " X=" + mX
                     + ", Y=" + mY
                     + ", Z=" + mZ
+                    + ", HasZ=" + mHasZ
                     + " }";
         }
 
@@ -255,12 +292,13 @@ public final class DlTdoaMeasurement implements Parcelable {
             RelativeLocation other = (RelativeLocation) o;
             return mX == other.mX
                     && mY == other.mY
-                    && mZ == other.mZ;
+                    && mZ == other.mZ
+                    && mHasZ == other.mHasZ;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(mX, mY, mZ);
+            return Objects.hash(mX, mY, mZ, mHasZ);
         }
     }
 
@@ -491,6 +529,85 @@ public final class DlTdoaMeasurement implements Parcelable {
     }
 
     /**
+     * Represents a location in a relative coordinate system.
+     */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public static final class FloorElevation implements Parcelable {
+        private final int mFloorNumber;
+        private final int mHeightAboveFloorCm;
+
+        @Hide
+        public FloorElevation(int floorNumber, int heightAboveFloorCm) {
+            mFloorNumber = floorNumber;
+            mHeightAboveFloorCm = heightAboveFloorCm;
+        }
+
+        /**
+         * Returns the floor number.
+         */
+        @IntRange(from = -1023, to = 1023)
+        public int getFloorNumber() {
+            return mFloorNumber;
+        }
+
+        /**
+         * Returns the height above floor in centimeters.
+         */
+        @IntRange(from = 0, to = 8191)
+        public int getHeightAboveFloorCm() {
+            return mHeightAboveFloorCm;
+        }
+
+        @Override
+        public int describeContents() {
+            return 0;
+        }
+
+        @Override
+        public void writeToParcel(@NonNull Parcel dest, int flags) {
+            Objects.requireNonNull(dest);
+
+            dest.writeInt(mFloorNumber);
+            dest.writeInt(mHeightAboveFloorCm);
+        }
+
+        public static final @NonNull Creator<FloorElevation> CREATOR =
+                new Creator<FloorElevation>() {
+                    @Override
+                    public FloorElevation createFromParcel(Parcel in) {
+                        return new FloorElevation(in.readInt(), in.readInt());
+                    }
+
+                    @Override
+                    public FloorElevation[] newArray(int size) {
+                        return new FloorElevation[size];
+                    }
+                };
+
+        @Override
+        public String toString() {
+            return "FloorElevation {"
+                    + " FloorNumber=" + mFloorNumber
+                    + ", HeightAboveFloorCm=" + mHeightAboveFloorCm
+                    + " }";
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof FloorElevation)) return false;
+            FloorElevation other = (FloorElevation) o;
+            return mFloorNumber == other.mFloorNumber
+                    && mHeightAboveFloorCm == other.mHeightAboveFloorCm;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(mFloorNumber, mHeightAboveFloorCm);
+        }
+    }
+
+    /**
      * Class to represent the anchor location.
      *
      * <p>This class is used to represent the anchor location in the ranging message. The anchor
@@ -512,6 +629,12 @@ public final class DlTdoaMeasurement implements Parcelable {
         public static final int COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED = 0x04;
         /** Relative coordinate system with Z-coordinate gravity aligned plus Z-element */
         public static final int COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED_PLUS_Z_ELEMENT = 0x05;
+        /** DT-Anchor location in WGS-84 coordinate system with Floor Elevation */
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        public static final int COORDINATE_WGS84_WITH_FLOOR_ELEVATION = 0x06;
+        /** DT-Anchor location in relative coordinate system with Floor Elevation */
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        public static final int COORDINATE_RELATIVE_WITH_FLOOR_ELEVATION = 0x07;
         /** Unknown coordinate type */
         public static final int COORDINATE_UNKNOWN = Integer.MAX_VALUE;
 
@@ -524,6 +647,8 @@ public final class DlTdoaMeasurement implements Parcelable {
             COORDINATE_RELATIVE_PLUS_Z_ELEMENT,
             COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED,
             COORDINATE_RELATIVE_WITH_Z_GRAVITY_ALIGNED_PLUS_Z_ELEMENT,
+            COORDINATE_WGS84_WITH_FLOOR_ELEVATION,
+            COORDINATE_RELATIVE_WITH_FLOOR_ELEVATION,
             COORDINATE_UNKNOWN,
         })
         public @interface CoordinateType {}
@@ -533,6 +658,7 @@ public final class DlTdoaMeasurement implements Parcelable {
         private final @Nullable Wgs84Location mWgs84Location;
         private final @Nullable RelativeLocation mRelativeLocation;
         private final @Nullable ZElementExtension mZElementExtension;
+        private final @Nullable FloorElevation mFloorElevation;
 
         @Hide
         public AnchorLocation(
@@ -540,7 +666,8 @@ public final class DlTdoaMeasurement implements Parcelable {
                 @NonNull byte[] rawBytes,
                 @Nullable Wgs84Location wgs84Location,
                 @Nullable RelativeLocation relativeLocation,
-                @Nullable ZElementExtension zElementExtension) {
+                @Nullable ZElementExtension zElementExtension,
+                @Nullable FloorElevation floorElevation) {
             Objects.requireNonNull(rawBytes);
 
             mCoordinateType = coordinateType;
@@ -548,6 +675,7 @@ public final class DlTdoaMeasurement implements Parcelable {
             mWgs84Location = wgs84Location;
             mRelativeLocation = relativeLocation;
             mZElementExtension = zElementExtension;
+            mFloorElevation = floorElevation;
         }
 
         @CoordinateType
@@ -575,6 +703,12 @@ public final class DlTdoaMeasurement implements Parcelable {
             return mZElementExtension;
         }
 
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        @Nullable
+        public FloorElevation getFloorElevation() {
+            return mFloorElevation;
+        }
+
         @Override
         public int describeContents() {
             return 0;
@@ -589,6 +723,7 @@ public final class DlTdoaMeasurement implements Parcelable {
             dest.writeParcelable(mWgs84Location, flags);
             dest.writeParcelable(mRelativeLocation, flags);
             dest.writeParcelable(mZElementExtension, flags);
+            dest.writeParcelable(mFloorElevation, flags);
         }
 
         public static final @NonNull Creator<AnchorLocation> CREATOR =
@@ -600,7 +735,8 @@ public final class DlTdoaMeasurement implements Parcelable {
                                 in.createByteArray(),
                                 in.readParcelable(Wgs84Location.class.getClassLoader()),
                                 in.readParcelable(RelativeLocation.class.getClassLoader()),
-                                in.readParcelable(ZElementExtension.class.getClassLoader()));
+                                in.readParcelable(ZElementExtension.class.getClassLoader()),
+                                in.readParcelable(FloorElevation.class.getClassLoader()));
                     }
 
                     @Override
@@ -617,6 +753,7 @@ public final class DlTdoaMeasurement implements Parcelable {
                     + ", Wgs84Location=" + mWgs84Location
                     + ", RelativeLocation=" + mRelativeLocation
                     + ", ZElementExtension=" + mZElementExtension
+                    + ", FloorElevation=" + mFloorElevation
                     + " }";
         }
 
@@ -629,13 +766,14 @@ public final class DlTdoaMeasurement implements Parcelable {
                     && Arrays.equals(mRawBytes, other.mRawBytes)
                     && Objects.equals(mWgs84Location, other.mWgs84Location)
                     && Objects.equals(mRelativeLocation, other.mRelativeLocation)
-                    && Objects.equals(mZElementExtension, other.mZElementExtension);
+                    && Objects.equals(mZElementExtension, other.mZElementExtension)
+                    && Objects.equals(mFloorElevation, other.mFloorElevation);
         }
 
         @Override
         public int hashCode() {
             return Objects.hash(mCoordinateType, Arrays.hashCode(mRawBytes), mWgs84Location,
-                    mRelativeLocation, mZElementExtension);
+                    mRelativeLocation, mZElementExtension, mFloorElevation);
         }
     }
 
