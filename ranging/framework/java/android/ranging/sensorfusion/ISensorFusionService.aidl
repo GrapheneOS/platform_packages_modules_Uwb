@@ -19,12 +19,20 @@ package android.ranging.sensorfusion;
 import android.os.ParcelUuid;
 import android.ranging.RangingData;
 import android.ranging.sensorfusion.ISensorFusionCallbacks;
+import android.ranging.sensorfusion.Odometry;
+import android.ranging.sensorfusion.OdometryConfig;
 import android.ranging.sensorfusion.SensorFusionCapabilities;
 
 /**
  * @hide
  */
 interface ISensorFusionService {
+    @JavaPassthrough(
+            annotation = "@android.annotation.RequiresPermission(android.ranging.sensorfusion."
+                    + "SensorFusionService.PERMISSION_BIND_SENSOR_FUSION_SERVICE)")
+    OdometryConfig
+    getOdometryConfig();
+
     @JavaPassthrough(
             annotation = "@android.annotation.RequiresPermission(android.ranging.sensorfusion."
                     + "SensorFusionService.PERMISSION_BIND_SENSOR_FUSION_SERVICE)")
@@ -42,6 +50,12 @@ interface ISensorFusionService {
                     + "SensorFusionService.PERMISSION_BIND_SENSOR_FUSION_SERVICE)")
     void
     start(in ParcelUuid id);
+
+    @JavaPassthrough(
+            annotation = "@android.annotation.RequiresPermission(android.ranging.sensorfusion."
+                    + "SensorFusionService.PERMISSION_BIND_SENSOR_FUSION_SERVICE)")
+    void
+    onOdometry(in ParcelUuid id, in Odometry odometry);
 
     @JavaPassthrough(
             annotation = "@android.annotation.RequiresPermission(android.ranging.sensorfusion."

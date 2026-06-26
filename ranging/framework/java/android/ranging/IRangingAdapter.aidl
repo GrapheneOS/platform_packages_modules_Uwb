@@ -17,24 +17,24 @@
 package android.ranging;
 
 import android.content.AttributionSource;
-import android.ranging.IRangingCapabilitiesCallback;
 import android.ranging.IRangingCallbacks;
-import android.ranging.SessionHandle;
-import android.ranging.RangingPreference;
+import android.ranging.IRangingCapabilitiesCallback;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
-import android.ranging.raw.RawResponderRangingConfig;
-import android.ranging.oob.OobHandle;
+import android.ranging.RangingPreference;
+import android.ranging.SessionHandle;
 import android.ranging.oob.IOobSendDataListener;
+import android.ranging.oob.OobHandle;
 import android.ranging.oob.OobResponderRangingConfig;
+import android.ranging.raw.RawResponderRangingConfig;
+import android.ranging.sensorfusion.Odometry;
 
 /**
-*  @hide
-*/
+ *  @hide
+ */
 interface IRangingAdapter {
-
     void startRanging(in AttributionSource attributionSource, in SessionHandle sessionHandle,
-                 in RangingPreference rangingPreference, in IRangingCallbacks callbacks);
+            in RangingPreference rangingPreference, in IRangingCallbacks callbacks);
 
     void reconfigureRangingInterval(in SessionHandle sessionHandle, int intervalSkipCount);
 
@@ -50,7 +50,10 @@ interface IRangingAdapter {
 
     void registerCapabilitiesCallback(in IRangingCapabilitiesCallback rangingCapabilitiesCallback);
 
-    void unregisterCapabilitiesCallback(in IRangingCapabilitiesCallback rangingCapabilitiesCallback);
+    void unregisterCapabilitiesCallback(
+            in IRangingCapabilitiesCallback rangingCapabilitiesCallback);
+
+    void addOdometry(in SessionHandle sessionHandle, in Odometry odometry);
 
     void oobDataReceived(in OobHandle oobHandle, in byte[] data);
     void deviceOobDisconnected(in OobHandle oobHandle);

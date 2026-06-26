@@ -16,10 +16,6 @@ package android.ranging {
     method @NonNull public android.ranging.RangingData.Builder setTimestampMillis(long);
   }
 
-  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class RangingDataExtras implements android.os.Parcelable {
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @Nullable public android.ranging.sensorfusion.SensorFusionSpecificData getSensorFusionSpecificData();
-  }
-
   @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public static final class RangingDataExtras.Builder {
     ctor public RangingDataExtras.Builder();
     method @NonNull public android.ranging.RangingDataExtras build();
@@ -29,9 +25,23 @@ package android.ranging {
     method @NonNull public android.ranging.RangingDataExtras.Builder setUwbSpecificData(@NonNull android.ranging.uwb.UwbSpecificData);
   }
 
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class SensorFusionParams implements android.os.Parcelable {
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @Nullable public String getSensorFusionEnabledByServiceName();
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class SensorFusionParams.Builder {
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public android.ranging.SensorFusionParams.Builder setSensorFusionEnabledByServiceName(@Nullable String);
+  }
+
 }
 
 package android.ranging.sensorfusion {
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final class OdometryConfig.Builder {
+    ctor public OdometryConfig.Builder();
+    method @NonNull public android.ranging.sensorfusion.OdometryConfig build();
+    method @NonNull public android.ranging.sensorfusion.OdometryConfig.Builder setPollingRateHz(@IntRange(from=0, to=2147483647L) int);
+  }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public final class SensorFusionCapabilities implements android.os.Parcelable {
     method public int describeContents();
@@ -58,9 +68,10 @@ package android.ranging.sensorfusion {
     method @Nullable public android.os.IBinder onBind(@Nullable android.content.Intent);
     method @NonNull public abstract android.ranging.sensorfusion.SensorFusionSession onCreateSession(@NonNull String, @NonNull android.ranging.sensorfusion.SensorFusionService.Callback);
     method @NonNull public abstract android.ranging.sensorfusion.SensorFusionCapabilities onGetCapabilities();
+    method @NonNull public abstract android.ranging.sensorfusion.OdometryConfig onGetOdometryConfig();
     field public static final String ACTION_SENSOR_FUSION_SERVICE = "android.ranging.sensorfusion.action.SENSOR_FUSION_SERVICE";
     field public static final String DEFAULT_SENSOR_FUSION_SERVICE_META_DATA = "android.ranging.sensorfusion.default_service";
-    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final String PERMISSION_BIND_SENSOR_FUSION_SERVICE = "android.ranging.permission.BIND_SENSOR_FUSION_SERVICE";
+    field @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final String PERMISSION_BIND_SENSOR_FUSION_SERVICE = "android.permission.BIND_SENSOR_FUSION_SERVICE";
   }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static interface SensorFusionService.Callback {
@@ -69,33 +80,11 @@ package android.ranging.sensorfusion {
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public interface SensorFusionSession extends AutoCloseable {
     method public default void close();
+    method public void onOdometryData(@NonNull android.ranging.sensorfusion.Odometry);
     method public void onPeerMotionStateChanged(int);
     method public void onRangingData(@NonNull android.ranging.RangingData);
     method public void start();
     method public void stop();
-  }
-
-  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public final class SensorFusionSpecificData implements android.os.Parcelable {
-    method public int describeContents();
-    method public int getDegradingReason();
-    method public int getEstimateKind();
-    method @Nullable public android.ranging.RangingMeasurement getPeerVectorAzimuth();
-    method @Nullable public android.ranging.RangingMeasurement getPeerVectorElevation();
-    method public void writeToParcel(@NonNull android.os.Parcel, int);
-    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.sensorfusion.SensorFusionSpecificData> CREATOR;
-    field public static final int DEGRADING_REASON_BAD_STATE = 4; // 0x4
-    field public static final int DEGRADING_REASON_CAMERA_NOT_AVAILABLE = 9; // 0x9
-    field public static final int DEGRADING_REASON_EXCESSIVE_MOTION = 7; // 0x7
-    field public static final int DEGRADING_REASON_INCONCLUSIVE_ESTIMATE = 2; // 0x2
-    field public static final int DEGRADING_REASON_INSUFFICIENT_FEATURES = 8; // 0x8
-    field public static final int DEGRADING_REASON_INSUFFICIENT_LIGHT = 6; // 0x6
-    field public static final int DEGRADING_REASON_NONE = 0; // 0x0
-    field public static final int DEGRADING_REASON_NOT_AVAILABLE = 1; // 0x1
-    field public static final int DEGRADING_REASON_PEER_MOVING = 3; // 0x3
-    field public static final int ESTIMATE_KIND_DRIFTING = 2; // 0x2
-    field public static final int ESTIMATE_KIND_FUSED = 0; // 0x0
-    field public static final int ESTIMATE_KIND_RAW = 1; // 0x1
-    field public static final int ESTIMATE_KIND_REDIRECT = 3; // 0x3
   }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final class SensorFusionSpecificData.Builder {

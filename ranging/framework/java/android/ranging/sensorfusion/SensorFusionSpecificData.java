@@ -41,7 +41,6 @@ import java.util.Objects;
  * <p>Precise estimates are produced when the session is configured for sensor fusion and may be
  * transiently available.
  */
-@SystemApi
 @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
 public final class SensorFusionSpecificData implements Parcelable {
 

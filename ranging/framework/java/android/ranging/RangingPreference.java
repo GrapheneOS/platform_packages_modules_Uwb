@@ -23,7 +23,9 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.os.Parcel;
 import android.os.Parcelable;
+
 import com.android.ranging.flags.Flags;
+
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.Objects;
@@ -216,6 +218,24 @@ public final class RangingPreference implements Parcelable {
                     && mDeviceRole == DEVICE_ROLE_DT_TAG) {
                 throw new IllegalArgumentException(
                         "DEVICE_ROLE_DT_TAG is not supported for OOB ranging.");
+            }
+            SensorFusionParams.Capabilities capabilities =
+                    mSessionConfig.getSensorFusionParams().getSensorFusionEnabledWithCapabilities();
+            if (capabilities != null) {
+                if (capabilities.isPeerMotionSupported()
+                        && mRangingConfig.getRangingSessionType()
+                                != RangingConfig.RANGING_SESSION_OOB) {
+                    throw new IllegalArgumentException(
+                            "Sensor fusion capability "
+                                    + "\"supports peer motion\" requires an OOB session");
+                }
+
+                if (!capabilities.getAoaEstimationSupportedTechnologies().isEmpty()
+                        && mSessionConfig.isAngleOfArrivalNeeded()) {
+                    throw new IllegalArgumentException(
+                            "Sensor fusion capability \"supports AoA estimation\" cannot be"
+                                    + " requested with hardware AoA");
+                }
             }
             return new RangingPreference(this);
         }

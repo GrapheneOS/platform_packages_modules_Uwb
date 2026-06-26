@@ -29,6 +29,7 @@ import android.os.IBinder;
 import android.os.ParcelUuid;
 import android.os.RemoteException;
 import android.ranging.RangingData;
+import android.ranging.SensorFusionParams;
 import android.util.Log;
 
 import com.android.ranging.flags.Flags;
@@ -65,6 +66,21 @@ import java.util.concurrent.Executors;
  *       element named after {@link #DEFAULT_SENSOR_FUSION_SERVICE_META_DATA} to {@code true}. Only
  *       one service is allowed to opt-in per device. On devices that pass GTS, this will be
  *       provided by GMS.
+ * </ol>
+ *
+ * <h1>Algorithm Arbitration</h1>
+ *
+ * <p>At startup, the ranging stack will discover all services which implement this action and
+ * register them for usage by apps. Privileged apps may specify an algorithm implementation directly
+ * by package name using {@link
+ * android.ranging.SensorFusionParams.Builder#setSensorFusionEnabledByServiceName(String)}. For
+ * non-privileged apps, the ranging stack selects from available algorithms via the following
+ * mechanism:
+ *
+ * <ol>
+ *   <li>By filtering the {@link SensorFusionCapabilities} of all registered services against the
+ *       {@link SensorFusionParams.Capabilities} provided by the app.
+ *   <li>By prioritizing the default algorithm implemented by the default service.
  * </ol>
  */
 @SystemApi
@@ -105,7 +121,7 @@ public abstract class SensorFusionService extends Service {
     @SystemApi
     @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
     public static final String PERMISSION_BIND_SENSOR_FUSION_SERVICE =
-            "android.ranging.permission.BIND_SENSOR_FUSION_SERVICE";
+            "android.permission.BIND_SENSOR_FUSION_SERVICE";
 
     /** Callback interface for receiving events from a {@link SensorFusionSession}. */
     @SystemApi
@@ -126,6 +142,15 @@ public abstract class SensorFusionService extends Service {
      */
     @NonNull
     public abstract SensorFusionCapabilities onGetCapabilities();
+
+    /**
+     * Called by the ranging stack to get a configuration for odometry polling to use with this
+     * algorithm.
+     *
+     * @return the {@link OdometryConfig} required by this service.
+     */
+    @NonNull
+    public abstract OdometryConfig onGetOdometryConfig();
 
     /**
      * Called by the ranging stack to create a new {@link SensorFusionSession}.
@@ -165,6 +190,12 @@ public abstract class SensorFusionService extends Service {
 
         @PermissionManuallyEnforced
         @Override
+        public OdometryConfig getOdometryConfig() throws RemoteException {
+            return getService().onGetOdometryConfig();
+        }
+
+        @PermissionManuallyEnforced
+        @Override
         public SensorFusionCapabilities getCapabilities() throws RemoteException {
             return getService().onGetCapabilities();
         }
@@ -191,6 +222,19 @@ public abstract class SensorFusionService extends Service {
                         SensorFusionSession session = mSessions.get(id);
                         if (session != null) {
                             session.start();
+                        }
+                    });
+        }
+
+        @PermissionManuallyEnforced
+        @Override
+        public void onOdometry(ParcelUuid id, Odometry odometry) throws RemoteException {
+            SensorFusionService service = getService();
+            service.mExecutor.execute(
+                    () -> {
+                        SensorFusionSession session = mSessions.get(id);
+                        if (session != null) {
+                            session.onOdometryData(odometry);
                         }
                     });
         }

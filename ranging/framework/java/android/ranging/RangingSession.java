@@ -29,6 +29,7 @@ import android.content.AttributionSource;
 import android.os.CancellationSignal;
 import android.os.IBinder;
 import android.os.RemoteException;
+import android.ranging.RangingSession.Callback.FusionFailedReason;
 import android.ranging.oob.DeviceHandle;
 import android.ranging.oob.OobHandle;
 import android.ranging.oob.OobInitiatorRangingConfig;
@@ -38,6 +39,8 @@ import android.ranging.raw.RawDtTagRangingConfig;
 import android.ranging.raw.RawInitiatorRangingConfig;
 import android.ranging.raw.RawRangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
+import android.ranging.sensorfusion.OdometryConfig;
+import android.ranging.sensorfusion.OdometryProvider;
 import android.ranging.uwb.DlTdoaRangingParams;
 import android.util.Log;
 
@@ -78,6 +81,8 @@ public final class RangingSession implements AutoCloseable {
     private final Map<RangingDevice, android.ranging.oob.TransportHandle> mTransportHandles =
             new ConcurrentHashMap<>();
     private @Nullable Integer mDlTdoaSessionId = null;
+    private @Nullable OdometryProvider mOdometryProvider = null;
+    private boolean mIsPollingForOdometry = false;
     private boolean mClosePending = false;
     private boolean mIsClosed = false;
     private final IBinder.DeathRecipient mDeathRecipient = new IBinder.DeathRecipient() {
@@ -164,6 +169,8 @@ public final class RangingSession implements AutoCloseable {
             assert config.getDtTag().getDlTdoaRangingParams() != null;
             mDlTdoaSessionId = config.getDtTag().getDlTdoaRangingParams().getSessionId();
         }
+        mOdometryProvider =
+                rangingPreference.getSessionConfig().getSensorFusionParams().getOdometryProvider();
         CancellationSignal cancellationSignal = new CancellationSignal();
         cancellationSignal.setOnCancelListener(this::close);
 
@@ -471,6 +478,25 @@ public final class RangingSession implements AutoCloseable {
     }
 
     @Hide
+    public void onOdometryConfigured(@NonNull OdometryConfig config) {
+        mExecutor.execute(
+                () -> {
+                    if (mOdometryProvider == null) {
+                        Log.e(TAG, "Service sent odometry config but no odometry provider exists");
+                        return;
+                    }
+                    mIsPollingForOdometry = true;
+                    mOdometryProvider.onStartPolling(
+                            config, new OdometryProvider.Callback(mSessionHandle, mRangingAdapter));
+                });
+    }
+
+    @Hide
+    public void onSensorFusionFailed(@FusionFailedReason int reason) {
+        mExecutor.execute(() -> mCallback.onSensorFusionFailed(reason));
+    }
+
+    @Hide
     public void onStopped(RangingDevice peer, @RangingManager.RangingTechnology int technology) {
         mExecutor.execute(() -> mCallback.onStopped(peer, technology));
     }
@@ -478,12 +504,19 @@ public final class RangingSession implements AutoCloseable {
     @Hide
     public void onClosed(@Callback.Reason int reason) {
         mIsClosed = true;
-        mExecutor.execute(() -> {
-            mCallback.onClosed(reason);
-            if (mClosePending) {
-                destroyTransportHandles();
-            }
-        });
+        mExecutor.execute(
+                () -> {
+                    if (mOdometryProvider != null) {
+                        if (mIsPollingForOdometry) {
+                            mOdometryProvider.onStopPolling();
+                        }
+                        mOdometryProvider = null;
+                    }
+                    mCallback.onClosed(reason);
+                    if (mClosePending) {
+                        destroyTransportHandles();
+                    }
+                });
     }
 
     @Hide
@@ -637,6 +670,32 @@ public final class RangingSession implements AutoCloseable {
          */
         @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
         default void onDlTdoaRangingRoundIndexesUpdated(@NonNull byte[] rangingRoundIndexes) {}
+
+        @Hide
+        @Retention(RetentionPolicy.SOURCE)
+        @Target({ElementType.TYPE_USE})
+        @IntDef(
+                value = {
+                    FUSION_FAILED_ALGO_NOT_AVAILABLE,
+                })
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        @interface FusionFailedReason {}
+
+        /**
+         * A sensor fusion algorithm that has the configured {@link SensorFusionParams.Capabilities}
+         * is not available on this device.
+         */
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        int FUSION_FAILED_ALGO_NOT_AVAILABLE = 0;
+
+        /**
+         * Called when sensor fusion fails permanently and the session will fall back to standard
+         * ranging.
+         *
+         * <p>This will only be called when the session is configured for sensor fusion.
+         */
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        default void onSensorFusionFailed(@FusionFailedReason int reason) {}
 
         /**
          * Called when ranging has stopped with a particular peer using a particular technology

@@ -48,6 +48,13 @@ public interface SensorFusionSession extends AutoCloseable {
     void onRangingData(@NonNull RangingData data);
 
     /**
+     * Called when new odometry data is available.
+     *
+     * @param odometry the {@link Odometry} data.
+     */
+    void onOdometryData(@NonNull Odometry odometry);
+
+    /**
      * Called when the peer motion state changes.
      *
      * @param motion the new motion state.

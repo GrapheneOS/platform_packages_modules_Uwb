@@ -39,6 +39,7 @@ import android.ranging.raw.RawDtTagRangingConfig;
 import android.ranging.raw.RawInitiatorRangingConfig;
 import android.ranging.raw.RawRangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
+import android.ranging.sensorfusion.Odometry;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
@@ -138,6 +139,12 @@ public class RangingServiceImpl extends IRangingAdapter.Stub {
         enforceRangingPermission();
         mRangingInjector.getRangingServiceManager().updateRangingRoundsDtTag(sessionHandle,
                 rangingRoundIndexes);
+    }
+
+    @Override
+    public void addOdometry(SessionHandle sessionHandle, Odometry odometry) {
+        enforceRangingPermission();
+        // TODO(527088031): Plumb to sensor fusion service
     }
 
     @Override

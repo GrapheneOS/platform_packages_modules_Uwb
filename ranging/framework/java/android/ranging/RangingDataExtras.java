@@ -105,9 +105,8 @@ public final class RangingDataExtras implements Parcelable {
      * Returns the {@link SensorFusionSpecificData} ranging data extras, or {@code null} if not
      * available.
      */
-    @Nullable
-    @SystemApi
     @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @Nullable
     public SensorFusionSpecificData getSensorFusionSpecificData() {
         return mSensorFusionSpecificData;
     }
@@ -198,9 +197,8 @@ public final class RangingDataExtras implements Parcelable {
          * @param sensorFusionSpecificData The sensor fusion ranging data extras.
          * @return This {@link Builder} instance.
          */
-        @NonNull
-        @SystemApi
         @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        @NonNull
         public Builder setSensorFusionSpecificData(
                 @NonNull SensorFusionSpecificData sensorFusionSpecificData) {
             mSensorFusionSpecificData = sensorFusionSpecificData;
