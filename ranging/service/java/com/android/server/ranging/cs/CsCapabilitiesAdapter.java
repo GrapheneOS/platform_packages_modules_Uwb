@@ -22,6 +22,7 @@ import static android.ranging.RangingCapabilities.NOT_SUPPORTED;
 
 import android.annotation.NonNull;
 import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothStatusCodes;
 import android.content.BroadcastReceiver;
@@ -30,6 +31,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.ranging.RangingCapabilities.RangingTechnologyAvailability;
+import android.ranging.RangingDevice;
 import android.ranging.ble.cs.BleCsRangingCapabilities;
 import android.util.Log;
 
@@ -40,8 +42,15 @@ import com.android.server.ranging.CapabilitiesProvider.CapabilitiesAdapter;
 import com.android.server.ranging.CapabilitiesProvider.TechnologyAvailabilityListener;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
+import com.android.server.ranging.blegatt.BleGattUtils;
+import com.android.server.ranging.common.RangingUtils;
+import com.android.server.ranging.oob.packets.BleCsCapabilitiesV1;
+import com.android.server.ranging.oob.packets.BleCsCapabilitiesV4;
+import com.android.server.ranging.oob.packets.Capabilities;
+import com.android.server.ranging.oob.packets.Technology;
 
 import java.util.List;
+import java.util.Map;
 
 public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
 
@@ -56,6 +65,104 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
         return context.getPackageManager()
                 .hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE_CHANNEL_SOUNDING)
                 && injector.isRangingTechnologyEnabled(RangingTechnology.CS);
+    }
+
+    public static Map<Technology, Capabilities> filterPeerCsCapabilities(
+            Map<Technology, Capabilities> peerCapabilities,
+            RangingDevice peer,
+            BluetoothDevice userBluetoothDevice,
+            BluetoothDevice connectedBluetoothDevice,
+            BluetoothManager bluetoothManager,
+            RangingInjector injector) {
+
+        Capabilities csCapabilities = peerCapabilities.get(Technology.BleCs);
+
+        String peripheralAddress = null;
+        if (csCapabilities instanceof BleCsCapabilitiesV4 v4) {
+            peripheralAddress = RangingUtils.macAddressToString(v4.getAddress());
+        } else if (csCapabilities instanceof BleCsCapabilitiesV1 v1) {
+            peripheralAddress = RangingUtils.macAddressToString(v1.getAddress());
+        } else {
+            Log.i(TAG, "Invalid CS capabilities " + csCapabilities.getClass().getName());
+            Log.i(TAG, "Skipping CS capability for peer " + peer);
+            peerCapabilities.remove(Technology.BleCs);
+            return peerCapabilities;
+        }
+
+        BluetoothDevice bondedBluetoothDevice =
+                BleGattUtils.getBondedBluetoothDevice(
+                        userBluetoothDevice != null ? userBluetoothDevice.getAddress() : null,
+                        peripheralAddress,
+                        injector);
+
+        if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+            if (bondedBluetoothDevice == null
+                    && connectedBluetoothDevice != null
+                    && connectedBluetoothDevice.getBondState() == BluetoothDevice.BOND_BONDED) {
+                bondedBluetoothDevice = connectedBluetoothDevice;
+            }
+        }
+
+        boolean isConnected = false;
+        if (bondedBluetoothDevice != null && bluetoothManager != null) {
+            isConnected =
+                    bluetoothManager.getConnectionState(
+                                    bondedBluetoothDevice, android.bluetooth.BluetoothProfile.GATT)
+                            == android.bluetooth.BluetoothProfile.STATE_CONNECTED;
+        }
+
+        if (bondedBluetoothDevice == null) {
+            Log.v(
+                    TAG,
+                    "Skipping "
+                            + Technology.BleCs
+                            + " because no Bluetooth bond exists with peer "
+                            + peer);
+            peerCapabilities.remove(Technology.BleCs);
+        } else if (!isConnected) {
+            Log.v(
+                    TAG,
+                    "Skipping "
+                            + Technology.BleCs
+                            + ", "
+                            + Technology.BleRssi
+                            + " because peer is not GATT connected "
+                            + peer);
+            peerCapabilities.remove(Technology.BleCs);
+            peerCapabilities.remove(Technology.BleRssi);
+        } else {
+            Log.v(TAG, "Filtered CS Capabilities for peer " + peer);
+            Log.v(
+                    TAG,
+                    "Pseudo address: "
+                            + RangingUtils.toAnonymizedMacAddress(
+                                    bondedBluetoothDevice.getAddress()));
+            Log.v(
+                    TAG,
+                    "Identity address: "
+                            + RangingUtils.toAnonymizedMacAddress(
+                                    bondedBluetoothDevice.getIdentityAddress()));
+
+            String address = bondedBluetoothDevice.getAddress();
+            if (csCapabilities instanceof BleCsCapabilitiesV4 v4) {
+                csCapabilities =
+                        new BleCsCapabilitiesV4.Builder()
+                                .setSecurityLevels(v4.getSecurityLevels())
+                                .setAddress(RangingUtils.macAddressToBytes(address))
+                                .setGattServiceUuid(v4.getGattServiceUuid())
+                                .build();
+            } else if (csCapabilities instanceof BleCsCapabilitiesV1 v1) {
+                csCapabilities =
+                        new BleCsCapabilitiesV1.Builder()
+                                .setSecurityLevels(v1.getSecurityLevels())
+                                .setAddress(RangingUtils.macAddressToBytes(address))
+                                .build();
+            }
+            peerCapabilities.put(Technology.BleCs, csCapabilities);
+            // If BleCs is present, remove BleRssi
+            peerCapabilities.remove(Technology.BleRssi);
+        }
+        return peerCapabilities;
     }
 
     @Override

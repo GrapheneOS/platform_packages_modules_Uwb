@@ -21,6 +21,9 @@ import android.bluetooth.BluetoothManager;
 
 import com.android.server.ranging.RangingInjector;
 
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+
 import java.nio.ByteBuffer;
 import java.util.UUID;
 
@@ -38,10 +41,11 @@ public class BleGattUtils {
      * @param injector the ranging injector used to retrieve bonded devices.
      * @return the matched bonded BluetoothDevice, or null if no bond is found.
      */
-    public static BluetoothDevice getBondedBluetoothDevice(
-            String userProvidedAddress,
-            String peripheralProvidedAddress,
-            RangingInjector injector) {
+    public static @Nullable BluetoothDevice getBondedBluetoothDevice(
+            @Nullable String userProvidedAddress,
+            @Nullable String peripheralProvidedAddress,
+            @NonNull RangingInjector injector) {
+
         if (injector == null) {
             return null;
         }

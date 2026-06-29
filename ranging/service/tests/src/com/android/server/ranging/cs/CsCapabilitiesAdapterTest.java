@@ -22,19 +22,27 @@ import static android.ranging.RangingCapabilities.NOT_SUPPORTED;
 
 import static junit.framework.Assert.assertEquals;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothStatusCodes;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.ranging.RangingDevice;
 
 import androidx.test.filters.SmallTest;
 
 import com.android.server.ranging.CapabilitiesProvider;
 import com.android.server.ranging.RangingInjector;
+import com.android.server.ranging.oob.packets.BleCsCapabilitiesV4;
+import com.android.server.ranging.oob.packets.Capabilities;
+import com.android.server.ranging.oob.packets.Technology;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -43,9 +51,19 @@ import org.junit.runners.JUnit4;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+
 @RunWith(JUnit4.class)
 @SmallTest
 public class CsCapabilitiesAdapterTest {
+
+    private static final String MOCK_MAC_ADDRESS = "00:11:22:33:44:55";
+    private static final byte MOCK_SECURITY_LEVEL = (byte) 0;
+    private static final byte[] MOCK_MAC_ADDRESS_BYTES =
+            new byte[] {0, 0x11, 0x22, 0x33, 0x44, 0x55};
+    private static final byte[] MOCK_GATT_SERVICE_UUID = new byte[16];
 
     @Mock
     private Context mMockContext;
@@ -60,6 +78,11 @@ public class CsCapabilitiesAdapterTest {
     private BluetoothManager mMockBluetoothManager;
     @Mock
     private BluetoothAdapter mMockBluetoothAdapter;
+    @Mock
+    private BluetoothDevice mMockBluetoothDevice;
+    @Mock
+    private RangingDevice mMockRangingDevice;
+    private BleCsCapabilitiesV4 mCsCaps;
     private CsCapabilitiesAdapter mAdapter;
 
     @Before
@@ -72,8 +95,17 @@ public class CsCapabilitiesAdapterTest {
         when(mMockContext.getSystemService(BluetoothManager.class)).thenReturn(
                 mMockBluetoothManager);
         when(mMockRangingInjector.isRangingTechnologyEnabled(any())).thenReturn(true);
+        when(mMockRangingInjector.getContext()).thenReturn(mMockContext);
         when(mMockBluetoothAdapter.isDistanceMeasurementSupported()).thenReturn(
                 BluetoothStatusCodes.FEATURE_SUPPORTED);
+        when(mMockBluetoothDevice.getAddress()).thenReturn(MOCK_MAC_ADDRESS);
+        when(mMockBluetoothDevice.getIdentityAddress()).thenReturn(MOCK_MAC_ADDRESS);
+        mCsCaps =
+                new BleCsCapabilitiesV4.Builder()
+                        .setSecurityLevels(MOCK_SECURITY_LEVEL)
+                        .setAddress(MOCK_MAC_ADDRESS_BYTES)
+                        .setGattServiceUuid(MOCK_GATT_SERVICE_UUID)
+                        .build();
         mAdapter = new CsCapabilitiesAdapter(mMockContext, mMockListener, mMockRangingInjector);
     }
 
@@ -102,5 +134,72 @@ public class CsCapabilitiesAdapterTest {
 
         int availability = adapter.getAvailability();
         assertEquals(availability, NOT_SUPPORTED);
+    }
+
+    @Test
+    public void testFilterPeerCsCapabilities_bondedAndConnected() {
+        Map<Technology, Capabilities> peerCapabilities = new HashMap<>();
+        peerCapabilities.put(Technology.BleCs, (Capabilities) mCsCaps);
+        peerCapabilities.put(Technology.BleRssi, (Capabilities) mCsCaps);
+
+        when(mMockBluetoothAdapter.getBondedDevices()).thenReturn(Set.of(mMockBluetoothDevice));
+        when(mMockBluetoothManager.getConnectionState(mMockBluetoothDevice, BluetoothProfile.GATT))
+                .thenReturn(BluetoothProfile.STATE_CONNECTED);
+
+        Map<Technology, Capabilities> result =
+                CsCapabilitiesAdapter.filterPeerCsCapabilities(
+                        peerCapabilities,
+                        mMockRangingDevice,
+                        mMockBluetoothDevice,
+                        null,
+                        mMockBluetoothManager,
+                        mMockRangingInjector);
+
+        assertTrue(result.containsKey(Technology.BleCs));
+        assertFalse(result.containsKey(Technology.BleRssi));
+    }
+
+    @Test
+    public void testFilterPeerCsCapabilities_notBonded() {
+        Map<Technology, Capabilities> peerCapabilities = new HashMap<>();
+        peerCapabilities.put(Technology.BleCs, (Capabilities) mCsCaps);
+        peerCapabilities.put(Technology.BleRssi, (Capabilities) mCsCaps);
+
+        when(mMockBluetoothAdapter.getBondedDevices()).thenReturn(Set.of());
+
+        Map<Technology, Capabilities> result =
+                CsCapabilitiesAdapter.filterPeerCsCapabilities(
+                        peerCapabilities,
+                        mMockRangingDevice,
+                        mMockBluetoothDevice,
+                        null,
+                        mMockBluetoothManager,
+                        mMockRangingInjector);
+
+        assertFalse(result.containsKey(Technology.BleCs));
+        assertTrue(result.containsKey(Technology.BleRssi));
+    }
+
+    @Test
+    public void testFilterPeerCsCapabilities_bondedNotConnected() {
+        Map<Technology, Capabilities> peerCapabilities = new HashMap<>();
+        peerCapabilities.put(Technology.BleCs, (Capabilities) mCsCaps);
+        peerCapabilities.put(Technology.BleRssi, (Capabilities) mCsCaps);
+
+        when(mMockBluetoothAdapter.getBondedDevices()).thenReturn(Set.of(mMockBluetoothDevice));
+        when(mMockBluetoothManager.getConnectionState(mMockBluetoothDevice, BluetoothProfile.GATT))
+                .thenReturn(BluetoothProfile.STATE_DISCONNECTED);
+
+        Map<Technology, Capabilities> result =
+                CsCapabilitiesAdapter.filterPeerCsCapabilities(
+                        peerCapabilities,
+                        mMockRangingDevice,
+                        mMockBluetoothDevice,
+                        null,
+                        mMockBluetoothManager,
+                        mMockRangingInjector);
+
+        assertFalse(result.containsKey(Technology.BleCs));
+        assertFalse(result.containsKey(Technology.BleRssi));
     }
 }
