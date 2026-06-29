@@ -157,6 +157,8 @@ public class RangingManagerTest {
     private final Set<Integer> mSupportedTechnologies = new HashSet<>();
     // Latest capabilities received from the RangingManager.
     private static final AtomicReference<RangingCapabilities> sRangingCapabilities = new AtomicReference<>();
+    private static final byte[] DEVICE_IK = new byte[] {
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
 
     @Before
     public void setup() throws Exception {
@@ -1735,7 +1737,7 @@ public class RangingManagerTest {
         if (capabilities.getSupportedPasnModes().contains(AUTHENTICATED_PASN_MODE)) {
             assertThat(params.getPasnMode()).isEqualTo(AUTHENTICATED_PASN_MODE);
             assertThat(params.getPassword()).isEqualTo("test_password");
-            assertThat(params.getDeviceIk()).isEqualTo(new byte[]{1, 2, 3, 4, 5, 6});
+            assertThat(params.getDeviceIk()).isEqualTo(DEVICE_IK);
         }
 
         assertThat(params.getPreambleType()).isEqualTo(capabilities.getMaxPreamble());
@@ -1769,7 +1771,7 @@ public class RangingManagerTest {
         if (capabilities.getSupportedPasnModes().contains(AUTHENTICATED_PASN_MODE)) {
             paramsBuilder.setPasnMode(AUTHENTICATED_PASN_MODE)
                     .setPassword("test_password")
-                    .setDeviceIk(new byte[]{1, 2, 3, 4, 5, 6});
+                    .setDeviceIk(DEVICE_IK);
         }
 
         if (capabilities.is80211azNtbSupported()) {
