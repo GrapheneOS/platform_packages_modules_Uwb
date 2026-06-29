@@ -263,13 +263,13 @@ public class WifiPdAdapter implements RangingAdapter {
                 @Override
                 public void onRangingFailure(int reason) {
                     Log.e(TAG, "onRangingFailure: " + reason);
-                    closeForReason(convertReason(reason));
+                    closeForReason(convertFailureReason(reason));
                 }
 
                 @Override
                 public void onRangingStopped(int reason) {
                     Log.e(TAG, "onRangingStopped: " + reason);
-                    closeForReason(convertReason(reason));
+                    closeForReason(convertTerminateReason(reason));
                 }
 
                 @Override
@@ -281,7 +281,7 @@ public class WifiPdAdapter implements RangingAdapter {
                     RangingResult result = results.get(0);
                     int status = result.getStatus();
                     if (status != RangingResult.STATUS_SUCCESS) {
-                        closeForReason(convertReason(status));
+                        closeForReason(convertStatus(status));
                         return;
                     }
                     RangingData.Builder rangingDataBuilder = new RangingData.Builder()
@@ -326,10 +326,35 @@ public class WifiPdAdapter implements RangingAdapter {
                 }
             };
 
-    private static @RangingUtils.InternalReason int convertReason(int reason) {
+    private static @RangingUtils.InternalReason int convertFailureReason(int reason) {
         return switch (reason) {
-            case RangingResult.STATUS_FAIL,
-                 RangingResult.STATUS_RESPONDER_DOES_NOT_SUPPORT_IEEE80211MC ->
+            case ContinuousRangingResultCallback.FAILURE_REASON_RTT_NOT_AVAILABLE ->
+                    RangingUtils.InternalReason.UNSUPPORTED;
+            case ContinuousRangingResultCallback.FAILURE_REASON_RTT_BUSY ->
+                    RangingUtils.InternalReason.SYSTEM_POLICY;
+            case ContinuousRangingResultCallback.FAILURE_REASON_RTT_PD_NEGOTIATION_FAILED ->
+                    RangingUtils.InternalReason.INTERNAL_ERROR;
+            default -> RangingUtils.InternalReason.UNKNOWN;
+        };
+    }
+
+    private static @RangingUtils.InternalReason int convertTerminateReason(int reason) {
+        return switch (reason) {
+            case ContinuousRangingResultCallback.TERMINATE_REASON_USER_REQUEST ->
+                    RangingUtils.InternalReason.LOCAL_REQUEST;
+            case ContinuousRangingResultCallback.TERMINATE_REASON_RECEIVED_RTT_TERMINATE ->
+                    RangingUtils.InternalReason.REMOTE_REQUEST;
+            case ContinuousRangingResultCallback.TERMINATE_REASON_ABORT_CONCURRENCY ->
+                    RangingUtils.InternalReason.SYSTEM_POLICY;
+            case ContinuousRangingResultCallback.TERMINATE_REASON_TIMEOUT ->
+                    RangingUtils.InternalReason.NO_PEERS_FOUND;
+            default -> RangingUtils.InternalReason.UNKNOWN;
+        };
+    }
+
+    private static @RangingUtils.InternalReason int convertStatus(int status) {
+        return switch (status) {
+            case RangingResult.STATUS_RESPONDER_DOES_NOT_SUPPORT_IEEE80211MC ->
                     RangingUtils.InternalReason.UNSUPPORTED;
             case RangingResult.STATUS_BUSY_TRY_LATER -> RangingUtils.InternalReason.SYSTEM_POLICY;
             default -> RangingUtils.InternalReason.UNKNOWN;
