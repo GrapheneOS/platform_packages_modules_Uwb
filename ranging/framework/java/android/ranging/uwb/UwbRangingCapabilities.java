@@ -19,6 +19,7 @@ package android.ranging.uwb;
 import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
+import android.annotation.Nullable;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.ranging.DataNotificationConfig.NotificationConfigType;
@@ -47,6 +48,7 @@ import java.util.List;
 @FlaggedApi(Flags.FLAG_RANGING_STACK_ENABLED)
 public final class UwbRangingCapabilities implements Parcelable, TechnologyCapabilities {
 
+
     private final boolean mSupportsDistance;
     private final boolean mSupportsAzimuthalAngle;
     private final boolean mSupportsElevationAngle;
@@ -63,6 +65,7 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
     private final boolean mSupportsDlTdoa;
     private final List<Integer> mSupportedAntennaModes;
     private final boolean mSupportsDlTdoaRangingIndexesUpdate;
+    private final Uwb4abCapabilities mUwb4abCapabilities;
 
     private UwbRangingCapabilities(Builder builder) {
         mSupportsDistance = builder.mSupportsDistance;
@@ -81,6 +84,7 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
         mSupportsDlTdoa = builder.mSupportsDlTdoa;
         mSupportedAntennaModes = builder.mSupportedAntennaModes;
         mSupportsDlTdoaRangingIndexesUpdate = builder.mSupportsDlTdoaRangingIndexesUpdate;
+        mUwb4abCapabilities = builder.mUwb4abCapabilities;
     }
 
     private UwbRangingCapabilities(Parcel in) {
@@ -107,6 +111,9 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
         mSupportedAntennaModes = new ArrayList<>();
         in.readList(mSupportedAntennaModes, Integer.class.getClassLoader(), Integer.class);
         mSupportsDlTdoaRangingIndexesUpdate = in.readBoolean();
+        mUwb4abCapabilities =
+                in.readParcelable(
+                        Uwb4abCapabilities.class.getClassLoader(), Uwb4abCapabilities.class);
     }
 
     @NonNull
@@ -297,6 +304,27 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
         return mSupportsDlTdoaRangingIndexesUpdate;
     }
 
+    /**
+     * Returns whether 15.4abNbMms Narrow-Band Assisted (NBA) ranging is supported.
+     *
+     * @return true if 4abNbMms is supported.
+     */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public boolean is4abNbMmsSupported() {
+        return mUwb4abCapabilities != null;
+    }
+
+    /**
+     * Gets the 15.4abNbMms capabilities.
+     *
+     * @return the {@link Uwb4abCapabilities} or null if not supported.
+     */
+    @Nullable
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public Uwb4abCapabilities getUwb4abCapabilities() {
+        return mUwb4abCapabilities;
+    }
+
     @Hide
     @Override
     public int describeContents() {
@@ -321,6 +349,7 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
         dest.writeBoolean(mSupportsDlTdoa);
         dest.writeList(mSupportedAntennaModes);
         dest.writeBoolean(mSupportsDlTdoaRangingIndexesUpdate);
+        dest.writeParcelable(mUwb4abCapabilities, flags);
     }
 
     /**
@@ -344,6 +373,7 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
         private boolean mSupportsDlTdoa = false;
         private List<Integer> mSupportedAntennaModes;
         private boolean mSupportsDlTdoaRangingIndexesUpdate = false;
+        private Uwb4abCapabilities mUwb4abCapabilities = null;
 
         /**
          * Sets supports distance.
@@ -548,6 +578,19 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
         }
 
         /**
+         * Sets the 15.4abNbMms capabilities.
+         *
+         * @param uwb4abCapabilities 4abNbMms capabilities.
+         * @return this builder instance for method chaining.
+         */
+        @NonNull
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        public Builder setUwb4abCapabilities(@Nullable Uwb4abCapabilities uwb4abCapabilities) {
+            this.mUwb4abCapabilities = uwb4abCapabilities;
+            return this;
+        }
+
+        /**
          * Build uwb ranging capabilities.
          *
          * @return the uwb ranging capabilities
@@ -593,6 +636,8 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
                 + mSupportedAntennaModes
                 + ", mSupportsDlTdoaRangingIndexesUpdate="
                 + mSupportsDlTdoaRangingIndexesUpdate
+                + ", mUwb4abCapabilities="
+                + mUwb4abCapabilities
                 + " }";
     }
 }

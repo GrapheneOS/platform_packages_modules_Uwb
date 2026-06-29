@@ -34,6 +34,7 @@ import android.ranging.uwb.UwbComplexChannel;
 import android.ranging.uwb.UwbRangingParams;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.android.ranging.uwb.backend.internal.RangingParameters;
 import com.android.ranging.uwb.backend.internal.UwbRangeDataNtfConfig;
@@ -62,17 +63,19 @@ public class UwbConfig implements TechnologyConfig {
     private final UwbRangingParams mParameters;
     private final int mDeviceRole;
     private final ImmutableBiMap<RangingDevice, UwbAddress> mPeerAddresses;
+    @Nullable private final Uwb4abParameters mUwb4abParameters;
 
     private UwbConfig(Builder builder) {
         mParameters = builder.mParameters;
         mSessionConfig = builder.mSessionConfig;
         mDeviceRole = builder.mDeviceRole;
         mPeerAddresses = builder.mPeerAddresses.get();
+        mUwb4abParameters = builder.mUwb4abParameters;
     }
 
     @Override
     public @NonNull RangingTechnology getTechnology() {
-        return RangingTechnology.UWB;
+        return mUwb4abParameters != null ? RangingTechnology.UWB_4AB_NB_MMS : RangingTechnology.UWB;
     }
 
     @Override
@@ -158,11 +161,18 @@ public class UwbConfig implements TechnologyConfig {
                 (int) mParameters.getSlotDuration(),
                 // RangingParameters has isAoaDisabled field, Inverting here.
                 !mSessionConfig.isAngleOfArrivalNeeded(),
-                new UwbRangeLimitsConfig.Builder().setRangeMaxNumberOfMeasurements(
-                        mSessionConfig.getRangingMeasurementsLimit()
-                ).build(),
-                (int) mSessionConfig.getAntennaMode()
-        );
+                new UwbRangeLimitsConfig.Builder()
+                        .setRangeMaxNumberOfMeasurements(
+                                mSessionConfig.getRangingMeasurementsLimit())
+                        .build(),
+                (int) mSessionConfig.getAntennaMode(),
+                mUwb4abParameters != null
+                        ? new com.android.ranging.uwb.backend.internal.Uwb4abParameters.Builder()
+                                .setNbChannel(mUwb4abParameters.getNbChannel())
+                                .setRangingMode(mUwb4abParameters.getRangingMode())
+                                .setPhyParameterSet(mUwb4abParameters.getPhyParameterSet())
+                                .build()
+                        : null);
     }
 
     public static @NonNull UwbRangeDataNtfConfig toBackend(
@@ -200,6 +210,8 @@ public class UwbConfig implements TechnologyConfig {
         private int mDeviceRole = DEVICE_ROLE_RESPONDER;
         private boolean mIsAoaNeeded = false;
 
+        @Nullable private Uwb4abParameters mUwb4abParameters = null;
+
         public Builder(@NonNull UwbRangingParams parameters) {
             mParameters = parameters;
         }
@@ -222,6 +234,12 @@ public class UwbConfig implements TechnologyConfig {
 
         public Builder setSessionConfig(SessionConfig sessionConfig) {
             mSessionConfig = sessionConfig;
+            return this;
+        }
+
+        /** Sets the 4abNbMms parameters. */
+        public Builder set4abParameters(@Nullable Uwb4abParameters uwb4abParameters) {
+            mUwb4abParameters = uwb4abParameters;
             return this;
         }
     }

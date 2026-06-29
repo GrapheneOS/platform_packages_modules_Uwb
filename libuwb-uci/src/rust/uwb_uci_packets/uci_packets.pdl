@@ -177,6 +177,7 @@ enum StatusCode : 8 {
         UCI_STATUS_ERROR_CCC_LIFECYCLE = 0x51,
         UCI_STATUS_ERROR_STOPPED_DUE_TO_OTHER_SESSION_CONFLICT = 0x52,
         UCI_STATUS_REGULATION_UWB_OFF = 0x53,
+        UCI_STATUS_4AB_NB_SYNC_FAILED = 0x54,
     },
 
     // For internal usage, we will use 0xFF as default.
@@ -538,6 +539,7 @@ enum MulticastUpdateStatusCode : 8 {
 enum MacAddressIndicator : 8 {
     SHORT_ADDRESS = 0x00,
     EXTENDED_ADDRESS = 0x01,
+    RPA_ADDRESS = 0x02,
 }
 
 enum SessionType: 8 {
@@ -1351,6 +1353,7 @@ enum RangingMeasurementType : 8 {
     DL_TDOA = 0x02,
     OWR_AOA = 0x03,
     DL_TDOA_V2 = 0x06,
+    UWB_4AB_NB_MMS = 0x0A,
 }
 
 packet SessionInfoNtf : SessionControlNotification (opcode = 0x0) { // SESSION_INFO
@@ -1442,6 +1445,19 @@ packet ExtendedMacOwrAoaSessionInfoNtf : SessionInfoNtf (ranging_measurement_typ
 test ExtendedMacOwrAoaSessionInfoNtf {
     "\x62\x00\x00\x19\x00\x00\x00\x00\x02\x03\x04\x05\x06\x07\x08\x00\x0a\x01\x01\x01\x03\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00",
     "\x62\x00\x00\x2c\x00\x00\x00\x00\x02\x03\x04\x05\x06\x07\x08\x00\x0a\x01\x01\x01\x03\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x01\xaa\xbb\xcc\xdd\x01\x02\x03\x04\x00\x00\x01\x01\x00\x03\x04\x60\x05\x06\x50",
+}
+
+struct RpaAddress4abNbMmsRangingMeasurement {
+    rpa_hash: 24,
+    status: StatusCode,
+    distance: 32,
+    rssi: 8,
+}
+
+packet RpaMac4abNbMmsSessionInfoNtf : SessionInfoNtf (ranging_measurement_type = UWB_4AB_NB_MMS, mac_address_indicator = RPA_ADDRESS) {
+    _count_(uwb_4ab_nb_mms_ranging_measurements) : 8,
+    uwb_4ab_nb_mms_ranging_measurements : RpaAddress4abNbMmsRangingMeasurement[],
+    vendor_data: 8[],
 }
 
 packet SessionStopCmd : SessionControlCommand (opcode = 0x1) { // SESSION_STOP

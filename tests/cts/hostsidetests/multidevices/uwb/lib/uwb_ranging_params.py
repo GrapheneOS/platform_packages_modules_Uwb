@@ -121,6 +121,22 @@ class FiraParamEnums:
   PRF_MODE_HPRF = 1
   PRF_MODE_HPRF_HIGH_DATA_RATE = 2
 
+  # 4ab Ranging Mode
+  FOUR_AB_RANGING_MODE_DISABLED = 0
+  FOUR_AB_RANGING_MODE_RANGING_ONLY = 1
+  FOUR_AB_RANGING_MODE_DATA_TRANSFER_ONLY = 2
+  FOUR_AB_RANGING_MODE_RANGING_AND_DATA_TRANSFER = 3
+
+  # 4ab PHY Parameter Set
+  FOUR_AB_PHY_PARAMETER_SET_0 = 0
+  FOUR_AB_PHY_PARAMETER_SET_1 = 1
+  FOUR_AB_PHY_PARAMETER_SET_2 = 2
+  FOUR_AB_PHY_PARAMETER_SET_3 = 3
+  FOUR_AB_PHY_PARAMETER_SET_4 = 4
+  FOUR_AB_PHY_PARAMETER_SET_5 = 5
+  FOUR_AB_PHY_PARAMETER_SET_6 = 6
+  FOUR_AB_PHY_PARAMETER_SET_7 = 7
+
   # Max Sdu size value
   SDU_SIZE_64_BYTES = 0
   SDU_SIZE_128_BYTES = 1
@@ -392,6 +408,21 @@ class UwbRangingParams():
   min_cap_size: Optional[int] = None
   max_cap_size: Optional[int] = None
   prf_mode: Optional[int] = None
+  four_ab_num_fragments: Optional[int] = None
+  four_ab_nb_channel: Optional[int] = None
+  four_ab_cca_mode: Optional[bool] = None
+  four_ab_cca_duration: Optional[int] = None
+  four_ab_ranging_mode: Optional[int] = None
+  four_ab_phy_parameter_set: Optional[int] = None
+  four_ab_rp_slot_nb: Optional[int] = None
+  four_ab_rsf_code_idx: Optional[int] = None
+  four_ab_rsf_zeros: Optional[int] = None
+  four_ab_msr: Optional[int] = None
+  four_ab_rif_length: Optional[int] = None
+  four_ab_report_mode: Optional[int] = None
+  four_ab_device_irk: Optional[List[int]] = None
+  four_ab_dst_irk: Optional[List[int]] = None
+  four_ab_dst_rpa_prand: Optional[List[int]] = None
 
   def to_dict(self) -> Dict[str, Any]:
     """Returns UWB ranging parameters in dictionary for sl4a.
@@ -447,6 +478,36 @@ class UwbRangingParams():
       dict["maxCapSize"] = self.max_cap_size
     if self.prf_mode is not None:
       dict["prfMode"] = self.prf_mode
+    if self.four_ab_num_fragments is not None:
+      dict["fourAbNumFragments"] = self.four_ab_num_fragments
+    if self.four_ab_nb_channel is not None:
+      dict["fourAbNbChannel"] = self.four_ab_nb_channel
+    if self.four_ab_cca_mode is not None:
+      dict["fourAbCcaMode"] = self.four_ab_cca_mode
+    if self.four_ab_cca_duration is not None:
+      dict["fourAbCcaDuration"] = self.four_ab_cca_duration
+    if self.four_ab_ranging_mode is not None:
+      dict["fourAbRangingMode"] = self.four_ab_ranging_mode
+    if self.four_ab_phy_parameter_set is not None:
+      dict["fourAbPhyParameterSet"] = self.four_ab_phy_parameter_set
+    if self.four_ab_rp_slot_nb is not None:
+      dict["fourAbRpSlotNb"] = self.four_ab_rp_slot_nb
+    if self.four_ab_rsf_code_idx is not None:
+      dict["fourAbRsfCodeIdx"] = self.four_ab_rsf_code_idx
+    if self.four_ab_rsf_zeros is not None:
+      dict["fourAbRsfZeros"] = self.four_ab_rsf_zeros
+    if self.four_ab_msr is not None:
+      dict["fourAbMsr"] = self.four_ab_msr
+    if self.four_ab_rif_length is not None:
+      dict["fourAbRifLength"] = self.four_ab_rif_length
+    if self.four_ab_report_mode is not None:
+      dict["fourAbReportMode"] = self.four_ab_report_mode
+    if self.four_ab_device_irk is not None:
+      dict["fourAbDeviceIrk"] = self.four_ab_device_irk
+    if self.four_ab_dst_irk is not None:
+      dict["fourAbDstIrk"] = self.four_ab_dst_irk
+    if self.four_ab_dst_rpa_prand is not None:
+      dict["fourAbDstRpaPrand"] = self.four_ab_dst_rpa_prand
     return dict
 
   def update(self, **kwargs: Any):

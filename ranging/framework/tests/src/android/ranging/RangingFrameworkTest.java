@@ -77,6 +77,7 @@ import org.mockito.MockitoAnnotations;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 
@@ -530,6 +531,39 @@ public class RangingFrameworkTest {
         } catch (Exception e) {
             fail("Unexpected exception: " + e);
         }
+    }
+
+    @Test
+    public void testUwb4abNbMmsCapabilities() {
+        UwbRangingCapabilities caps =
+                new UwbRangingCapabilities.Builder()
+                        .setMinRangingInterval(Duration.ofMillis(200))
+                        .setSupportedChannels(List.of(9))
+                        .setSupportedNtfConfigs(List.of(1))
+                        .setSupportedConfigIds(List.of(1))
+                        .setSupportedSlotDurations(List.of(2000))
+                        .setSupportedRangingUpdateRates(List.of(1))
+                        .setSupportedPreambleIndexes(List.of(9))
+                        .setSupportedAntennaModes(List.of(1))
+                        .setCountryCode("US")
+                        .setUwb4abCapabilities(
+                                new android.ranging.uwb.Uwb4abCapabilities.Builder()
+                                        .setSupported4abNbMmsRangingModes(List.of(1, 2))
+                                        .setSupported4abNbMmsPhyParameterSets(List.of(3, 4))
+                                        .build())
+                        .build();
+
+        android.os.Parcel parcel = android.os.Parcel.obtain();
+        caps.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+
+        UwbRangingCapabilities fromParcel = UwbRangingCapabilities.CREATOR.createFromParcel(parcel);
+        assertThat(fromParcel.is4abNbMmsSupported()).isTrue();
+        assertThat(fromParcel.getUwb4abCapabilities().getSupported4abNbMmsRangingModes())
+                .containsExactly(1, 2);
+        assertThat(fromParcel.getUwb4abCapabilities().getSupported4abNbMmsPhyParameterSets())
+                .containsExactly(3, 4);
+        parcel.recycle();
     }
 
     private static Executor getExecutor() {

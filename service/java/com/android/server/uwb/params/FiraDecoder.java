@@ -87,6 +87,9 @@ import static com.android.server.uwb.config.CapabilityParam.SP3;
 import static com.android.server.uwb.config.CapabilityParam.SS_TWR_DEFERRED;
 import static com.android.server.uwb.config.CapabilityParam.SS_TWR_NON_DEFERRED;
 import static com.android.server.uwb.config.CapabilityParam.STATIC_STS;
+import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_4AB_MMS_FEATURES;
+import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_4AB_NB_MMS_PHY_PARAMETER_SETS;
+import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_4AB_NB_MMS_RANGING_COMBINATIONS;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_AOA_RESULT_REQ_INTERLEAVING;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_AOA_VER_1_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_AOA_VER_2_0;
@@ -141,14 +144,15 @@ import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_SESSION_KE
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_STS_CONFIG_VER_1_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_STS_CONFIG_VER_2_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_SUSPEND_RANGING_VER_2_0;
+import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_UCI_MIN_SLOT_DURATION_RSTU_VER_3_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_UWB_INITIATION_TIME_VER_1_0;
 import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_UWB_INITIATION_TIME_VER_2_0;
 import static com.android.server.uwb.config.CapabilityParam.TIME_SCHEDULED_RANGING;
-import static com.android.server.uwb.config.CapabilityParam.SUPPORTED_UCI_MIN_SLOT_DURATION_RSTU_VER_3_0;
 import static com.android.server.uwb.config.CapabilityParam.UNICAST;
 import static com.android.server.uwb.config.CapabilityParam.UT_ANCHOR;
 import static com.android.server.uwb.config.CapabilityParam.UT_SYNCHRONIZATION_ANCHOR;
 import static com.android.server.uwb.config.CapabilityParam.UT_TAG;
+import static com.android.server.uwb.config.CapabilityParam.UWB_4AB_NB_MMS_SS_TWR;
 import static com.android.server.uwb.config.CapabilityParam.UWB_INITIATION_TIME;
 
 import android.util.Log;
@@ -546,6 +550,9 @@ public class FiraDecoder extends TlvDecoder {
             }
             if (isBitSet(rangingMethodUci[1], ALIRO_DS_TWR_DEFERRED)) {
                 rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_ALIRO_DS_TWR_DEFERRED_SUPPORT);
+            }
+            if (isBitSet(rangingMethodUci[1], UWB_4AB_NB_MMS_SS_TWR)) {
+                rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_4AB_NB_MMS_SS_TWR_SUPPORT);
             }
             builder.setRangingRoundCapabilities(rangingRoundFlag);
 
@@ -954,6 +961,46 @@ public class FiraDecoder extends TlvDecoder {
         } catch (IllegalArgumentException e) {
             Log.w(TAG, "SUPPORTED_RANGE_DATA_NTF_CONFIG not found.");
         }
+        try {
+            byte features = tlvs.getByte(SUPPORTED_4AB_MMS_FEATURES);
+            builder.set4abNbMmsSupported((features & 0x01) != 0);
+        } catch (IllegalArgumentException e) {
+            Log.w(TAG, "SUPPORTED_4AB_MMS_FEATURES not found.");
+        }
+
+        try {
+            byte[] rangingModes = tlvs.getByteArray(SUPPORTED_4AB_NB_MMS_RANGING_COMBINATIONS);
+            List<Integer> modesList = new ArrayList<>();
+            if (rangingModes.length > 0) {
+                byte rangingModesByte = rangingModes[0];
+                if ((rangingModesByte & 0x01) != 0) {
+                    modesList.add(0); // Interleaved
+                }
+                if ((rangingModesByte & 0x02) != 0) {
+                    modesList.add(1); // Non-Interleaved
+                }
+            }
+            builder.setSupported4abNbMmsRangingModes(modesList);
+        } catch (IllegalArgumentException e) {
+            Log.w(TAG, "SUPPORTED_4AB_NB_MMS_RANGING_COMBINATIONS not found.");
+        }
+
+        try {
+            byte[] phySets = tlvs.getByteArray(SUPPORTED_4AB_NB_MMS_PHY_PARAMETER_SETS);
+            List<Integer> phySetsList = new ArrayList<>();
+            if (phySets.length > 0) {
+                byte phySetsByte = phySets[0];
+                for (int i = 0; i < 8; i++) {
+                    if ((phySetsByte & (1 << i)) != 0) {
+                        phySetsList.add(i + 1);
+                    }
+                }
+            }
+            builder.setSupported4abNbMmsPhyParameterSets(phySetsList);
+        } catch (IllegalArgumentException e) {
+            Log.w(TAG, "SUPPORTED_4AB_NB_MMS_PHY_PARAMETER_SETS not found.");
+        }
+
         return builder.build();
     }
 }

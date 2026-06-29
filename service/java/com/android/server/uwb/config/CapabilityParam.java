@@ -151,6 +151,7 @@ public class CapabilityParam {
     public static final int ADS_TWR = 0x01; // First bit of 2nd byte of Ranging Method
     public static final int DATA_TRANSFER = 0x02;
     public static final int ALIRO_DS_TWR_DEFERRED = 0x08;
+    public static final int UWB_4AB_NB_MMS_SS_TWR = 0x10;
 
     public static final int STATIC_STS = 0x1;
     public static final int DYNAMIC_STS = 0x2;
@@ -303,4 +304,9 @@ public class CapabilityParam {
     // Aliro specific
     public static final int ALIRO_SUPPORTED_MAC_MODES = 0xAC;
     public static final int ALIRO_SUPPORTED_PROTOCOL_VERSION = 0xAD;
+
+    // 4ab specific
+    public static final int SUPPORTED_4AB_NB_MMS_PHY_PARAMETER_SETS = 0xEC;
+    public static final int SUPPORTED_4AB_NB_MMS_RANGING_COMBINATIONS = 0xED;
+    public static final int SUPPORTED_4AB_MMS_FEATURES = 0xEE;
 }

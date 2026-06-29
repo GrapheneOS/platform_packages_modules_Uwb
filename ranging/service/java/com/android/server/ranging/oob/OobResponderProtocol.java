@@ -80,6 +80,8 @@ import com.android.server.ranging.oob.packets.OobMessage;
 import com.android.server.ranging.oob.packets.PreambleType;
 import com.android.server.ranging.oob.packets.TechnologySet;
 import com.android.server.ranging.oob.packets.TechnologyTransitioning;
+import com.android.server.ranging.oob.packets.Uwb4abNbMmsCapabilities;
+import com.android.server.ranging.oob.packets.Uwb4abNbMmsConfiguration;
 import com.android.server.ranging.oob.packets.UwbCapabilities;
 import com.android.server.ranging.oob.packets.UwbConfiguration;
 import com.android.server.ranging.oob.packets.UwbDeviceRole;
@@ -102,6 +104,7 @@ import com.google.common.collect.ImmutableSet;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 public class OobResponderProtocol {
@@ -155,6 +158,40 @@ public class OobResponderProtocol {
                     .setRoles((byte) (Byte.toUnsignedInt(UwbDeviceRole.Initiator.toByte())
                             | Byte.toUnsignedInt(UwbDeviceRole.Responder.toByte())))
                     .build());
+        }
+
+        if (request.getRequestedTechnologies().getUwb4abNbMms() && uwb != null) {
+            supported.setUwb4abNbMms(true);
+            List<Integer> uwb4abModes =
+                    uwb.getUwb4abCapabilities() != null
+                            ? uwb.getUwb4abCapabilities().getSupported4abNbMmsRangingModes()
+                            : List.of();
+            List<Integer> uwb4abPhy =
+                    uwb.getUwb4abCapabilities() != null
+                            ? uwb.getUwb4abCapabilities().getSupported4abNbMmsPhyParameterSets()
+                            : List.of();
+            capabilities.add(
+                    new Uwb4abNbMmsCapabilities.Builder()
+                            .setAddress(mLocalUwbAddress.getAddressBytes())
+                            .setChannels(bitset(uwb.getSupportedChannels()))
+                            .setPreambleIndexes(
+                                    bitset(uwb.getSupportedPreambleIndexes(), i -> i - 1))
+                            .setConfigIds(bitset(uwb.getSupportedConfigIds()))
+                            .setMinInterval((short) uwb.getMinimumRangingInterval().toMillis())
+                            .setMinSlotDuration(
+                                    uwb.getSupportedSlotDurations().stream()
+                                            .min(Integer::compare)
+                                            .get()
+                                            .byteValue())
+                            .setRoles(
+                                    (byte)
+                                            (Byte.toUnsignedInt(UwbDeviceRole.Initiator.toByte())
+                                                    | Byte.toUnsignedInt(
+                                                            UwbDeviceRole.Responder.toByte())))
+                            .setSupported4abNbMmsRangingModes((byte) bitset(uwb4abModes))
+                            .setSupported4abNbMmsPhyParameterSets((byte) bitset(uwb4abPhy))
+                            .setSupported4abNbMmsNbChannelsMask(-1)
+                            .build());
         }
 
         BleCsRangingCapabilities cs = myCapabilities.getCsCapabilities();
@@ -332,6 +369,49 @@ public class OobResponderProtocol {
                                 UwbAddress.fromBytes(uwb.getAddress())))
                         .setDeviceRole(uwbDeviceRole(uwb.getDeviceRole()))
                         .build());
+                case Uwb4abNbMmsConfiguration uwb -> {
+                    UwbComplexChannel complexChannel =
+                            new UwbComplexChannel.Builder()
+                                    .setChannel(Byte.toUnsignedInt(uwb.getChannel()))
+                                    .setPreambleIndex(Byte.toUnsignedInt(uwb.getPreambleIndex()))
+                                    .build();
+                    UwbRangingParams rangingParams =
+                            new UwbRangingParams.Builder(
+                                            uwb.getSessionId(),
+                                            Byte.toUnsignedInt(uwb.getConfigId()),
+                                            mLocalUwbAddress,
+                                            UwbAddress.fromBytes(uwb.getAddress()))
+                                    .setSessionKeyInfo(uwb.getSessionKey())
+                                    .setComplexChannel(complexChannel)
+                                    .setRangingUpdateRate(
+                                            getUpdateRateFromIntervalMs(
+                                                    Short.toUnsignedInt(uwb.getInterval()),
+                                                    Byte.toUnsignedInt(uwb.getConfigId())))
+                                    .setSlotDuration(Byte.toUnsignedInt(uwb.getSlotDuration()))
+                                    .build();
+                    UwbConfig uwbConfig =
+                            new UwbConfig.Builder(rangingParams)
+                                    .setPeerAddresses(
+                                            ImmutableBiMap.of(
+                                                    handle.getRangingDevice(),
+                                                    UwbAddress.fromBytes(uwb.getAddress())))
+                                    .setDeviceRole(uwbDeviceRole(uwb.getDeviceRole()))
+                                    .set4abParameters(
+                                            new com.android.server.ranging.uwb.Uwb4abParameters
+                                                            .Builder()
+                                                    .setNbChannel(
+                                                            Byte.toUnsignedInt(
+                                                                    uwb.getSelectedNbChannel()))
+                                                    .setRangingMode(
+                                                            Byte.toUnsignedInt(
+                                                                    uwb.getRangingMode()))
+                                                    .setPhyParameterSet(
+                                                            Byte.toUnsignedInt(
+                                                                    uwb.getPhyParameterSet()))
+                                                    .build())
+                                    .build();
+                    configsBuilder.add(uwbConfig);
+                }
                 case BleCsConfiguration unused ->
                     // BLE CS does not need to be configured on responder.
                     configsBuilder.add(new EmptyTechnologyConfig(

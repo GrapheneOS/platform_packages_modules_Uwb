@@ -90,6 +90,7 @@ public class UwbAdapter implements RangingAdapter {
     private static final String TAG = UwbAdapter.class.getSimpleName();
     private static final int DL_TDOA_BG_TIMEOUT_MILLIS = 120_000;
     private final Context mContext;
+    private final RangingTechnology mTechnology;
     private final RangingInjector mRangingInjector;
     private final com.android.ranging.uwb.backend.internal.RangingDevice mUwbClient;
     private final ListeningExecutorService mExecutorService;
@@ -123,10 +124,26 @@ public class UwbAdapter implements RangingAdapter {
             AttributionSource attributionSource,
             @NonNull ListeningExecutorService executor,
             @NonNull Object lock,
-            @RangingPreference.DeviceRole int role
-    ) {
-        this(context, injector, attributionSource, executor, lock,
-                getBackendDevice(context, executor, role));
+            @RangingPreference.DeviceRole int role) {
+        this(context, injector, attributionSource, executor, lock, role, RangingTechnology.UWB);
+    }
+
+    public UwbAdapter(
+            @NonNull Context context,
+            RangingInjector injector,
+            AttributionSource attributionSource,
+            @NonNull ListeningExecutorService executor,
+            @NonNull Object lock,
+            @RangingPreference.DeviceRole int role,
+            RangingTechnology technology) {
+        this(
+                context,
+                injector,
+                attributionSource,
+                executor,
+                lock,
+                getBackendDevice(context, executor, role),
+                technology);
     }
 
     private static com.android.ranging.uwb.backend.internal.RangingDevice getBackendDevice(
@@ -145,7 +162,6 @@ public class UwbAdapter implements RangingAdapter {
         }
     }
 
-    /** Injectable constructor for testing. */
     @VisibleForTesting
     public UwbAdapter(
             @NonNull Context context,
@@ -155,10 +171,31 @@ public class UwbAdapter implements RangingAdapter {
             @NonNull Object lock,
             @NonNull com.android.ranging.uwb.backend.internal.RangingDevice uwbClient
     ) {
-        if (!RangingTechnology.UWB.isSupported(context, injector)) {
-            throw new IllegalArgumentException("UWB system feature not found.");
+        this(
+                context,
+                injector,
+                attributionSource,
+                executor,
+                lock,
+                uwbClient,
+                RangingTechnology.UWB);
+    }
+
+    /** Injectable constructor for testing. */
+    @VisibleForTesting
+    public UwbAdapter(
+            @NonNull Context context,
+            RangingInjector injector,
+            AttributionSource attributionSource,
+            @NonNull ListeningExecutorService executor,
+            @NonNull Object lock,
+            @NonNull com.android.ranging.uwb.backend.internal.RangingDevice uwbClient,
+            RangingTechnology technology) {
+        if (!technology.isSupported(context, injector)) {
+            throw new IllegalArgumentException(technology.name() + " system feature not found.");
         }
         mContext = context;
+        mTechnology = technology;
         mRangingInjector = injector;
         mStateMachine = new StateMachine<>(State.STOPPED, lock);
         mLock = lock;
@@ -189,7 +226,7 @@ public class UwbAdapter implements RangingAdapter {
 
     @Override
     public @NonNull RangingTechnology getTechnology() {
-        return RangingTechnology.UWB;
+        return mTechnology;
     }
 
     /**
@@ -484,11 +521,13 @@ public class UwbAdapter implements RangingAdapter {
 
         @Override
         public void onRangingResult(UwbDevice peer, RangingPosition position) {
-            RangingData.Builder dataBuilder = new RangingData.Builder()
-                    .setRangingTechnology((int) RangingTechnology.UWB.getValue())
-                    .setDistance(convertMeasurement(position.getDistance()))
-                    .setTimestampMillis(RangingUtils.convertNanosToMillis(
-                            position.getElapsedRealtimeNanos()));
+            RangingData.Builder dataBuilder =
+                    new RangingData.Builder()
+                            .setRangingTechnology((int) mTechnology.getValue())
+                            .setDistance(convertMeasurement(position.getDistance()))
+                            .setTimestampMillis(
+                                    RangingUtils.convertNanosToMillis(
+                                            position.getElapsedRealtimeNanos()));
 
             if (position.getAzimuth() != null) {
                 dataBuilder.setAzimuth(convertMeasurement(position.getAzimuth()));

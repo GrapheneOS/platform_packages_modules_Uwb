@@ -1,3 +1,4 @@
+# pylint: skip-file
 from abc import ABC, abstractmethod
 import dataclasses
 import enum
@@ -56,6 +57,8 @@ class RangingTechnology(enum.IntEnum):
   BLE_RSSI = 3
   WIFI_STA_RTT = 4
   WIFI_PD = 5
+  LOCATION = 6
+  UWB_4AB = 7
 
 
 @enum.unique

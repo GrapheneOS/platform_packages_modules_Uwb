@@ -40,7 +40,6 @@ import java.lang.annotation.Target;
 import java.util.Objects;
 import java.util.concurrent.Executor;
 
-
 /**
  * This class provides a way to perform ranging operations such as querying the
  * device's capabilities and determining the distance and angle between the local device and a
@@ -64,22 +63,22 @@ public final class RangingManager {
 
     private final RangingSessionManager mRangingSessionManager;
 
-    /**
-     * The interface Ranging technology.
-     */
+    /** The interface Ranging technology. */
     @Hide
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.TYPE_USE})
     @IntDef({
-            UWB,
-            BLE_CS,
-            WIFI_NAN_RTT,
-            BLE_RSSI,
-            WIFI_STA_RTT,
-            WIFI_PD,
-            LOCATION,
+        UWB,
+        BLE_CS,
+        WIFI_NAN_RTT,
+        BLE_RSSI,
+        WIFI_STA_RTT,
+        WIFI_PD,
+        LOCATION,
+        UWB_4AB_NB_MMS,
     })
     public @interface RangingTechnology {}
+
     /**
      * Ultra-Wideband (UWB) technology.
      */
@@ -122,6 +121,10 @@ public final class RangingManager {
      */
     @FlaggedApi(Flags.FLAG_RANGING_LOCATION_ENABLED)
     public static final int LOCATION = 6;
+
+    /** IEEE 802.15.4abNbMms Narrow-Band Assisted UWB technology. */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public static final int UWB_4AB_NB_MMS = 7;
 
     @Hide
     public RangingManager(@NonNull Context context, @NonNull IRangingAdapter adapter) {

@@ -1317,6 +1317,37 @@ public class UwbManagerTest {
 
     @Test
     @CddTest(requirements = {"7.3.13/C-1-1,C-1-2,C-1-5"})
+    @RequiresFlagsEnabled(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public void testFira4abRangingSession() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastV());
+        FiraSpecificationParams specs = getFiraSpecificationParams();
+        assumeTrue(specs.is4abNbMmsSupported());
+
+        List<Integer> modes = specs.getSupported4abNbMmsRangingModes();
+        List<Integer> phySets = specs.getSupported4abNbMmsPhyParameterSets();
+        assumeFalse(modes.isEmpty());
+        assumeFalse(phySets.isEmpty());
+
+        FiraOpenSessionParams firaOpenSessionParams =
+                makeOpenSessionBuilder()
+                        .set4abNbMmsNumFragments(1)
+                        .set4abNbMmsNbChannel(9)
+                        .set4abNbMmsCcaMode(true)
+                        .set4abNbMmsCcaDuration(10)
+                        .set4abNbMmsRangingMode(modes.get(0))
+                        .set4abNbMmsPhyParameterSet(phySets.get(0))
+                        .set4abNbMmsRpSlotNb(1)
+                        .set4abNbMmsRsfCodeIdx(1)
+                        .set4abNbMmsRsfZeros(1)
+                        .set4abNbMmsMsr(1)
+                        .set4abNbMmsRifLength(1)
+                        .set4abNbMmsReportMode(1)
+                        .build();
+        verifyFiraRangingSession(firaOpenSessionParams, null, null);
+    }
+
+    @Test
+    @CddTest(requirements = {"7.3.13/C-1-1,C-1-2,C-1-5"})
     @RequiresFlagsEnabled("com.android.uwb.flags.query_timestamp_micros")
     public void testQueryMaxDataSizeBytesWithNoPermission() throws Exception {
         assumeTrue(SdkLevel.isAtLeastU());
