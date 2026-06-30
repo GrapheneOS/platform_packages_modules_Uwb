@@ -24,11 +24,12 @@ use crate::jclass_name::{
 };
 use crate::unique_jvm;
 
+use jni::JNIEnv;
 use jni::errors::Error as JNIError;
 use jni::objects::{GlobalRef, JByteArray, JIntArray, JObject, JObjectArray, JString, JValue};
 use jni::signature::ReturnType;
 use jni::sys::{jboolean, jbyte, jint, jlong, jshort};
-use jni::JNIEnv;
+
 use log::{debug, error};
 use pdl_runtime::Packet;
 use std::convert::TryInto;

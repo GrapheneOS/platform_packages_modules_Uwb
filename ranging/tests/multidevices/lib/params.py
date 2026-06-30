@@ -58,7 +58,7 @@ class RangingTechnology(enum.IntEnum):
   WIFI_STA_RTT = 4
   WIFI_PD = 5
   LOCATION = 6
-  UWB_4AB = 7
+  UWB_4AB_NB_MMS = 7
 
 
 @enum.unique

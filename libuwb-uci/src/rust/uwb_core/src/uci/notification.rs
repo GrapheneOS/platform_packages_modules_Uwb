@@ -33,7 +33,7 @@ use crate::params::uci_packets::{
     ExtendedAddressDlTdoaRangingMeasurement, ExtendedAddressDlTdoaRangingMeasurementV2,
     ExtendedAddressOwrAoaRangingMeasurement, ExtendedAddressTwoWayRangingMeasurement,
     FiraLogicalLinkVersion, LogicalLinkCloseStatus, RadarDataType, RangingMeasurementType,
-    RawUciMessage, SessionId, SessionState, SessionToken,
+    RawUciMessage, RpaAddress4abNbMmsRangingMeasurement, SessionId, SessionState, SessionToken,
     SessionUpdateControllerMulticastListNtfV1Payload,
     SessionUpdateControllerMulticastListNtfV2Payload, ShortAddressDlTdoaRangingMeasurement,
     ShortAddressDlTdoaRangingMeasurementV2, ShortAddressOwrAoaRangingMeasurement,
@@ -358,6 +358,9 @@ pub enum RangingMeasurements {
 
     /// OWR for AoA measurement with extended address.
     ExtendedAddressOwrAoa(ExtendedAddressOwrAoaRangingMeasurement),
+
+    /// A 4ab Nb MMS measurement with RPA address.
+    RpaAddress4abNbMms(Vec<RpaAddress4abNbMmsRangingMeasurement>),
 }
 
 /// The DATA_RCV packet
@@ -935,6 +938,11 @@ impl TryFrom<uwb_uci_packets::SessionInfoNtf> for SessionNotification {
                     }
                     None => return Err(Error::BadParameters),
                 }
+            }
+            Ok(SessionInfoNtfChild::RpaMac4abNbMmsSessionInfoNtf(evt)) => {
+                RangingMeasurements::RpaAddress4abNbMms(
+                    evt.uwb_4ab_nb_mms_ranging_measurements().clone(),
+                )
             }
             _ => {
                 error!("Unknown SessionInfoNtf: {evt:?}");

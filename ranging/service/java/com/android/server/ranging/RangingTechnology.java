@@ -157,7 +157,11 @@ public enum RangingTechnology {
     }
 
     /** Create enum from string */
-    public static RangingTechnology fromName(String name) {
-        return RangingTechnology.valueOf(name);
+    public static @Nullable RangingTechnology fromName(String name) {
+        try {
+            return RangingTechnology.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }

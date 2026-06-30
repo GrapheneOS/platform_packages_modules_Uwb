@@ -30,6 +30,7 @@ import android.ranging.SessionConfig;
 import android.ranging.raw.RawRangingDevice;
 import android.ranging.location.LocationRangingParams;
 import android.ranging.uwb.DlTdoaRangingParams;
+import android.ranging.uwb.Uwb4abRangingParams;
 import android.ranging.uwb.UwbAddress;
 import android.ranging.uwb.UwbRangingParams;
 import android.util.Range;
@@ -47,6 +48,7 @@ import com.android.server.ranging.rtt.RttConfig;
 import com.android.server.ranging.location.LocationConfig;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
 import com.android.server.ranging.uwb.DlTdoaConfig;
+import com.android.server.ranging.uwb.Uwb4abParameters;
 import com.android.server.ranging.uwb.UwbConfig;
 import com.android.server.ranging.wifipd.WifiPdConfig;
 
@@ -110,11 +112,19 @@ public class ConfigurationUtils {
         // Create a config for each unique params. When multiple peers share the same params, this
         // config will specify a multicast session containing all of them.
         for (PeerIgnoringParamsHasher<UwbRangingParams> key : uwbPeersByParams.keySet()) {
-            configs.add(new UwbConfig.Builder(key.mParams)
+            UwbConfig.Builder builder = new UwbConfig.Builder(key.mParams)
                     .setDeviceRole(role)
                     .setPeerAddresses(ImmutableBiMap.copyOf(uwbPeersByParams.get(key)))
-                    .setSessionConfig(sessionConfig)
-                    .build());
+                    .setSessionConfig(sessionConfig);
+            if (key.mParams.getUwb4abRangingParams() != null) {
+                Uwb4abRangingParams params = key.mParams.getUwb4abRangingParams();
+                builder.set4abParameters(new Uwb4abParameters.Builder()
+                        .setNbChannel(params.getNbChannel())
+                        .setRangingMode(params.getRangingMode())
+                        .setPhyParameterSet(params.getPhyParameterSet())
+                        .build());
+            }
+            configs.add(builder.build());
         }
 
         return configs;

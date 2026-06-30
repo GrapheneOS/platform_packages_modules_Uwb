@@ -17,8 +17,9 @@
 use crate::jclass_name::{
     MULTICAST_LIST_UPDATE_STATUS_CLASS, RFTEST_LOOPBACK_CLASS, RFTEST_PERIODIC_TX_CLASS,
     RFTEST_PER_RX_CLASS, RFTEST_RX_CLASS, RFTEST_SR_RX_CLASS, RFTEST_SS_TWR_CLASS,
-    UWB_DL_TDOA_MEASUREMENT_CLASS, UWB_OWR_AOA_MEASUREMENT_CLASS, UWB_RADAR_DATA_CLASS,
-    UWB_RADAR_SWEEP_DATA_CLASS, UWB_RANGING_DATA_CLASS, UWB_TWO_WAY_MEASUREMENT_CLASS,
+    UWB_4AB_NB_MMS_MEASUREMENT_CLASS, UWB_DL_TDOA_MEASUREMENT_CLASS, UWB_OWR_AOA_MEASUREMENT_CLASS,
+    UWB_RADAR_DATA_CLASS, UWB_RADAR_SWEEP_DATA_CLASS, UWB_RANGING_DATA_CLASS,
+    UWB_TWO_WAY_MEASUREMENT_CLASS,
 };
 
 use jni::errors::Error as JNIError;
@@ -759,6 +760,122 @@ impl NotificationManagerAndroid {
 
     // TODO(b/246678053): Re-factor usage of the RangingMeasurement enum below, to extract the
     // fields in a common/caller method (and preferably not handle TwoWay/OwrAoa in this method).
+    fn on_session_4ab_nb_mms_range_data_notification(
+        &mut self,
+        range_data: SessionRangeData,
+    ) -> Result<JObject<'_>, JNIError> {
+        let raw_notification_jbytearray =
+            self.env.byte_array_from_slice(&range_data.raw_ranging_data)?;
+        let measurement_jclass = NotificationManagerAndroid::find_local_class(
+            &mut self.jclass_map,
+            &self.class_loader_obj,
+            &mut self.env,
+            UWB_4AB_NB_MMS_MEASUREMENT_CLASS,
+        )?;
+
+        let measurement_count: i32 = match &range_data.ranging_measurements {
+            uwb_core::uci::RangingMeasurements::RpaAddress4abNbMms(v) => v.len(),
+            _ => return Err(JNIError::InvalidCtorReturn),
+        }
+        .try_into()
+        .unwrap_or(0);
+
+        let mac_indicator = MacAddressIndicator::RpaAddress;
+
+        let rpa_hash = self.env.new_byte_array(3)?;
+        let rpa_hash_obj = JObject::from(rpa_hash);
+        let zero_initiated_measurement_jobject = self
+            .env
+            .new_object(
+                measurement_jclass,
+                "([BIJI)V",
+                &[JValue::Object(&rpa_hash_obj), JValue::Int(0), JValue::Long(0), JValue::Int(0)],
+            )
+            .map_err(|e| {
+                error!("UCI JNI: measurement object creation failed: {e:?}");
+                e
+            })?;
+
+        let measurements_jobjectarray = self.env.new_object_array(
+            measurement_count,
+            measurement_jclass,
+            zero_initiated_measurement_jobject,
+        )?;
+
+        for (i, measurement) in match range_data.ranging_measurements {
+            uwb_core::uci::RangingMeasurements::RpaAddress4abNbMms(v) => v,
+            _ => Vec::new(),
+        }
+        .into_iter()
+        .enumerate()
+        {
+            let rpa_hash_i8 = measurement.rpa_hash.to_le_bytes()[0..3]
+                .iter()
+                .map(|&b| b as i8)
+                .collect::<Vec<_>>();
+            let rpa_hash_jarray = self.env.new_byte_array(3)?;
+            self.env.set_byte_array_region(&rpa_hash_jarray, 0, &rpa_hash_i8)?;
+
+            let rpa_hash_obj = JObject::from(rpa_hash_jarray);
+
+            let measurement_jobject = self.env.new_object(
+                measurement_jclass,
+                "([BIJI)V",
+                &[
+                    JValue::Object(&rpa_hash_obj),
+                    JValue::Int(measurement.status.into()),
+                    JValue::Long(measurement.distance as i64),
+                    JValue::Int(measurement.rssi.into()),
+                ],
+            )?;
+
+            self.env.set_object_array_element(
+                &measurements_jobjectarray,
+                i as i32,
+                measurement_jobject,
+            )?;
+        }
+
+        let ranging_data_jclass = NotificationManagerAndroid::find_local_class(
+            &mut self.jclass_map,
+            &self.class_loader_obj,
+            &mut self.env,
+            UWB_RANGING_DATA_CLASS,
+        )?;
+        let method_sig = "(JJIJIJII[L".to_owned() + UWB_4AB_NB_MMS_MEASUREMENT_CLASS + ";[B)V";
+
+        let measurements_jobject = JObject::from(measurements_jobjectarray);
+        let raw_notification_jobject = JObject::from(raw_notification_jbytearray);
+        let range_data_jobject = self
+            .env
+            .new_object(
+                ranging_data_jclass,
+                method_sig,
+                &[
+                    JValue::Long(range_data.sequence_number as i64),
+                    JValue::Long(range_data.session_token as i64),
+                    JValue::Int(range_data.rcr_indicator as i32),
+                    JValue::Long(range_data.current_ranging_interval_ms as i64),
+                    JValue::Int(range_data.ranging_measurement_type as i32),
+                    JValue::Long(range_data.hus_primary_session_id as i64),
+                    JValue::Int(mac_indicator as i32),
+                    JValue::Int(measurement_count),
+                    JValue::Object(&measurements_jobject),
+                    JValue::Object(&raw_notification_jobject),
+                ],
+            )
+            .map_err(|e| {
+                error!("UCI JNI: Ranging Data object creation failed: {e:?}");
+                e
+            })?;
+        let method_sig = "(L".to_owned() + UWB_RANGING_DATA_CLASS + ";)V";
+        self.cached_jni_call(
+            "onRangeDataNotificationReceived",
+            &method_sig,
+            &[JValue::Object(&range_data_jobject).as_jni()],
+        )
+    }
+
     fn on_session_dl_tdoa_range_data_notification(
         &mut self,
         range_data: SessionRangeData,
@@ -1688,6 +1805,9 @@ impl NotificationManager for NotificationManagerAndroid {
                         }
                         uwb_core::uci::RangingMeasurements::ExtendedAddressDltdoaV2(_) => {
                             self.on_session_dl_tdoa_v2_range_data_notification(range_data)
+                        }
+                        uwb_core::uci::RangingMeasurements::RpaAddress4abNbMms(_) => {
+                            self.on_session_4ab_nb_mms_range_data_notification(range_data)
                         }
                     }
                 }

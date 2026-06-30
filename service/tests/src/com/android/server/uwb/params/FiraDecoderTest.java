@@ -289,7 +289,7 @@ public class FiraDecoderTest {
     @Test
     public void testGetFiraSpecification4abNbMmsSsTwr() throws Exception {
         String testFiraSpecificationTlvString4abNbMmsSsTwr =
-                TEST_FIRA_SPECIFICATION_TLV_STRING_VER_2.replace("0602FF0B", "0602FF1B");
+                TEST_FIRA_SPECIFICATION_TLV_STRING_VER_2.replace("0602FF0B", "0602FF8B");
         TlvDecoderBuffer tlvDecoderBuffer =
                 new TlvDecoderBuffer(
                         UwbUtil.getByteArray(testFiraSpecificationTlvString4abNbMmsSsTwr),

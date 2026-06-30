@@ -30,6 +30,7 @@ public class UwbRangingData {
     public byte[] mRawNtfData;
     public UwbOwrAoaMeasurement mRangingOwrAoaMeasure;
     public UwbDlTDoAMeasurement[] mUwbDlTDoAMeasurements;
+    public Uwb4abNbMmsMeasurement[] mUwb4abNbMmsMeasurements;
 
     public UwbRangingData(long seqCounter, long sessionId, int rcrIndication,
             long currRangingInterval, int rangingMeasuresType, long husPrimarySessionId,
@@ -76,6 +77,29 @@ public class UwbRangingData {
         this.mMacAddressMode = macAddressMode;
         this.mNoOfRangingMeasures = noOfRangingMeasures;
         this.mUwbDlTDoAMeasurements = uwbDlTDoAMeasurements;
+        this.mRawNtfData = rawNtfData;
+    }
+
+    public UwbRangingData(
+            long seqCounter,
+            long sessionId,
+            int rcrIndication,
+            long currRangingInterval,
+            int rangingMeasuresType,
+            long husPrimarySessionId,
+            int macAddressMode,
+            int noOfRangingMeasures,
+            Uwb4abNbMmsMeasurement[] uwb4abNbMmsMeasurements,
+            byte[] rawNtfData) {
+        this.mSeqCounter = seqCounter;
+        this.mSessionId = sessionId;
+        this.mRcrIndication = rcrIndication;
+        this.mCurrRangingInterval = currRangingInterval;
+        this.mRangingMeasuresType = rangingMeasuresType;
+        this.mHusPrimarySessionId = husPrimarySessionId;
+        this.mMacAddressMode = macAddressMode;
+        this.mNoOfRangingMeasures = noOfRangingMeasures;
+        this.mUwb4abNbMmsMeasurements = uwb4abNbMmsMeasurements;
         this.mRawNtfData = rawNtfData;
     }
 
@@ -127,6 +151,10 @@ public class UwbRangingData {
         return mUwbDlTDoAMeasurements;
     }
 
+    public Uwb4abNbMmsMeasurement[] getUwb4abNbMmsMeasurements() {
+        return mUwb4abNbMmsMeasurements;
+    }
+
     public String toString() {
         if (mRangingMeasuresType == UwbUciConstants.RANGING_MEASUREMENT_TYPE_TWO_WAY) {
             return "UwbRangingData { "
@@ -167,6 +195,29 @@ public class UwbRangingData {
                     + ", NoOfRangingMeasures = " + mNoOfRangingMeasures
                     + ", RangingDlTDoAMeasure = " + Arrays.toString(mUwbDlTDoAMeasurements)
                     //+ ", RawNotificationData = " + Arrays.toString(mRawNtfData)
+                    + '}';
+        } else if (mRangingMeasuresType
+                == UwbUciConstants.RANGING_MEASUREMENT_TYPE_UWB_4AB_NB_MMS) {
+            return "UwbRangingData { "
+                    + " SeqCounter = "
+                    + mSeqCounter
+                    + ", SessionId = "
+                    + mSessionId
+                    + ", RcrIndication = "
+                    + mRcrIndication
+                    + ", CurrRangingInterval = "
+                    + mCurrRangingInterval
+                    + ", RangingMeasuresType = "
+                    + mRangingMeasuresType
+                    + ", HusPrimarySessionId = "
+                    + mHusPrimarySessionId
+                    + ", MacAddressMode = "
+                    + mMacAddressMode
+                    + ", NoOfRangingMeasures = "
+                    + mNoOfRangingMeasures
+                    + ", Ranging4abNbMmsMeasure = "
+                    + Arrays.toString(mUwb4abNbMmsMeasurements)
+                    // + ", RawNotificationData = " + Arrays.toString(mRawNtfData)
                     + '}';
         } else {
             // TODO(jh0.jang) : ONE WAY RANGING(TDOA)?

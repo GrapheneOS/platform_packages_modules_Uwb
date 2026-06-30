@@ -617,6 +617,23 @@ package android.ranging.uwb {
     method @NonNull public android.ranging.uwb.Uwb4abCapabilities.Builder setSupported4abNbMmsRangingModes(@NonNull java.util.List<Integer>);
   }
 
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public final class Uwb4abRangingParams implements android.os.Parcelable {
+    method public int describeContents();
+    method public int getNbChannel();
+    method public int getPhyParameterSet();
+    method public int getRangingMode();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ranging.uwb.Uwb4abRangingParams> CREATOR;
+  }
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public static final class Uwb4abRangingParams.Builder {
+    ctor public Uwb4abRangingParams.Builder();
+    method @NonNull public android.ranging.uwb.Uwb4abRangingParams build();
+    method @NonNull public android.ranging.uwb.Uwb4abRangingParams.Builder setNbChannel(int);
+    method @NonNull public android.ranging.uwb.Uwb4abRangingParams.Builder setPhyParameterSet(int);
+    method @NonNull public android.ranging.uwb.Uwb4abRangingParams.Builder setRangingMode(int);
+  }
+
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class UwbAddress implements android.os.Parcelable {
     method @NonNull public static android.ranging.uwb.UwbAddress createRandomShortAddress();
     method public int describeContents();
@@ -698,6 +715,7 @@ package android.ranging.uwb {
     method public int getSlotDuration();
     method public int getSubSessionId();
     method @Nullable public byte[] getSubSessionKeyInfo();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @Nullable public android.ranging.uwb.Uwb4abRangingParams getUwb4abRangingParams();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field public static final int CONFIG_MULTICAST_DS_TWR = 2; // 0x2
     field public static final int CONFIG_PROVISIONED_INDIVIDUAL_MULTICAST_DS_TWR = 5; // 0x5
@@ -720,6 +738,7 @@ package android.ranging.uwb {
     method @NonNull public android.ranging.uwb.UwbRangingParams.Builder setSlotDuration(int);
     method @NonNull public android.ranging.uwb.UwbRangingParams.Builder setSubSessionId(int);
     method @NonNull public android.ranging.uwb.UwbRangingParams.Builder setSubSessionKeyInfo(@NonNull byte[]);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public android.ranging.uwb.UwbRangingParams.Builder setUwb4abRangingParams(@NonNull android.ranging.uwb.Uwb4abRangingParams);
   }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class UwbSpecificData implements android.os.Parcelable {
