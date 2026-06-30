@@ -112,7 +112,7 @@ public final class DlTdoaMeasurement implements Parcelable {
         }
 
         /**
-         * Returns the altitude in meters.
+         * Returns the altitude in kilometers.
          *
          * <p>The unit is kilometer and the resolution of this value is about 0.476 mm.
          * <p>Throws IllegalStateException if the value is not available.
@@ -544,6 +544,9 @@ public final class DlTdoaMeasurement implements Parcelable {
 
         /**
          * Returns the floor number.
+         *
+         * <p>The floor numbering scheme is implementation defined depending on the reporting
+         * anchor. It can be 0-based or 1-based, or any other scheme.
          */
         @IntRange(from = -1023, to = 1023)
         public int getFloorNumber() {
@@ -552,6 +555,9 @@ public final class DlTdoaMeasurement implements Parcelable {
 
         /**
          * Returns the height above floor in centimeters.
+         *
+         * <p>This value represents the height of the anchor above the floor of the reported floor
+         * number. The value is in centimeters. Only values greater than or equal to 0 are valid.
          */
         @IntRange(from = 0, to = 8191)
         public int getHeightAboveFloorCm() {
