@@ -456,9 +456,9 @@ public final class UwbAnchorLocation {
             long y0 = ((b3 & 0x0F) << 4) | (b4 >> 4);
             long y1 = ((b4 & 0x0F) << 4) | (b5 >> 4);
             long y2 = ((b5 & 0x0F) << 4) | (b6 >> 4);
-            long signBit = (b6 & 0x08) >> 3;
+            long y3 = (b6 & 0x0F);
 
-            long value = y0 | (y1 << 8) | (y2 << 16) | (signBit << 24);
+            long value = y0 | (y1 << 8) | (y2 << 16) | (y3 << 24);
             return (int) signExtend(value, Y_BITS);
         }
 
