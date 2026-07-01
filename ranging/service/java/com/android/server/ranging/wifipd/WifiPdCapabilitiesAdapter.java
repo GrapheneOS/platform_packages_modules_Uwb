@@ -68,6 +68,9 @@ public class WifiPdCapabilitiesAdapter extends CapabilitiesAdapter {
      * @return the boolean
      */
     public static boolean isSupported(Context context, RangingInjector injector) {
+        if (!context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT)) {
+            return false;
+        }
         WifiRttManager wifiRttManager = context.getSystemService(WifiRttManager.class);
         try {
             return SdkLevel.isAtLeastC()
@@ -76,7 +79,6 @@ public class WifiPdCapabilitiesAdapter extends CapabilitiesAdapter {
                     //                    && RangingInjector.isFlagEnabled(
                     //                            com.android.wifi.flags.Flags.class,
                     // "proximityRanging")
-                    && context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT)
                     && wifiRttManager != null
                     && wifiRttManager.getProximityDetectionCharacteristics() != null;
         } catch (Exception e) {
