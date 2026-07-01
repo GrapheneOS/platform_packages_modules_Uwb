@@ -211,6 +211,14 @@ public class RangingManagerTest {
                 .getTechnologyAvailability().get(RangingManager.LOCATION) != NOT_SUPPORTED) {
             mSupportedTechnologies.add(RangingManager.LOCATION);
         }
+        if (Flags.rangingStackUpdates26Q4()
+                && callback.mRangingCapabilities
+                                .getTechnologyAvailability()
+                                .get(RangingManager.UWB_4AB_NB_MMS)
+                        != NOT_SUPPORTED) {
+            mSupportedTechnologies.add(RangingManager.UWB_4AB_NB_MMS);
+        }
+        mRangingManager.unregisterCapabilitiesCallback(callback);
         assumeTrue(!mSupportedTechnologies.isEmpty());
     }
 
@@ -1985,6 +1993,48 @@ public class RangingManagerTest {
                 .build();
 
         assertEquals(Set.of(RangingManager.BLE_RSSI), config.getRangingTechnologyFilter());
+
+        RangingPreference preference =
+                new RangingPreference.Builder(DEVICE_ROLE_INITIATOR, config).build();
+        session.start(preference);
+        assertThat(oobTransport.mSendDataCalled.await(2, TimeUnit.SECONDS)).isTrue();
+
+        session.stop();
+        uiAutomation.dropShellPermissionIdentity();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public void testStartOobInitiatorRangingSession_withUwb4abNbMmsFilter()
+            throws InterruptedException {
+        assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB_4AB_NB_MMS));
+
+        enableBluetooth();
+
+        UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+
+        RangingSession session =
+                mRangingManager.createRangingSession(
+                        MoreExecutors.directExecutor(), new RangingSessionCallback());
+        assertThat(session).isNotNull();
+
+        OobTransport oobTransport = new OobTransport();
+
+        DeviceHandle device =
+                new DeviceHandle.Builder(new RangingDevice.Builder().build(), oobTransport).build();
+
+        OobInitiatorRangingConfig config =
+                new OobInitiatorRangingConfig.Builder()
+                        .setFastestRangingInterval(Duration.ofMillis(100))
+                        .setSlowestRangingInterval(Duration.ofMillis(5000))
+                        .setRangingMode(RANGING_MODE_FUSED)
+                        .setSecurityLevel(SECURITY_LEVEL_BASIC)
+                        .addDeviceHandle(device)
+                        .setRangingTechnologyFilter(Set.of(RangingManager.UWB_4AB_NB_MMS))
+                        .build();
+
+        assertEquals(Set.of(RangingManager.UWB_4AB_NB_MMS), config.getRangingTechnologyFilter());
 
         RangingPreference preference =
                 new RangingPreference.Builder(DEVICE_ROLE_INITIATOR, config).build();

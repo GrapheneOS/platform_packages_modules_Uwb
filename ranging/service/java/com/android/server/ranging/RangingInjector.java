@@ -186,14 +186,15 @@ public class RangingInjector {
             @NonNull Object lock
     ) {
         return switch (config.getTechnology()) {
-            case UWB ->
+            case UWB, UWB_4AB_NB_MMS ->
                     new UwbAdapter(
                             mContext,
                             this,
                             attributionSource,
                             executor,
                             lock,
-                            config.getDeviceRole());
+                            config.getDeviceRole(),
+                            config.getTechnology());
             case CS ->
                     config.getDeviceRole() == RangingPreference.DEVICE_ROLE_INITIATOR
                             ? new CsAdapter(mContext, this, lock)
@@ -231,7 +232,8 @@ public class RangingInjector {
     ) {
         switch (technology) {
             case UWB:
-                return new UwbCapabilitiesAdapter(mContext, listener, this);
+            case UWB_4AB_NB_MMS:
+                return new UwbCapabilitiesAdapter(mContext, technology, listener, this);
             case CS:
                 return new CsCapabilitiesAdapter(mContext, listener, this);
             case RTT:
@@ -256,19 +258,30 @@ public class RangingInjector {
     ) {
         RangingCapabilities capabilities = getCapabilitiesProvider().getCapabilities();
         return switch (technology) {
-            case RangingTechnology.UWB -> new UwbConfigSelector(
-                    sessionConfig, oobConfig, sessionHandle, capabilities.getUwbCapabilities(),
-                    getDeviceType(), this);
-            case RangingTechnology.CS -> new CsConfigSelector(
-                    sessionConfig, oobConfig, capabilities.getCsCapabilities());
-            case RangingTechnology.RTT -> new RttConfigSelector(
-                    sessionConfig, oobConfig, capabilities.getRttRangingCapabilities());
-            case RangingTechnology.RSSI -> new BleRssiConfigSelector(
-                    sessionConfig, oobConfig);
-            case RangingTechnology.RTT_STATION -> new RttStationConfigSelector(
-                    sessionConfig, oobConfig, capabilities.getRttStationRangingCapabilities());
-            case RangingTechnology.WIFI_PD -> new WifiPdConfigSelector(
-                    sessionConfig, oobConfig, capabilities.getWifiPdRangingCapabilities());
+            case RangingTechnology.UWB, RangingTechnology.UWB_4AB_NB_MMS ->
+                    new UwbConfigSelector(
+                            technology,
+                            sessionConfig,
+                            oobConfig,
+                            sessionHandle,
+                            capabilities.getUwbCapabilities(),
+                            getDeviceType(),
+                            this);
+            case RangingTechnology.CS ->
+                    new CsConfigSelector(
+                            sessionConfig, oobConfig, capabilities.getCsCapabilities());
+            case RangingTechnology.RTT ->
+                    new RttConfigSelector(
+                            sessionConfig, oobConfig, capabilities.getRttRangingCapabilities());
+            case RangingTechnology.RSSI -> new BleRssiConfigSelector(sessionConfig, oobConfig);
+            case RangingTechnology.RTT_STATION ->
+                    new RttStationConfigSelector(
+                            sessionConfig,
+                            oobConfig,
+                            capabilities.getRttStationRangingCapabilities());
+            case RangingTechnology.WIFI_PD ->
+                    new WifiPdConfigSelector(
+                            sessionConfig, oobConfig, capabilities.getWifiPdRangingCapabilities());
             case RangingTechnology.LOCATION -> new LocationConfigSelector(sessionConfig, oobConfig);
         };
     }

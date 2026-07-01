@@ -904,6 +904,57 @@ public class UwbManagerSnippet implements Snippet {
         if (j.has("filterType")) {
             builder.setFilterType(j.getInt("filterType"));
         }
+        if (j.has("fourAbCcaDuration")) {
+            builder.set4abNbMmsCcaDuration(j.getInt("fourAbCcaDuration"));
+        }
+        if (j.has("fourAbCcaMode")) {
+            builder.set4abNbMmsCcaMode(j.getBoolean("fourAbCcaMode"));
+        }
+        if (j.has("fourAbDeviceIrk")) {
+            JSONArray jArray = j.getJSONArray("fourAbDeviceIrk");
+            byte[] bArray = convertJSONArrayToByteArray(jArray);
+            builder.set4abNbMmsDeviceIrk(bArray);
+        }
+        if (j.has("fourAbDstIrk")) {
+            JSONArray jArray = j.getJSONArray("fourAbDstIrk");
+            byte[] bArray = convertJSONArrayToByteArray(jArray);
+            builder.set4abNbMmsDstIrk(bArray);
+        }
+        if (j.has("fourAbDstRpaPrand")) {
+            JSONArray jArray = j.getJSONArray("fourAbDstRpaPrand");
+            byte[] bArray = convertJSONArrayToByteArray(jArray);
+            builder.set4abNbMmsDstRpaPrand(bArray);
+        }
+        if (j.has("fourAbMsr")) {
+            builder.set4abNbMmsMsr(j.getInt("fourAbMsr"));
+        }
+        if (j.has("fourAbNbChannel")) {
+            builder.set4abNbMmsNbChannel(j.getInt("fourAbNbChannel"));
+        }
+        if (j.has("fourAbNumFragments")) {
+            builder.set4abNbMmsNumFragments(j.getInt("fourAbNumFragments"));
+        }
+        if (j.has("fourAbPhyParameterSet")) {
+            builder.set4abNbMmsPhyParameterSet(j.getInt("fourAbPhyParameterSet"));
+        }
+        if (j.has("fourAbRangingMode")) {
+            builder.set4abNbMmsRangingMode(j.getInt("fourAbRangingMode"));
+        }
+        if (j.has("fourAbReportMode")) {
+            builder.set4abNbMmsReportMode(j.getInt("fourAbReportMode"));
+        }
+        if (j.has("fourAbRifLength")) {
+            builder.set4abNbMmsRifLength(j.getInt("fourAbRifLength"));
+        }
+        if (j.has("fourAbRpSlotNb")) {
+            builder.set4abNbMmsRpSlotNb(j.getInt("fourAbRpSlotNb"));
+        }
+        if (j.has("fourAbRsfCodeIdx")) {
+            builder.set4abNbMmsRsfCodeIdx(j.getInt("fourAbRsfCodeIdx"));
+        }
+        if (j.has("fourAbRsfZeros")) {
+            builder.set4abNbMmsRsfZeros(j.getInt("fourAbRsfZeros"));
+        }
         if (j.has("hasRangingResultReportMessage")) {
             builder.setHasRangingResultReportMessage(j.getBoolean("hasRangingResultReportMessage"));
         }

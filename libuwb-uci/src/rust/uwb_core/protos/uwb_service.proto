@@ -214,6 +214,7 @@ enum UpdateMulticastListAction {
 enum MacAddressIndicator {
   SHORT_ADDRESS = 0x00;
   EXTENDED_ADDRESS = 0x01;
+  RPA_ADDRESS = 0x02;
 }
 
 // Represent uwb_core::params::fira_app_config_params::DeviceType.

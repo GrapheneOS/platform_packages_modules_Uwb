@@ -201,7 +201,8 @@ public class UwbServiceImpl {
                     "00",
                     false,
                     DEFAULT_SUPPORTED_ANTENNA_MODES,
-                    false);
+                    false,
+                    /* uwb4abCapabilities= */ null);
         }
 
         if (bundle.keySet().contains(FIRA_SPECIFICATION_BUNDLE_KEY)) {
@@ -295,6 +296,14 @@ public class UwbServiceImpl {
                 specificationParams.getCountryCode(),
                 dlTdoaSupported,
                 supportedAntennaModes,
-                specificationParams.isDlTdoaRangingIndexesUpdateSupported());
+                specificationParams.isDlTdoaRangingIndexesUpdateSupported(),
+                specificationParams.is4abNbMmsSupported()
+                        ? new Uwb4abCapabilities.Builder()
+                                .setSupportedRangingModes(
+                                        specificationParams.getSupported4abNbMmsRangingModes())
+                                .setSupportedPhyParameterSets(
+                                        specificationParams.getSupported4abNbMmsPhyParameterSets())
+                                .build()
+                        : null);
     }
 }

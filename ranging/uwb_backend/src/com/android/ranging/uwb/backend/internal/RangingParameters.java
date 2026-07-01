@@ -45,6 +45,8 @@ public class RangingParameters {
     @Utils.AntennaMode
     private final int mAntennaMode;
 
+    @Nullable private final Uwb4abParameters mUwb4abParameters;
+
     public RangingParameters(
             @Utils.UwbConfigId int uwbConfigId,
             int sessionId,
@@ -77,6 +79,38 @@ public class RangingParameters {
             boolean isAoaDisabled,
             @Nullable UwbRangeLimitsConfig rangeLimitsConfig,
             @Utils.AntennaMode int antennaMode) {
+        this(
+                uwbConfigId,
+                sessionId,
+                subSessionId,
+                sessionKeyInfo,
+                subSessionKeyInfo,
+                complexChannel,
+                peerAddresses,
+                rangingUpdateRate,
+                uwbRangeDataNtfConfig,
+                slotDuration,
+                isAoaDisabled,
+                rangeLimitsConfig,
+                antennaMode,
+                null);
+    }
+
+    public RangingParameters(
+            @Utils.UwbConfigId int uwbConfigId,
+            int sessionId,
+            int subSessionId,
+            byte[] sessionKeyInfo,
+            byte[] subSessionKeyInfo,
+            UwbComplexChannel complexChannel,
+            List<UwbAddress> peerAddresses,
+            @Utils.RangingUpdateRate int rangingUpdateRate,
+            @NonNull UwbRangeDataNtfConfig uwbRangeDataNtfConfig,
+            @Utils.SlotDuration int slotDuration,
+            boolean isAoaDisabled,
+            @Nullable UwbRangeLimitsConfig rangeLimitsConfig,
+            @Utils.AntennaMode int antennaMode,
+            @Nullable Uwb4abParameters uwb4abParameters) {
         mUwbConfigId = uwbConfigId;
         mSessionId = sessionId;
         mSubSessionId = subSessionId;
@@ -90,6 +124,7 @@ public class RangingParameters {
         mIsAoaDisabled = isAoaDisabled;
         mRangeLimitsConfig = rangeLimitsConfig;
         mAntennaMode = antennaMode;
+        mUwb4abParameters = uwb4abParameters;
     }
 
     public int getSessionId() {
@@ -146,5 +181,11 @@ public class RangingParameters {
     @Utils.AntennaMode
     public int getAntennaMode() {
         return mAntennaMode;
+    }
+
+    /** Returns the 15.4abNbMms parameters, or null if not supported. */
+    @Nullable
+    public Uwb4abParameters getUwb4abParameters() {
+        return mUwb4abParameters;
     }
 }

@@ -548,6 +548,7 @@ impl From<RangingMeasurementType> for ProtoRangingMeasurementType {
             RangingMeasurementType::DlTdoa => ProtoRangingMeasurementType::DL_TDOA,
             RangingMeasurementType::OwrAoa => ProtoRangingMeasurementType::OWR_AOA,
             RangingMeasurementType::DlTdoaV2 => ProtoRangingMeasurementType::DL_TDOA,
+            RangingMeasurementType::Uwb4abNbMms => ProtoRangingMeasurementType::TWO_WAY,
         }
     }
 }
@@ -725,6 +726,7 @@ enum_mapping! {
     ProtoMacAddressIndicator => MacAddressIndicator,
     SHORT_ADDRESS => ShortAddress,
     EXTENDED_ADDRESS => ExtendedAddress,
+    RPA_ADDRESS => RpaAddress,
 }
 
 pub enum ProtoRangingMeasurements {

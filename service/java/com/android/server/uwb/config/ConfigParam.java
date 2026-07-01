@@ -173,6 +173,23 @@ public class ConfigParam {
     // Aliro
     public static final int ALIRO_MAC_MODE = 0xA9;
 
+    // 4ab NBA Ranging parameters
+    public static final int UWB_4AB_NB_MMS_NUM_FRAGMENTS = 0xEB;
+    public static final int UWB_4AB_NB_MMS_NB_CHANNEL = 0xEC;
+    public static final int UWB_4AB_NB_MMS_CCA_MODE = 0xED;
+    public static final int UWB_4AB_NB_MMS_CCA_DURATION = 0xEE;
+    public static final int UWB_4AB_NB_MMS_RANGING_MODE = 0xEF;
+    public static final int UWB_4AB_NB_MMS_PHY_PARAMETER_SET = 0xF0;
+    public static final int UWB_4AB_NB_MMS_RP_SLOT_NB = 0xF1;
+    public static final int UWB_4AB_NB_MMS_RSF_CODE_IDX = 0xF2;
+    public static final int UWB_4AB_NB_MMS_RSF_ZEROS = 0xF3;
+    public static final int UWB_4AB_NB_MMS_MSR = 0xF4;
+    public static final int UWB_4AB_NB_MMS_RIF_LENGTH = 0xF5;
+    public static final int UWB_4AB_NB_MMS_REPORT_MODE = 0xF6;
+    public static final int UWB_4AB_NB_MMS_DEVICE_IRK = 0xF7;
+    public static final int UWB_4AB_NB_MMS_DST_IRK = 0xF8;
+    public static final int UWB_4AB_NB_MMS_DST_RPA_PRAND = 0xF9;
+
     //Rf test related config IDs
     public static final int NUMBER_OF_PACKETS = 0x00;
     public static final int T_GAP = 0x01;

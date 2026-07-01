@@ -22,6 +22,7 @@ import static com.android.ranging.uwb.backend.internal.Utils.RANGE_DATA_NTF_ENAB
 import static com.android.ranging.uwb.backend.internal.Utils.SUPPORTED_BPRF_PREAMBLE_INDEX;
 
 import androidx.annotation.IntRange;
+import androidx.annotation.Nullable;
 
 import com.google.common.collect.ImmutableList;
 
@@ -68,6 +69,7 @@ public class RangingCapabilities {
     private final boolean mSupportsDlTdoa;
     private final List<Integer> mSupportedAntennaModes;
     private final boolean mSupportsDlTdoaRangingIndexesUpdate;
+    @Nullable private final Uwb4abCapabilities mUwb4abCapabilities;
 
     public RangingCapabilities(
             boolean supportsDistance,
@@ -90,7 +92,8 @@ public class RangingCapabilities {
                 countryCode,
                 false,
                 DEFAULT_SUPPORTED_ANTENNA_MODES,
-                false);
+                false,
+                null);
     }
 
     public RangingCapabilities(
@@ -124,7 +127,8 @@ public class RangingCapabilities {
                 countryCode,
                 supportsDlTdoa,
                 DEFAULT_SUPPORTED_ANTENNA_MODES,
-                false);
+                false,
+                null);
     }
 
     public RangingCapabilities(
@@ -143,7 +147,8 @@ public class RangingCapabilities {
             String countryCode,
             boolean supportsDlTdoa,
             List<Integer> supportedAntennaModes,
-            boolean supportsDlTdoaRangingIndexesUpdate) {
+            boolean supportsDlTdoaRangingIndexesUpdate,
+            @Nullable Uwb4abCapabilities uwb4abCapabilities) {
         this.mSupportsDistance = supportsDistance;
         this.mSupportsAzimuthalAngle = supportsAzimuthalAngle;
         this.mSupportsElevationAngle = supportsElevationAngle;
@@ -160,6 +165,7 @@ public class RangingCapabilities {
         this.mSupportsDlTdoa = supportsDlTdoa;
         this.mSupportedAntennaModes = supportedAntennaModes;
         this.mSupportsDlTdoaRangingIndexesUpdate = supportsDlTdoaRangingIndexesUpdate;
+        this.mUwb4abCapabilities = uwb4abCapabilities;
     }
 
     /** Whether distance ranging is supported. */
@@ -241,5 +247,11 @@ public class RangingCapabilities {
     /** Whether DL-TDOA dynamic ranging round indexes update is supported. */
     public boolean supportsDlTdoaRangingIndexesUpdate() {
         return mSupportsDlTdoaRangingIndexesUpdate;
+    }
+
+    /** Gets the 15.4abNbMms capabilities, or null if not supported. */
+    @Nullable
+    public Uwb4abCapabilities getUwb4abCapabilities() {
+        return mUwb4abCapabilities;
     }
 }

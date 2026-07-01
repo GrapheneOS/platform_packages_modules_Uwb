@@ -62,6 +62,7 @@ import androidx.test.filters.SmallTest;
 
 import com.android.ranging.uwb.backend.internal.Utils;
 import com.android.server.ranging.RangingInjector;
+import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.oob.packets.DeviceType;
 import com.android.server.ranging.oob.packets.UwbCapabilities;
 import com.android.server.ranging.oob.packets.UwbConfiguration;
@@ -132,9 +133,13 @@ public class UwbConfigSelectorTest {
     /** Create class under test */
     private UwbConfigSelector createConfigSelector() throws ConfigSelectionException {
         return new UwbConfigSelector(
-                mMockSessionConfig, mMockOobConfig,
-                mock(SessionHandle.class, Answers.RETURNS_DEEP_STUBS), mMockLocalCapabilities,
-                DEVICETYPE_PHONE, mMockRangingInjector);
+                RangingTechnology.UWB,
+                mMockSessionConfig,
+                mMockOobConfig,
+                mock(SessionHandle.class, Answers.RETURNS_DEEP_STUBS),
+                mMockLocalCapabilities,
+                DEVICETYPE_PHONE,
+                mMockRangingInjector);
     }
 
     private UwbCapabilities.Builder createCapabilities(byte peerId) {

@@ -45,6 +45,8 @@ public class UwbCapabilitiesAdapter extends CapabilitiesAdapter {
     private static final String TAG = UwbCapabilitiesAdapter.class.getSimpleName();
 
     private final Context mContext;
+    private final RangingTechnology mTechnology;
+
     /** Null if UWB is not available on this device */
     private final UwbServiceImpl mUwbService;
 
@@ -54,14 +56,27 @@ public class UwbCapabilitiesAdapter extends CapabilitiesAdapter {
                 && injector.isRangingTechnologyEnabled(RangingTechnology.UWB);
     }
 
+    /**
+     * @return true if UWB_4AB_NB_MMS is supported in the provided context, false otherwise
+     */
+    public static boolean isUwb4abSupported(Context context, RangingInjector injector) {
+        return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_UWB)
+                && injector.isRangingTechnologyEnabled(RangingTechnology.UWB_4AB_NB_MMS);
+    }
+
     public UwbCapabilitiesAdapter(
             @NonNull Context context,
+            @NonNull RangingTechnology technology,
             @NonNull TechnologyAvailabilityListener listener,
-            @NonNull RangingInjector injector
-    ) {
+            @NonNull RangingInjector injector) {
         super(listener);
         mContext = context;
-        if (isSupported(mContext, injector)) {
+        mTechnology = technology;
+        boolean supported =
+                mTechnology == RangingTechnology.UWB_4AB_NB_MMS
+                        ? isUwb4abSupported(mContext, injector)
+                        : isSupported(mContext, injector);
+        if (supported) {
             mUwbService = new UwbServiceImpl(
                     context,
                     UwbServiceImpl.FEATURE_FLAGS,
@@ -71,11 +86,33 @@ public class UwbCapabilitiesAdapter extends CapabilitiesAdapter {
         }
     }
 
+    UwbCapabilitiesAdapter(
+            @NonNull Context context,
+            @NonNull RangingTechnology technology,
+            @NonNull TechnologyAvailabilityListener listener,
+            @Nullable UwbServiceImpl uwbService) {
+        super(listener);
+        mContext = context;
+        mTechnology = technology;
+        mUwbService = uwbService;
+    }
+
     @Override
     public @RangingTechnologyAvailability int getAvailability() {
         if (mUwbService == null) {
             return NOT_SUPPORTED;
-        } else if (mUwbService.isAvailable()) {
+        }
+        if (mTechnology == RangingTechnology.UWB_4AB_NB_MMS) {
+            try {
+                if (mUwbService.getRangingCapabilities().getUwb4abCapabilities() == null) {
+                    return NOT_SUPPORTED;
+                }
+            } catch (IllegalStateException e) {
+                Log.w(TAG, "Failed to get capabilities for 4AB_NB_MMS check", e);
+                return NOT_SUPPORTED;
+            }
+        }
+        if (mUwbService.isAvailable()) {
             return ENABLED;
         } else {
             return DISABLED_USER;
@@ -85,35 +122,42 @@ public class UwbCapabilitiesAdapter extends CapabilitiesAdapter {
     private static UwbRangingCapabilities convertCapabilities(
             com.android.ranging.uwb.backend.internal.RangingCapabilities capabilities
     ) {
-        return new UwbRangingCapabilities.Builder()
-                .setSupportsDistance(capabilities.supportsDistance())
-                .setSupportsAzimuthalAngle(
-                        capabilities.supportsAzimuthalAngle())
-                .setSupportsElevationAngle(
-                        capabilities.supportsElevationAngle())
-                .setSupportsRangingIntervalReconfigure(
-                        capabilities.supportsRangingIntervalReconfigure())
-                .setMinRangingInterval(Duration.ofMillis(
-                        capabilities.getMinRangingInterval()))
-                .setSupportedChannels(
-                        capabilities.getSupportedChannels())
-                .setSupportedNtfConfigs(
-                        capabilities.getSupportedNtfConfigs())
-                .setSupportedConfigIds(
-                        capabilities.getSupportedConfigIds())
-                .setSupportedSlotDurations(
-                        capabilities.getSupportedSlotDurations())
-                .setSupportedRangingUpdateRates(
-                        capabilities.getSupportedRangingUpdateRates())
-                .setSupportedPreambleIndexes(capabilities.getSupportedPreambleIndexes())
-                .setHasBackgroundRangingSupport(
-                        capabilities.hasBackgroundRangingSupport())
-                .setCountryCode(capabilities.getCountryCode())
-                .setDlTdoaSupported(capabilities.supportsDlTdoa())
-                .setSupportedAntennaModes(new ArrayList<>(capabilities.getSupportedAntennaModes()))
-                .setDlTdoaRangingIndexesUpdateSupported(
-                        capabilities.supportsDlTdoaRangingIndexesUpdate())
-                .build();
+        UwbRangingCapabilities.Builder builder =
+                new UwbRangingCapabilities.Builder()
+                        .setSupportsDistance(capabilities.supportsDistance())
+                        .setSupportsAzimuthalAngle(capabilities.supportsAzimuthalAngle())
+                        .setSupportsElevationAngle(capabilities.supportsElevationAngle())
+                        .setSupportsRangingIntervalReconfigure(
+                                capabilities.supportsRangingIntervalReconfigure())
+                        .setMinRangingInterval(
+                                Duration.ofMillis(capabilities.getMinRangingInterval()))
+                        .setSupportedChannels(capabilities.getSupportedChannels())
+                        .setSupportedNtfConfigs(capabilities.getSupportedNtfConfigs())
+                        .setSupportedConfigIds(capabilities.getSupportedConfigIds())
+                        .setSupportedSlotDurations(capabilities.getSupportedSlotDurations())
+                        .setSupportedRangingUpdateRates(
+                                capabilities.getSupportedRangingUpdateRates())
+                        .setSupportedPreambleIndexes(capabilities.getSupportedPreambleIndexes())
+                        .setHasBackgroundRangingSupport(capabilities.hasBackgroundRangingSupport())
+                        .setCountryCode(capabilities.getCountryCode())
+                        .setDlTdoaSupported(capabilities.supportsDlTdoa())
+                        .setSupportedAntennaModes(
+                                new ArrayList<>(capabilities.getSupportedAntennaModes()))
+                        .setDlTdoaRangingIndexesUpdateSupported(
+                                capabilities.supportsDlTdoaRangingIndexesUpdate());
+
+        if (capabilities.getUwb4abCapabilities() != null) {
+            builder.setUwb4abCapabilities(
+                    new android.ranging.uwb.Uwb4abCapabilities.Builder()
+                            .setSupported4abNbMmsRangingModes(
+                                    capabilities.getUwb4abCapabilities().getSupportedRangingModes())
+                            .setSupported4abNbMmsPhyParameterSets(
+                                    capabilities
+                                            .getUwb4abCapabilities()
+                                            .getSupportedPhyParameterSets())
+                            .build());
+        }
+        return builder.build();
     }
 
     @Override

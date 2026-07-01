@@ -36,9 +36,9 @@ import static com.google.uwb.support.fira.FiraParams.AOA_RESULT_REQUEST_MODE_REQ
 import static com.google.uwb.support.fira.FiraParams.AOA_RESULT_REQUEST_MODE_REQ_AOA_RESULTS_AZIMUTH_ONLY;
 import static com.google.uwb.support.fira.FiraParams.AOA_RESULT_REQUEST_MODE_REQ_AOA_RESULTS_ELEVATION_ONLY;
 import static com.google.uwb.support.fira.FiraParams.AOA_RESULT_REQUEST_MODE_REQ_AOA_RESULTS_INTERLEAVED;
-import static com.google.uwb.support.fira.FiraParams.CONTENTION_BASED_RANGING;
 import static com.google.uwb.support.fira.FiraParams.BPRF_PHR_DATA_RATE_6M81;
 import static com.google.uwb.support.fira.FiraParams.BPRF_PHR_DATA_RATE_850K;
+import static com.google.uwb.support.fira.FiraParams.CONTENTION_BASED_RANGING;
 import static com.google.uwb.support.fira.FiraParams.HOPPING_MODE_DISABLE;
 import static com.google.uwb.support.fira.FiraParams.MEASUREMENT_REPORT_PHASE_NOTSET;
 import static com.google.uwb.support.fira.FiraParams.MEASUREMENT_REPORT_PHASE_SET;
@@ -123,8 +123,8 @@ import com.google.uwb.support.ccc.CccParams;
 import com.google.uwb.support.ccc.CccPulseShapeCombo;
 import com.google.uwb.support.ccc.CccStartRangingParams;
 import com.google.uwb.support.dltdoa.DlTDoARangingRoundsUpdate;
-import com.google.uwb.support.fira.FiraHybridSessionControllerConfig;
 import com.google.uwb.support.fira.FiraHybridSessionControleeConfig;
+import com.google.uwb.support.fira.FiraHybridSessionControllerConfig;
 import com.google.uwb.support.fira.FiraOpenSessionParams;
 import com.google.uwb.support.fira.FiraParams;
 import com.google.uwb.support.fira.FiraRangingReconfigureParams;
@@ -1047,11 +1047,46 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                     String antennaMode = getNextArgRequired();
                     switch (antennaMode) {
                         case "omni" -> builder.setAntennaMode((byte) ANTENNA_MODE_OMNI);
-                        case "directional" -> builder.setAntennaMode((byte) ANTENNA_MODE_DIRECTIONAL);
+                        case "directional" ->
+                                builder.setAntennaMode((byte) ANTENNA_MODE_DIRECTIONAL);
                         case "unset" -> builder.setAntennaMode((byte) ANTENNA_MODE_UNSET);
                         default -> builder.setAntennaMode((byte) Integer.parseInt(antennaMode));
                     }
                 }
+                case "--4ab-nb-mms-num-fragments" ->
+                        builder.set4abNbMmsNumFragments(Integer.parseInt(getNextArgRequired()));
+                case "--4ab-nb-mms-nb-channel" ->
+                        builder.set4abNbMmsNbChannel(Integer.parseInt(getNextArgRequired()));
+                case "--4ab-nb-mms-cca-mode" ->
+                        builder.set4abNbMmsCcaMode(
+                                getNextArgRequiredTrueOrFalse("enabled", "disabled"));
+                case "--4ab-nb-mms-cca-duration" ->
+                        builder.set4abNbMmsCcaDuration(Integer.parseInt(getNextArgRequired()));
+                case "--4ab-nb-mms-ranging-mode" ->
+                        builder.set4abNbMmsRangingMode(Integer.parseInt(getNextArgRequired()));
+                case "--4ab-nb-mms-phy-parameter-set" ->
+                        builder.set4abNbMmsPhyParameterSet(Integer.parseInt(getNextArgRequired()));
+                case "--4ab-nb-mms-rp-slot-nb" ->
+                        builder.set4abNbMmsRpSlotNb(Integer.parseInt(getNextArgRequired()));
+                case "--4ab-nb-mms-rsf-code-idx" ->
+                        builder.set4abNbMmsRsfCodeIdx(Integer.parseInt(getNextArgRequired()));
+                case "--4ab-nb-mms-rsf-zeros" ->
+                        builder.set4abNbMmsRsfZeros(Integer.parseInt(getNextArgRequired()));
+                case "--4ab-nb-mms-msr" ->
+                        builder.set4abNbMmsMsr(Integer.parseInt(getNextArgRequired()));
+                case "--4ab-nb-mms-rif-length" ->
+                        builder.set4abNbMmsRifLength(Integer.parseInt(getNextArgRequired()));
+                case "--4ab-nb-mms-report-mode" ->
+                        builder.set4abNbMmsReportMode(Integer.parseInt(getNextArgRequired()));
+                case "--4ab-nb-mms-device-irk" ->
+                        builder.set4abNbMmsDeviceIrk(
+                                BaseEncoding.base16().decode(getNextArgRequired().toUpperCase()));
+                case "--4ab-nb-mms-dst-irk" ->
+                        builder.set4abNbMmsDstIrk(
+                                BaseEncoding.base16().decode(getNextArgRequired().toUpperCase()));
+                case "--4ab-nb-mms-dst-rpa-prand" ->
+                        builder.set4abNbMmsDstRpaPrand(
+                                BaseEncoding.base16().decode(getNextArgRequired().toUpperCase()));
                 default -> throw new IllegalArgumentException("Unsupported option: " + option);
             }
         }
@@ -2825,52 +2860,69 @@ public class UwbShellCommand extends BasicShellCommandHandler {
         pw.println("    If 'hw_idle_turn_off_enabled' feature is enabled, vote for UWB on");
         pw.println("  disable-uwb-hw");
         pw.println("    If 'hw_idle_turn_off_enabled' feature is enabled, vote for UWB off");
-        pw.println("  start-fira-ranging-session\n"
-                + "    [-b blocking call](block)\n"
-                + "    [-i <sessionId>](session-id)\n"
-                + "    [-c <channel>](channel-number)\n"
-                + "    [-t controller|controlee](device-type)\n"
-                + "    [-r initiator|responder](device-role)\n"
-                + "    [-a <deviceAddress>](device-address)\n"
-                + "    [-d <destAddress-1, destAddress-2,...>](dest-addresses)\n"
-                + "    [-m <unicast|one-to-many|many-to-many>](multi-node-mode)\n"
-                + "    [-u ds-twr|ss-twr|ds-twr-non-deferred|ss-twr-non-deferred](round-usage)\n"
-                + "    [-l <ranging-interval-ms>](ranging-interval-ms)\n"
-                + "    [-s <slots-per-ranging-round>](slots-per-ranging-round)\n"
-                + "    [-x <proximity-near-cm, proximity-far-cm>](range-data-ntf-proximity)\n"
-                + "    [-R enabled|disabled](range-data-notification)\n"
-                + "    [-z <numRangeMrmts, numAoaAzimuthMrmts, numAoaElevationMrmts>"
-                + "(interleaving-ratio)\n"
-                + "    [-e none|enabled|azimuth-only|elevation-only](aoa-result-request)\n"
-                + "    [-f <tof,azimuth,elevation,aoa-fom>(result-report-config)\n"
-                + "    [-g <staticStsIV>(sts-iv: staticStsIV 6-bytes)\n"
-                + "    [-v <staticStsVendorId>(vendor-id: staticStsVendorId 2-bytes)\n"
-                + "    [-h <slot-duration-rstu>(slot-duration-rstu, default=2400)\n"
-                + "    [-w enabled|disabled](has-result-report-phase)\n"
-                + "    [-y enabled|disabled](hopping-mode, default = disabled)\n"
-                + "    [-p <preamble-code-index>](preamble-code-index, default = 10)\n"
-                + "    [-o static|provisioned](sts-config-type)\n"
-                + "    [-n <sessionKey>](session-key 16 or 32 bytes)\n"
-                + "    [-k <subSessionKey>](sub-session-key 16 or 32 bytes)\n"
-                + "    [-j <errorStreakTimeoutMs>]"
-                + "(error-streak-timeout-ms in millis, default=30000)\n"
-                + "    [-q <sessionPriority>](session-priority 1-49 or 51-100)\n"
-                + "    [-P bprf|hprf](prf-mode)\n"
-                + "    [-D 6m81|7m80|27m2|31m2](psdu-data-rate)\n"
-                + "    [-B 850k|6m81](bprf-phr-data-rate)\n"
-                + "    [-A enabled|disabled](tx-adaptive-power, default = disabled)\n"
-                + "    [-S <sfd_id>](sfd-id 0-4, default = 2)\n"
-                + "    [--is-key-rotation-enabled enabled|disabled]\n"
-                + "    [--key-rotation-rate <int>]\n"
-                + "    [--max-ranging-round-retries <int>]\n"
-                + "    [--max-number-of-measurements <int>]\n"
-                + "    [--in-band-termination-attempt-count <int>]\n"
-                + "    [--antenna-mode omni|directional|unset](antenna-mode, default = unset)\n"
-                + ""
-                + "    Starts a FiRa ranging session with the provided params."
-                + " Note: default behavior is to cache the latest ranging reports which can be"
-                + " retrieved using |get-ranging-session-reports|");
-        pw.print("""
+        pw.println(
+                "  start-fira-ranging-session\n"
+                    + "    [-b blocking call](block)\n"
+                    + "    [-i <sessionId>](session-id)\n"
+                    + "    [-c <channel>](channel-number)\n"
+                    + "    [-t controller|controlee](device-type)\n"
+                    + "    [-r initiator|responder](device-role)\n"
+                    + "    [-a <deviceAddress>](device-address)\n"
+                    + "    [-d <destAddress-1, destAddress-2,...>](dest-addresses)\n"
+                    + "    [-m <unicast|one-to-many|many-to-many>](multi-node-mode)\n"
+                    + "    [-u"
+                    + " ds-twr|ss-twr|ds-twr-non-deferred|ss-twr-non-deferred](round-usage)\n"
+                    + "    [-l <ranging-interval-ms>](ranging-interval-ms)\n"
+                    + "    [-s <slots-per-ranging-round>](slots-per-ranging-round)\n"
+                    + "    [-x <proximity-near-cm, proximity-far-cm>](range-data-ntf-proximity)\n"
+                    + "    [-R enabled|disabled](range-data-notification)\n"
+                    + "    [-z <numRangeMrmts, numAoaAzimuthMrmts,"
+                    + " numAoaElevationMrmts>(interleaving-ratio)\n"
+                    + "    [-e none|enabled|azimuth-only|elevation-only](aoa-result-request)\n"
+                    + "    [-f <tof,azimuth,elevation,aoa-fom>(result-report-config)\n"
+                    + "    [-g <staticStsIV>(sts-iv: staticStsIV 6-bytes)\n"
+                    + "    [-v <staticStsVendorId>(vendor-id: staticStsVendorId 2-bytes)\n"
+                    + "    [-h <slot-duration-rstu>(slot-duration-rstu, default=2400)\n"
+                    + "    [-w enabled|disabled](has-result-report-phase)\n"
+                    + "    [-y enabled|disabled](hopping-mode, default = disabled)\n"
+                    + "    [-p <preamble-code-index>](preamble-code-index, default = 10)\n"
+                    + "    [-o static|provisioned](sts-config-type)\n"
+                    + "    [-n <sessionKey>](session-key 16 or 32 bytes)\n"
+                    + "    [-k <subSessionKey>](sub-session-key 16 or 32 bytes)\n"
+                    + "    [-j <errorStreakTimeoutMs>](error-streak-timeout-ms in millis,"
+                    + " default=30000)\n"
+                    + "    [-q <sessionPriority>](session-priority 1-49 or 51-100)\n"
+                    + "    [-P bprf|hprf](prf-mode)\n"
+                    + "    [-D 6m81|7m80|27m2|31m2](psdu-data-rate)\n"
+                    + "    [-B 850k|6m81](bprf-phr-data-rate)\n"
+                    + "    [-A enabled|disabled](tx-adaptive-power, default = disabled)\n"
+                    + "    [-S <sfd_id>](sfd-id 0-4, default = 2)\n"
+                    + "    [--is-key-rotation-enabled enabled|disabled]\n"
+                    + "    [--key-rotation-rate <int>]\n"
+                    + "    [--max-ranging-round-retries <int>]\n"
+                    + "    [--max-number-of-measurements <int>]\n"
+                    + "    [--in-band-termination-attempt-count <int>]\n"
+                    + "    [--antenna-mode omni|directional|unset](antenna-mode, default = unset)\n"
+                    + "    [--4ab-nb-mms-num-fragments <int>]\n"
+                    + "    [--4ab-nb-mms-nb-channel <int>]\n"
+                    + "    [--4ab-nb-mms-cca-mode enabled|disabled]\n"
+                    + "    [--4ab-nb-mms-cca-duration <int>]\n"
+                    + "    [--4ab-nb-mms-ranging-mode <int>]\n"
+                    + "    [--4ab-nb-mms-phy-parameter-set <int>]\n"
+                    + "    [--4ab-nb-mms-rp-slot-nb <int>]\n"
+                    + "    [--4ab-nb-mms-rsf-code-idx <int>]\n"
+                    + "    [--4ab-nb-mms-rsf-zeros <int>]\n"
+                    + "    [--4ab-nb-mms-msr <int>]\n"
+                    + "    [--4ab-nb-mms-rif-length <int>]\n"
+                    + "    [--4ab-nb-mms-report-mode <int>]\n"
+                    + "    [--4ab-nb-mms-device-irk <hex>](16-bytes)\n"
+                    + "    [--4ab-nb-mms-dst-irk <hex>](16-bytes)\n"
+                    + "    [--4ab-nb-mms-dst-rpa-prand <hex>](16-bytes)\n"
+                    + "    Starts a FiRa ranging session with the provided params. Note: default"
+                    + " behavior is to cache the latest ranging reports which can be retrieved"
+                    + " using |get-ranging-session-reports|");
+        pw.print(
+                """
                   start-contention-ranging-session
                     [-b blocking call](block)
                     [-i <sessionId>](session-id)
@@ -2889,7 +2941,8 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                 (default=disabled for SS-TWR and eSS-TWR, default=enabled for DS-TWR and aDS-TWR)
                     Starts a FiRa contention-based ranging session.
                 """);
-        pw.print("""
+        pw.print(
+                """
                   start-dl-tdoa-ranging-session
                     [-b blocking call](block)
                     [-i <sessionId>](session-id)
@@ -2973,14 +3026,16 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                 + "    [-c <range-data-ntf-cfg>](range-data-ntf-cfg)\n"
                 + "    [-n <proximity-near>(range-data-proximity-near)\n"
                 + "    [-f <proximity-far>](range-data-proximity-far)");
-        pw.print("""
+        pw.print(
+                """
                   update-dl-tdoa-ranging-rounds <sessionId>
                     [--number-of-ranging-rounds <int>](number-of-ranging-rounds)
                     [--ranging-round-indexes <int>,<int>,...,<int>]
                     Updates the number of ranging rounds and the ranging round indexes for a \
                 FiRa DL-TDoA ranging session.
                 """);
-        pw.print("""
+        pw.print(
+                """
                   create-hus-primary-session
                     [-i <sessionId>](session-id)
                     [-c <channel>](channel-number)
@@ -2992,20 +3047,23 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                     [-a <deviceAddress>](device-address)
                     Creates a new HUS primary session.
                 """);
-        pw.print("""
+        pw.print(
+                """
                   reconfigure-hus-controller-session <sessionId>
                     [--number-of-phases <int>]
                     [--phase-list sessionId-1:startSlotIndex-1:endSlotIndex-1:controllerAddress-1,\
                 sessionId-2:startSlotIndex-2:endSlotIndex-2:controllerAddress-2,...]
                     Reconfigures an existing HUS primary controller session.
                 """);
-        pw.print("""
+        pw.print(
+                """
                   reconfigure-hus-controlee-session <sessionId>
                     [--number-of-phases <int>]
                     [--phase-list sessionId-1,sessionId-2,...]
                     Reconfigures an existing HUS primary controlee session.
                 """);
-        pw.print("""
+        pw.print(
+                """
                   create-hus-time-scheduled-session
                     [-i <sessionId>](session-id)
                     [-c <channel>](channel-number)
@@ -3024,7 +3082,8 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                     [--piggyback enabled|disabled](default=disabled)
                     Creates a new HUS secondary time scheduled session.
                 """);
-        pw.print("""
+        pw.print(
+                """
                   create-hus-contention-based-session
                     [-i <sessionId>](session-id)
                     [-c <channel>](channel-number)
@@ -3041,17 +3100,20 @@ public class UwbShellCommand extends BasicShellCommandHandler {
                     [--piggyback enabled|disabled](default=disabled)
                     Creates a new HUS secondary contention-based session.
                 """);
-        pw.print("""
+        pw.print(
+                """
                   start-hus-ranging-session <sessionId>
                     [--apply-to-secondary-sessions enabled|disabled](default=enabled)
                     Starts an existing HUS ranging session.
                 """);
-        pw.print("""
+        pw.print(
+                """
                   stop-hus-ranging-session <sessionId>
                     [--apply-to-secondary-sessions enabled|disabled](default=enabled)
                     Stops an existing HUS ranging session.
                 """);
-        pw.print("""
+        pw.print(
+                """
                   destroy-hus-ranging-session <sessionId>
                     [--apply-to-secondary-sessions enabled|disabled](default=enabled)
                     Destroys an existing HUS session.
