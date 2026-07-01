@@ -32,7 +32,6 @@ import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.uwb.util.FileUtils;
 
-
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FileDescriptor;
@@ -85,8 +84,9 @@ public class UwbSettingsStore {
      */
     public static final Key<Boolean> SETTINGS_TOGGLE_STATE =
             new Key<>("settings_toggle", true);
+
     public static final Key<String> SETTINGS_LOG_MODE =
-            new Key<>("settings_log_mode", UciLogModeStore.Mode.FILTERED.getMode());
+            new Key<>("settings_log_mode", UciLogModeStore.MODE_FILTERED);
 
     public static final Key<Boolean> SETTINGS_FIRST_TOGGLE_DONE =
             new Key<>("settings_first_toggle_done", false);
