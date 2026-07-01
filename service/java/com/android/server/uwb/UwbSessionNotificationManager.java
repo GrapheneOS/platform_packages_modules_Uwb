@@ -33,6 +33,7 @@ import android.uwb.UwbAddress;
 
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.uwb.UwbSessionManager.UwbSession;
+import com.android.server.uwb.data.Uwb4abNbMmsMeasurement;
 import com.android.server.uwb.data.UwbDlTDoAMeasurement;
 import com.android.server.uwb.data.UwbOwrAoaMeasurement;
 import com.android.server.uwb.data.UwbRadarData;
@@ -820,11 +821,13 @@ public class UwbSessionNotificationManager {
             Params sessionParams, long elapsedRealtimeNanos, UwbSession uwbSession) {
         if (rangingData.getRangingMeasuresType() != UwbUciConstants.RANGING_MEASUREMENT_TYPE_TWO_WAY
                 && rangingData.getRangingMeasuresType()
-                    != UwbUciConstants.RANGING_MEASUREMENT_TYPE_OWR_AOA
+                        != UwbUciConstants.RANGING_MEASUREMENT_TYPE_OWR_AOA
                 && rangingData.getRangingMeasuresType()
-                    != UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA
+                        != UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA
                 && rangingData.getRangingMeasuresType()
-                    != UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA_V2) {
+                        != UwbUciConstants.RANGING_MEASUREMENT_TYPE_DL_TDOA_V2
+                && rangingData.getRangingMeasuresType()
+                        != UwbUciConstants.RANGING_MEASUREMENT_TYPE_UWB_4AB_NB_MMS) {
             return null;
         }
         boolean isAoaAzimuthEnabled = true;
@@ -1031,6 +1034,36 @@ public class UwbSessionNotificationManager {
             }
 
             rangingReportBuilder.addMeasurements(rangingMeasurements);
+        } else if (rangingData.getRangingMeasuresType()
+                == UwbUciConstants.RANGING_MEASUREMENT_TYPE_UWB_4AB_NB_MMS) {
+            List<RangingMeasurement> rangingMeasurements = new ArrayList<>();
+            Uwb4abNbMmsMeasurement[] uwb4abNbMmsMeasurements =
+                    rangingData.getUwb4abNbMmsMeasurements();
+            for (int i = 0; i < rangingData.getNoOfRangingMeasures(); ++i) {
+                int rangingStatus = uwb4abNbMmsMeasurements[i].getStatus();
+
+                RangingMeasurement.Builder rangingMeasurementBuilder =
+                        buildRangingMeasurement(
+                                uwb4abNbMmsMeasurements[i].getRpaHash(),
+                                rangingStatus,
+                                elapsedRealtimeNanos,
+                                0);
+
+                int rssi = uwb4abNbMmsMeasurements[i].getRssi();
+                if (rssi < 0) {
+                    rangingMeasurementBuilder.setRssiDbm(rssi);
+                }
+
+                if (rangingStatus == FiraParams.STATUS_CODE_OK) {
+                    rangingMeasurementBuilder.setDistanceMeasurement(
+                            buildDistanceMeasurement(
+                                    (int) uwb4abNbMmsMeasurements[i].getDistance()));
+                }
+
+                rangingMeasurements.add(rangingMeasurementBuilder.build());
+            }
+
+            rangingReportBuilder.addMeasurements(rangingMeasurements);
         }
         return rangingReportBuilder.build();
     }
@@ -1075,6 +1108,11 @@ public class UwbSessionNotificationManager {
     }
 
     private static UwbAddress getComputedMacAddress(byte[] address) {
+        if (address != null && address.length == 3) {
+            byte[] paddedAddress = new byte[UwbAddress.EXTENDED_ADDRESS_BYTE_LENGTH];
+            System.arraycopy(address, 0, paddedAddress, 0, 3);
+            address = paddedAddress;
+        }
         if (!SdkLevel.isAtLeastU()) {
             return UwbAddress.fromBytes(TlvUtil.getReverseBytes(address));
         }

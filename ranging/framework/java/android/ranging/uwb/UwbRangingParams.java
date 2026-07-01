@@ -57,6 +57,7 @@ public final class UwbRangingParams implements Parcelable {
         mRangingUpdateRate = in.readInt();
         mPeerAddress = in.readParcelable(UwbAddress.class.getClassLoader());
         mSlotDurationMillis = in.readInt();
+        mUwb4abRangingParams = in.readParcelable(Uwb4abRangingParams.class.getClassLoader());
     }
 
     @NonNull
@@ -89,6 +90,7 @@ public final class UwbRangingParams implements Parcelable {
         dest.writeInt(mRangingUpdateRate);
         dest.writeParcelable(mPeerAddress, flags);
         dest.writeInt(mSlotDurationMillis);
+        dest.writeParcelable(mUwb4abRangingParams, flags);
     }
 
     /**
@@ -172,6 +174,8 @@ public final class UwbRangingParams implements Parcelable {
     @SlotDuration
     private final int mSlotDurationMillis;
 
+    private final Uwb4abRangingParams mUwb4abRangingParams;
+
     private UwbRangingParams(Builder builder) {
         mSessionId = builder.mSessionId;
         mSubSessionId = builder.mSubSessionId;
@@ -183,6 +187,7 @@ public final class UwbRangingParams implements Parcelable {
         mPeerAddress = builder.mPeerAddress;
         mRangingUpdateRate = builder.mRangingUpdateRate;
         mSlotDurationMillis = builder.mSlotDuration;
+        mUwb4abRangingParams = builder.mUwb4abRangingParams;
     }
 
     /**
@@ -286,6 +291,17 @@ public final class UwbRangingParams implements Parcelable {
     }
 
     /**
+     * Returns the 4ab ranging params.
+     *
+     * @return the 4ab ranging params.
+     */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @Nullable
+    public Uwb4abRangingParams getUwb4abRangingParams() {
+        return mUwb4abRangingParams;
+    }
+
+    /**
      * Builder class for creating instances of {@link UwbRangingParams}
      */
     public static final class Builder {
@@ -301,6 +317,7 @@ public final class UwbRangingParams implements Parcelable {
         private int mRangingUpdateRate = UPDATE_RATE_NORMAL;
         @SlotDuration
         private int mSlotDuration = DURATION_2_MS;
+        private Uwb4abRangingParams mUwb4abRangingParams = null;
 
         /**
          * Constructs a new {@link Builder} for creating a ranging session.
@@ -409,6 +426,19 @@ public final class UwbRangingParams implements Parcelable {
         }
 
         /**
+         * Sets the UWB 4ab ranging parameters.
+         *
+         * @param params the 4ab ranging params.
+         * @return this Builder instance.
+         */
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        @NonNull
+        public Builder setUwb4abRangingParams(@NonNull Uwb4abRangingParams params) {
+            mUwb4abRangingParams = params;
+            return this;
+        }
+
+        /**
          * Builds a new instance of {@link UwbRangingParams}.
          *
          * @return a new instance of {@link UwbRangingParams} created using the current state of
@@ -443,6 +473,8 @@ public final class UwbRangingParams implements Parcelable {
                 + mRangingUpdateRate
                 + ", mSlotDurationMillis="
                 + mSlotDurationMillis
+                + ", mUwb4abRangingParams="
+                + mUwb4abRangingParams
                 + " }";
     }
 
@@ -457,7 +489,8 @@ public final class UwbRangingParams implements Parcelable {
                 mDeviceAddress, that.mDeviceAddress) && Objects.deepEquals(mSessionKeyInfo,
                 that.mSessionKeyInfo) && Objects.deepEquals(mSubSessionKeyInfo,
                 that.mSubSessionKeyInfo) && Objects.equals(mComplexChannel,
-                that.mComplexChannel) && Objects.equals(mPeerAddress, that.mPeerAddress);
+                that.mComplexChannel) && Objects.equals(mPeerAddress, that.mPeerAddress)
+                && Objects.equals(mUwb4abRangingParams, that.mUwb4abRangingParams);
     }
 
     @Hide
@@ -466,7 +499,7 @@ public final class UwbRangingParams implements Parcelable {
         return Objects.hash(mSessionId, mSubSessionId, mConfigId, mDeviceAddress,
                 Arrays.hashCode(mSessionKeyInfo), Arrays.hashCode(mSubSessionKeyInfo),
                 mComplexChannel,
-                mPeerAddress, mRangingUpdateRate, mSlotDurationMillis);
+                mPeerAddress, mRangingUpdateRate, mSlotDurationMillis, mUwb4abRangingParams);
     }
 
     @Hide

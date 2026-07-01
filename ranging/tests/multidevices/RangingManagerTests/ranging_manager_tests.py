@@ -556,7 +556,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
   @CddTest(requirements = ['7.3.13/C-1-1,C-1-2'])
   def test_one_to_one_uwb_ranging_4ab(self):
       """Verifies uwb ranging with peer device using 15.4ab configuration"""
-      self._test_one_to_one_uwb_ranging(uwb.ConfigId.UWB_4AB)
+      self._test_one_to_one_uwb_ranging(uwb.ConfigId.UWB_4AB_NB_MMS)
 
   @CddTest(requirements = ['7.3.13/C-1-1,C-1-2'])
   def test_one_to_one_uwb_ranging_disable_range_data_ntf(self):
@@ -1409,7 +1409,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
   def test_one_to_one_uwb_ranging_4ab_with_oob(self):
     """Verifies UWB 4ab ranging with OOB."""
     self._test_one_to_one_ranging_with_oob(
-        technology=RangingTechnology.UWB_4AB,
+        technology=RangingTechnology.UWB_4AB_NB_MMS,
         ranging_mode=RangingMode.HIGH_ACCURACY,
     )
 

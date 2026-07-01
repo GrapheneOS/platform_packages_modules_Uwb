@@ -546,6 +546,7 @@ public class RangingInjector {
     public List<RangingTechnology> getTechnologyRanking() {
         return Arrays.stream(mDeviceConfigFacade.getTechnologyPreferenceList())
                 .map(RangingTechnology::fromName)
+                .filter(java.util.Objects::nonNull)
                 .toList();
     }
 

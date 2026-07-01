@@ -36,6 +36,7 @@ import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_FREQUENT;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_NORMAL;
 import static android.ranging.uwb.UwbRangingParams.CONFIG_MULTICAST_DS_TWR;
 import static android.ranging.uwb.UwbRangingParams.CONFIG_PROVISIONED_MULTICAST_DS_TWR;
+import static android.ranging.uwb.UwbRangingParams.CONFIG_UNICAST_DS_TWR;
 import static android.ranging.uwb.UwbRangingParams.DURATION_2_MS;
 import static android.ranging.wifi.pd.WifiPdRangingCapabilities.AUTHENTICATED_PASN_MODE;
 import static android.uwb.UwbManager.AdapterStateCallback.STATE_ENABLED_INACTIVE;
@@ -98,6 +99,7 @@ import android.ranging.raw.RawDtTagRangingConfig;
 import android.ranging.raw.RawInitiatorRangingConfig;
 import android.ranging.raw.RawRangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
+import android.ranging.uwb.Uwb4abRangingParams;
 import android.ranging.uwb.DlTdoaRangingParams;
 import android.ranging.uwb.UwbAddress;
 import android.ranging.uwb.UwbComplexChannel;
@@ -157,6 +159,8 @@ public class RangingManagerTest {
     private final Set<Integer> mSupportedTechnologies = new HashSet<>();
     // Latest capabilities received from the RangingManager.
     private static final AtomicReference<RangingCapabilities> sRangingCapabilities = new AtomicReference<>();
+    private static final byte[] DEVICE_IK = new byte[] {
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
 
     @Before
     public void setup() throws Exception {
@@ -1743,7 +1747,7 @@ public class RangingManagerTest {
         if (capabilities.getSupportedPasnModes().contains(AUTHENTICATED_PASN_MODE)) {
             assertThat(params.getPasnMode()).isEqualTo(AUTHENTICATED_PASN_MODE);
             assertThat(params.getPassword()).isEqualTo("test_password");
-            assertThat(params.getDeviceIk()).isEqualTo(new byte[]{1, 2, 3, 4, 5, 6});
+            assertThat(params.getDeviceIk()).isEqualTo(DEVICE_IK);
         }
 
         assertThat(params.getPreambleType()).isEqualTo(capabilities.getMaxPreamble());
@@ -1777,7 +1781,7 @@ public class RangingManagerTest {
         if (capabilities.getSupportedPasnModes().contains(AUTHENTICATED_PASN_MODE)) {
             paramsBuilder.setPasnMode(AUTHENTICATED_PASN_MODE)
                     .setPassword("test_password")
-                    .setDeviceIk(new byte[]{1, 2, 3, 4, 5, 6});
+                    .setDeviceIk(DEVICE_IK);
         }
 
         if (capabilities.is80211azNtbSupported()) {
@@ -2573,11 +2577,11 @@ public class RangingManagerTest {
     @RequiresFlagsEnabled(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
     public void testRangingDevice_getters() throws Exception {
         RangingDevice rangingDevice = new RangingDevice.Builder()
-                .setUuid(UUID.fromString("12345678-1234-1234-1234-123456789012"))
+                .setUuid(UUID.fromString("abcdef01-1234-1234-1234-abcdefabcdef"))
                 .setDlTdoaUwbAddress(UwbAddress.fromBytes(new byte[] {(byte) 0x01, (byte) 0x02}))
                 .build();
         assertThat(rangingDevice.getUuid()).isEqualTo(
-                UUID.fromString("12345678-1234-1234-1234-123456789012"));
+                UUID.fromString("abcdef01-1234-1234-1234-abcdefabcdef"));
         assertThat(rangingDevice.getDlTdoaUwbAddress()).isEqualTo(
                 UwbAddress.fromBytes(new byte[] {(byte) 0x01, (byte) 0x02}));
     }
@@ -2661,6 +2665,52 @@ public class RangingManagerTest {
         rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
         Log.i(TAG, "DL-TDOA ranging session closed.");
+
+        uiAutomation.dropShellPermissionIdentity();
+    }
+
+    @Test
+    @CddTest(requirements = {"7.3.13/C-1-1,C-1-2"})
+    @RequiresFlagsEnabled("com.android.ranging.flags.ranging_stack_enabled")
+    public void testRawInitiatorUwb4abRangingSession() throws Exception {
+        assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB_4AB_NB_MMS));
+        enableUwb();
+        int sessionId = 10;
+        UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+
+        RangingSessionCallback callback = new RangingSessionCallback();
+
+        RangingSession rangingSession = mRangingManager.createRangingSession(
+                MoreExecutors.directExecutor(), callback);
+        assertThat(rangingSession).isNotNull();
+
+        RangingPreference preference = new RangingPreference.Builder(DEVICE_ROLE_INITIATOR,
+                new RawInitiatorRangingConfig.Builder()
+                        .addRawRangingDevice(new RawRangingDevice.Builder()
+                                .setRangingDevice(new RangingDevice.Builder().build())
+                                .setUwbRangingParams(new UwbRangingParams.Builder(
+                                        sessionId, CONFIG_UNICAST_DS_TWR,
+                                        UwbAddress.createRandomShortAddress(),
+                                        UwbAddress.createRandomShortAddress())
+                                        .setSessionKeyInfo(new byte[32])
+                                        .setUwb4abRangingParams(new Uwb4abRangingParams.Builder()
+                                                .setNbChannel(9)
+                                                .setRangingMode(1)
+                                                .setPhyParameterSet(1)
+                                                .build())
+                                        .build())
+                                .build())
+                        .build())
+                .build();
+
+        assertEquals(preference.getRangingParams().getRangingSessionType(), RANGING_SESSION_RAW);
+
+        rangingSession.start(preference);
+        assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
+
+        rangingSession.stop();
+        assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
         uiAutomation.dropShellPermissionIdentity();
     }

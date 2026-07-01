@@ -438,6 +438,9 @@ enum CapTlvType : 8 {
         SUPPORTED_DIAGNOSTICS = 0xE7,
         SUPPORTED_MIN_SLOT_DURATION_RSTU = 0xE8,
         SUPPORTED_MAX_RANGING_SESSION_NUMBER = 0xE9,
+        SUPPORTED_4AB_NB_MMS_PHY_PARAMETER_SETS = 0xEC,
+        SUPPORTED_4AB_NB_MMS_RANGING_COMBINATIONS = 0xED,
+        SUPPORTED_4AB_MMS_FEATURES = 0xEE,
     },
 }
 
@@ -1353,7 +1356,7 @@ enum RangingMeasurementType : 8 {
     DL_TDOA = 0x02,
     OWR_AOA = 0x03,
     DL_TDOA_V2 = 0x06,
-    UWB_4AB_NB_MMS = 0x0A,
+    UWB_4AB_NB_MMS = 0xFF,
 }
 
 packet SessionInfoNtf : SessionControlNotification (opcode = 0x0) { // SESSION_INFO

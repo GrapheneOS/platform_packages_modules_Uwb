@@ -157,7 +157,7 @@ public class FiraEncoderTest {
     private static final String RANGING_ROUND_USAGE_SS_TWR_TLV = "010101";
     private static final String RANGING_ROUND_USAGE_UL_TDOA_TLV = "010100";
     private static final String RANGING_ROUND_USAGE_Dl_TDOA_TLV = "010105";
-    private static final String RANGING_ROUND_USAGE_4AB_NB_MMS_SS_TWR_TLV = "01010B";
+    private static final String RANGING_ROUND_USAGE_4AB_NB_MMS_SS_TWR_TLV = "0101FF";
     private static final String STS_CONFIG_STATIC_TLV = "020100";
     private static final String STS_CONFIG_PROVISIONED_TLV = "020103";
     private static final String MULTI_NODE_MODE_UNICAST_TLV = "030100";

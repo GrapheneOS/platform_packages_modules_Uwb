@@ -25,6 +25,8 @@ pub(crate) const UWB_TWO_WAY_MEASUREMENT_CLASS: &str =
     "com/android/server/uwb/data/UwbTwoWayMeasurement";
 pub(crate) const UWB_OWR_AOA_MEASUREMENT_CLASS: &str =
     "com/android/server/uwb/data/UwbOwrAoaMeasurement";
+pub(crate) const UWB_4AB_NB_MMS_MEASUREMENT_CLASS: &str =
+    "com/android/server/uwb/data/Uwb4abNbMmsMeasurement";
 pub(crate) const VENDOR_RESPONSE_CLASS: &str = "com/android/server/uwb/data/UwbVendorUciResponse";
 pub(crate) const DT_RANGING_ROUNDS_STATUS_CLASS: &str =
     "com/android/server/uwb/data/DtTagUpdateRangingRoundsStatus";

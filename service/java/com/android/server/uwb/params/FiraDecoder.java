@@ -551,7 +551,8 @@ public class FiraDecoder extends TlvDecoder {
             if (isBitSet(rangingMethodUci[1], ALIRO_DS_TWR_DEFERRED)) {
                 rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_ALIRO_DS_TWR_DEFERRED_SUPPORT);
             }
-            if (isBitSet(rangingMethodUci[1], UWB_4AB_NB_MMS_SS_TWR)) {
+            if (rangingMethodUci.length > 1
+                    && isBitSet(rangingMethodUci[1], UWB_4AB_NB_MMS_SS_TWR)) {
                 rangingRoundFlag.add(RangingRoundCapabilityFlag.HAS_4AB_NB_MMS_SS_TWR_SUPPORT);
             }
             builder.setRangingRoundCapabilities(rangingRoundFlag);
