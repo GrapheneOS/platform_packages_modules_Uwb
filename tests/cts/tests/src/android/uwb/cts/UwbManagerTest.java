@@ -3220,6 +3220,7 @@ public class UwbManagerTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = 37)
     @RequiresFlagsEnabled(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
     public void testGetTimesyncConfig() {
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
