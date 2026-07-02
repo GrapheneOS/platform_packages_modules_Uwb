@@ -55,7 +55,6 @@ import org.mockito.junit.MockitoRule;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 
 @RunWith(JUnit4.class)
@@ -79,7 +78,7 @@ public class StreakCounterTest {
     private @Mock AlarmManager mMockAlarmManager;
     private @Mock(answer = Answers.RETURNS_DEEP_STUBS) RangingInjector mMockInjector;
 
-    private final Executor mExecutor = Executors.newFixedThreadPool(10);
+    private final Executor mExecutor = Runnable::run;
     private final RangeHeuristic mInnerHeuristic = new TestHeuristic(mExecutor);
     private StreakCounter mStreakCounter;
     private StreakCounter.Streak mStreak;
