@@ -446,7 +446,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
   def _test_one_to_one_uwb_ranging(self, config_id: int):
       """Verifies uwb ranging with peer device, devices range for 10 seconds."""
       SESSION_HANDLE = str(uuid4())
-      UWB_SESSION_ID = 5
+      UWB_SESSION_ID = random.randint(5+1,0x7FFFFFFF)
       TECHNOLOGIES = {RangingTechnology.UWB}
 
       asserts.skip_if(
@@ -563,7 +563,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
   def test_one_to_one_uwb_ranging_disable_range_data_ntf(self):
     """Verifies device does not receive range data after disabling range data notifications"""
     SESSION_HANDLE = str(uuid4())
-    UWB_SESSION_ID = 5
+    UWB_SESSION_ID = random.randint(5+1,0x7FFFFFFF)
     asserts.skip_if(
         not self.responder.is_ranging_technology_supported(RangingTechnology.UWB),
         f"UWB not supported by responder",
@@ -635,7 +635,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
   def test_uwb_ranging_app_switch_to_bg_and_fg(self):
       """ verifies Uwb ranging with foreground and background"""
       SESSION_HANDLE = str(uuid4())
-      UWB_SESSION_ID = 5
+      UWB_SESSION_ID = random.randint(5+1,0x7FFFFFFF)
       TECHNOLOGIES = {RangingTechnology.UWB}
 
       asserts.skip_if(
@@ -865,7 +865,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       """verifies dynamic peer with UWB"""
 
       SESSION_HANDLE = str(uuid4())
-      UWB_SESSION_ID = 5
+      UWB_SESSION_ID = random.randint(5+1,0x7FFFFFFF)
       TECHNOLOGIES = {RangingTechnology.UWB}
       asserts.skip_if(
           not self.responder.is_ranging_technology_supported(RangingTechnology.UWB),
@@ -964,7 +964,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
   def test_uwb_ranging_measurement_limit(self):
       """Verifies device does not receive range data after measurement limit."""
       SESSION_HANDLE = str(uuid4())
-      UWB_SESSION_ID = 5
+      UWB_SESSION_ID = random.randint(5+1,0x7FFFFFFF)
       asserts.skip_if(self.initiator.ad.is_emulator,
                       "Skipping ranging measurement limit test on emulator")
       asserts.skip_if(

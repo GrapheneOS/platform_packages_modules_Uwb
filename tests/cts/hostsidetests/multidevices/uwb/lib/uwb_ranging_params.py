@@ -1,6 +1,7 @@
 """Class for UWB ranging parameters."""
 # pylint: skip-file
 
+import random
 import dataclasses
 from typing import Any, Dict, List, Optional
 
@@ -366,9 +367,9 @@ class UwbRangingParams():
   device_role: int
   device_address: List[int]
   destination_addresses: Optional[List[List[int]]] = None
-  session_id: int = 10
+  session_id: int = random.randint(10+1,0x7FFFFFFF)
   channel: int = FiraParamEnums.UWB_CHANNEL_9
-  preamble: int = FiraParamEnums.UWB_PREAMBLE_CODE_INDEX_10
+  preamble: int = random.randint(9,12)
   multi_node_mode: int = FiraParamEnums.MULTI_NODE_MODE_ONE_TO_MANY
   ranging_round_usage: int = (
       FiraParamEnums.RANGING_ROUND_USAGE_DS_TWR_DEFERRED_MODE
