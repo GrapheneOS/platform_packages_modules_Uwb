@@ -67,6 +67,20 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
                 && injector.isRangingTechnologyEnabled(RangingTechnology.CS);
     }
 
+    /**
+     * A function to filter out peer CS Capabilities if the underlying bluetooth condition isn't
+     * ready (even if peer is capable of CS ranging). For CS ranging to work, peer must be ble
+     * connected and the connection link must be encrypted (either via Bluetooth Pairing or TAK
+     * Encryption).
+     *
+     * @param peerCapabilities the peer CS capabilities
+     * @param peer the peer
+     * @param userBluetoothDevice peer {@link BluetoothDevice} provided by caller (optional)
+     * @param connectedBluetoothDevice peer {@link BluetoothDevice} connected via GRAPI (optional)
+     * @param bluetoothManager the bluetooth manager
+     * @param injector the ranging injector
+     * @return the filtered peer CS capabilities
+     */
     public static Map<Technology, Capabilities> filterPeerCsCapabilities(
             Map<Technology, Capabilities> peerCapabilities,
             RangingDevice peer,
@@ -89,67 +103,65 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
             return peerCapabilities;
         }
 
-        BluetoothDevice bondedBluetoothDevice =
+        // For encryption via bluetooth bonding, if any.
+        // Resolve the correct pseudo and identity address to the device cache record.
+        BluetoothDevice encryptedBluetoothDevice =
                 BleGattUtils.getBondedBluetoothDevice(
                         userBluetoothDevice != null ? userBluetoothDevice.getAddress() : null,
                         peripheralAddress,
                         injector);
 
-        if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
-            if (bondedBluetoothDevice == null
+        // For encryption provided through TAK workflow, if any.
+        if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
+            if (encryptedBluetoothDevice == null
                     && connectedBluetoothDevice != null
-                    && connectedBluetoothDevice.getBondState() == BluetoothDevice.BOND_BONDED) {
-                bondedBluetoothDevice = connectedBluetoothDevice;
+                    && (connectedBluetoothDevice.getBondState() == BluetoothDevice.BOND_BONDED
+                            || (connectedBluetoothDevice.getTakStatus() != null
+                                    && connectedBluetoothDevice.getTakStatus().getState()
+                                            == BluetoothDevice.TAK_STATE_ENCRYPTED))) {
+                encryptedBluetoothDevice = connectedBluetoothDevice;
             }
         }
 
         boolean isConnected = false;
-        if (bondedBluetoothDevice != null && bluetoothManager != null) {
+        if (encryptedBluetoothDevice != null && bluetoothManager != null) {
             isConnected =
                     bluetoothManager.getConnectionState(
-                                    bondedBluetoothDevice, android.bluetooth.BluetoothProfile.GATT)
+                                    encryptedBluetoothDevice,
+                                    android.bluetooth.BluetoothProfile.GATT)
                             == android.bluetooth.BluetoothProfile.STATE_CONNECTED;
         }
 
-        if (bondedBluetoothDevice == null) {
-            Log.v(
-                    TAG,
-                    "Skipping "
-                            + Technology.BleCs
-                            + " because no Bluetooth bond exists with peer "
-                            + peer);
+        if (encryptedBluetoothDevice == null) {
+            Log.v(TAG, "Skipping CS because no Bluetooth encryption exists with peer " + peer);
             peerCapabilities.remove(Technology.BleCs);
         } else if (!isConnected) {
-            Log.v(
-                    TAG,
-                    "Skipping "
-                            + Technology.BleCs
-                            + ", "
-                            + Technology.BleRssi
-                            + " because peer is not GATT connected "
-                            + peer);
+            Log.v(TAG, "Skipping BLE CS because peer is not bluetooth connected " + peer);
             peerCapabilities.remove(Technology.BleCs);
-            peerCapabilities.remove(Technology.BleRssi);
         } else {
             Log.v(TAG, "Filtered CS Capabilities for peer " + peer);
             Log.v(
                     TAG,
                     "Pseudo address: "
                             + RangingUtils.toAnonymizedMacAddress(
-                                    bondedBluetoothDevice.getAddress()));
+                                    encryptedBluetoothDevice.getAddress()));
             Log.v(
                     TAG,
                     "Identity address: "
                             + RangingUtils.toAnonymizedMacAddress(
-                                    bondedBluetoothDevice.getIdentityAddress()));
+                                    encryptedBluetoothDevice.getIdentityAddress()));
 
-            String address = bondedBluetoothDevice.getAddress();
+            String address = encryptedBluetoothDevice.getAddress();
             if (csCapabilities instanceof BleCsCapabilitiesV4 v4) {
                 csCapabilities =
                         new BleCsCapabilitiesV4.Builder()
                                 .setSecurityLevels(v4.getSecurityLevels())
                                 .setAddress(RangingUtils.macAddressToBytes(address))
                                 .setGattServiceUuid(v4.getGattServiceUuid())
+                                .setGattCharacteristicUuid(v4.getGattCharacteristicUuid())
+                                .setGattInitiatorAuthToken(v4.getGattInitiatorAuthToken())
+                                .setTakKey(v4.getTakKey())
+                                .setTakSupported(v4.getTakSupported())
                                 .build();
             } else if (csCapabilities instanceof BleCsCapabilitiesV1 v1) {
                 csCapabilities =

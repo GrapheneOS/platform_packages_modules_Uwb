@@ -21,7 +21,6 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -30,6 +29,8 @@ import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothGatt;
+import android.bluetooth.BluetoothGattCharacteristic;
 import android.bluetooth.BluetoothGattServer;
 import android.bluetooth.BluetoothGattServerCallback;
 import android.bluetooth.BluetoothManager;
@@ -37,6 +38,7 @@ import android.bluetooth.le.AdvertisingSet;
 import android.bluetooth.le.AdvertisingSetCallback;
 import android.bluetooth.le.BluetoothLeAdvertiser;
 import android.content.Context;
+import android.os.ParcelUuid;
 
 import androidx.test.filters.SmallTest;
 
@@ -51,6 +53,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import java.util.UUID;
+import java.util.concurrent.ScheduledExecutorService;
 
 @RunWith(JUnit4.class)
 @SmallTest
@@ -63,10 +66,15 @@ public class BleGattServerHelperTest {
     @Mock private BluetoothAdapter mMockBluetoothAdapter;
     @Mock private BluetoothLeAdvertiser mMockAdvertiser;
     @Mock private BluetoothGattServer mMockGattServer;
-    @Mock private BleGattServerHelper.BleGattServerListener mMockListener;
+    @Mock private ScheduledExecutorService mMockExecutor;
+    @Mock private BluetoothDevice mMockDevice;
+    @Mock private BluetoothGattCharacteristic mMockCharacteristic;
+
+    private static final byte[] WRONG_TOKEN = new byte[16];
+    private static final byte[] TEST_DATA_BYTE = new byte[] {0x01};
 
     private BleGattServerHelper mBleGattServerHelper;
-    private final UUID mServiceUuid = UUID.randomUUID();
+    private BleGattServerHelper.BleGattServerConfig mConfig;
 
     @Before
     public void setUp() {
@@ -78,50 +86,64 @@ public class BleGattServerHelperTest {
                 .thenReturn(mMockGattServer);
         when(mMockBluetoothAdapter.getBluetoothLeAdvertiser()).thenReturn(mMockAdvertiser);
 
-        mBleGattServerHelper = new BleGattServerHelper(mMockContext);
+        mConfig = new BleGattServerHelper.BleGattServerConfig();
+        mBleGattServerHelper = new BleGattServerHelper(mMockContext, mMockExecutor, mConfig);
+        when(mMockCharacteristic.getUuid()).thenReturn(mConfig.getCharacteristicUuid());
     }
 
     @Test
     public void startServer_bluetoothDisabled_returnsFalse() {
         when(mMockBluetoothAdapter.isEnabled()).thenReturn(false);
-        assertFalse(mBleGattServerHelper.startServer(mServiceUuid, mMockListener));
+
+        boolean result = mBleGattServerHelper.startServer();
+
+        assertFalse(result);
     }
 
     @Test
     public void startServer_gattServerOpenFails_returnsFalse() {
         when(mMockBluetoothManager.openGattServer(eq(mMockContext), any())).thenReturn(null);
-        assertFalse(mBleGattServerHelper.startServer(mServiceUuid, mMockListener));
+
+        boolean result = mBleGattServerHelper.startServer();
+
+        assertFalse(result);
     }
 
     @Test
-    public void startServer_advertiserNull_returnsFalse() {
+    public void startServer_advertiserNull_returnsFalseAndCleansUp() {
         when(mMockBluetoothAdapter.getBluetoothLeAdvertiser()).thenReturn(null);
-        assertFalse(mBleGattServerHelper.startServer(mServiceUuid, mMockListener));
-        // Verify stopServer cleans up
+
+        boolean result = mBleGattServerHelper.startServer();
+
+        assertFalse(result);
         verify(mMockGattServer).clearServices();
         verify(mMockGattServer).close();
     }
 
     @Test
-    public void startServer_success() {
-        assertTrue(mBleGattServerHelper.startServer(mServiceUuid, mMockListener));
+    public void startServer_happyPath_startsSuccessfully() {
+
+        boolean result = mBleGattServerHelper.startServer();
+
+        assertTrue(result);
         verify(mMockGattServer).addService(any());
         verify(mMockAdvertiser)
                 .startAdvertisingSet(any(), any(), any(), any(), any(), anyInt(), anyInt(), any());
     }
 
     @Test
-    public void startServer_alreadyRunning_returnsTrueAndNoOp() {
-        assertTrue(mBleGattServerHelper.startServer(mServiceUuid, mMockListener));
-        assertTrue(mBleGattServerHelper.startServer(mServiceUuid, mMockListener));
+    public void startServer_alreadyRunning_doesNothing() {
+        mBleGattServerHelper.startServer();
+
+        boolean result = mBleGattServerHelper.startServer();
+
+        assertTrue(result);
         verify(mMockGattServer, times(1)).addService(any());
     }
 
     @Test
-    public void stopServer_whenRunning() {
-        assertTrue(mBleGattServerHelper.startServer(mServiceUuid, mMockListener));
-
-        // Simulate successful advertising start so we have an AdvertisingSet
+    public void stopServer_whenRunning_stopsAdvertisingAndCleansUp() {
+        mBleGattServerHelper.startServer();
         ArgumentCaptor<AdvertisingSetCallback> callbackCaptor =
                 ArgumentCaptor.forClass(AdvertisingSetCallback.class);
         verify(mMockAdvertiser)
@@ -148,46 +170,16 @@ public class BleGattServerHelperTest {
     }
 
     @Test
-    public void startServer_stopServer_startServer_success() {
-        assertTrue(mBleGattServerHelper.startServer(mServiceUuid, mMockListener));
-
-        // Simulate successful advertising start
-        ArgumentCaptor<AdvertisingSetCallback> callbackCaptor =
-                ArgumentCaptor.forClass(AdvertisingSetCallback.class);
-        verify(mMockAdvertiser)
-                .startAdvertisingSet(
-                        any(),
-                        any(),
-                        any(),
-                        any(),
-                        any(),
-                        anyInt(),
-                        anyInt(),
-                        callbackCaptor.capture());
-        AdvertisingSet mockAdvertisingSet = mock(AdvertisingSet.class);
-        callbackCaptor
-                .getValue()
-                .onAdvertisingSetStarted(
-                        mockAdvertisingSet, 0, AdvertisingSetCallback.ADVERTISE_SUCCESS);
+    public void stopServer_notRunning_doesNothing() {
 
         mBleGattServerHelper.stopServer();
 
-        // Second start should succeed
-        assertTrue(mBleGattServerHelper.startServer(mServiceUuid, mMockListener));
-        // We verify that addService was called twice (once for each start)
-        verify(mMockGattServer, times(2)).addService(any());
-    }
-
-    @Test
-    public void stopServer_notRunning_noOp() {
-        mBleGattServerHelper.stopServer();
         verify(mMockGattServer, never()).close();
     }
 
     @Test
-    public void advertisingSetStarted_failure_stopsServer() {
-        assertTrue(mBleGattServerHelper.startServer(mServiceUuid, mMockListener));
-
+    public void advertisingSetStarted_failedToStart_stopsServer() {
+        mBleGattServerHelper.startServer();
         ArgumentCaptor<AdvertisingSetCallback> callbackCaptor =
                 ArgumentCaptor.forClass(AdvertisingSetCallback.class);
         verify(mMockAdvertiser)
@@ -211,67 +203,75 @@ public class BleGattServerHelperTest {
     }
 
     @Test
-    public void startServer_differentUuid_stopsAndRestarts() {
-        assertTrue(mBleGattServerHelper.startServer(mServiceUuid, mMockListener));
-
-        // Clear invocations to clearly check the restart behavior
-        clearInvocations(mMockGattServer, mMockAdvertiser);
-
-        UUID newUuid = UUID.randomUUID();
-        assertTrue(mBleGattServerHelper.startServer(newUuid, mMockListener));
-
-        // Verify old server was closed
-        verify(mMockGattServer).clearServices();
-        verify(mMockGattServer).close();
-
-        // Verify new server added service and started advertising
-        verify(mMockGattServer).addService(any());
-        verify(mMockAdvertiser)
-                .startAdvertisingSet(any(), any(), any(), any(), any(), anyInt(), anyInt(), any());
-    }
-
-    @Test
-    public void onAdvertisingSetStarted_whenStopped_stopsAdvertisingSet() {
-        assertTrue(mBleGattServerHelper.startServer(mServiceUuid, mMockListener));
-
-        ArgumentCaptor<AdvertisingSetCallback> callbackCaptor =
-                ArgumentCaptor.forClass(AdvertisingSetCallback.class);
-        verify(mMockAdvertiser)
-                .startAdvertisingSet(
-                        any(),
-                        any(),
-                        any(),
-                        any(),
-                        any(),
-                        anyInt(),
-                        anyInt(),
-                        callbackCaptor.capture());
-
-        // Stop the server before the advertising callback fires
-        mBleGattServerHelper.stopServer();
-
-        AdvertisingSet mockAdvertisingSet = mock(AdvertisingSet.class);
-        callbackCaptor
-                .getValue()
-                .onAdvertisingSetStarted(
-                        mockAdvertisingSet, 0, AdvertisingSetCallback.ADVERTISE_SUCCESS);
-
-        // Verify that the callback immediately stopped the advertising set
-        // because the server was no longer running
-        verify(mMockAdvertiser).stopAdvertisingSet(callbackCaptor.getValue());
-    }
-
-    @Test
-    public void onConnectionStateChange_notifiesListener() {
-        assertTrue(mBleGattServerHelper.startServer(mServiceUuid, mMockListener));
-
-        ArgumentCaptor<BluetoothGattServerCallback> callbackCaptor =
+    public void onCharacteristicWriteRequest_wrongUuid_returnsNotSupported() {
+        mBleGattServerHelper.startServer();
+        ArgumentCaptor<BluetoothGattServerCallback> gattServerCallbackCaptor =
                 ArgumentCaptor.forClass(BluetoothGattServerCallback.class);
-        verify(mMockBluetoothManager).openGattServer(eq(mMockContext), callbackCaptor.capture());
+        verify(mMockBluetoothManager)
+                .openGattServer(eq(mMockContext), gattServerCallbackCaptor.capture());
+        BluetoothGattServerCallback callback = gattServerCallbackCaptor.getValue();
 
-        BluetoothDevice mockDevice = mock(BluetoothDevice.class);
-        callbackCaptor.getValue().onConnectionStateChange(mockDevice, 0, 2);
+        when(mMockCharacteristic.getUuid()).thenReturn(UUID.randomUUID());
 
-        verify(mMockListener).onConnectionStateChange(mockDevice, 0, 2);
+        callback.onCharacteristicWriteRequest(
+                mMockDevice, 123, mMockCharacteristic, false, true, 0, TEST_DATA_BYTE);
+
+        verify(mMockGattServer)
+                .sendResponse(
+                        eq(mMockDevice),
+                        eq(123),
+                        eq(BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED),
+                        eq(0),
+                        any());
+    }
+
+    @Test
+    public void onCharacteristicWriteRequest_wrongAuthToken_returnsFailure() {
+        mBleGattServerHelper.startServer();
+        ArgumentCaptor<BluetoothGattServerCallback> gattServerCallbackCaptor =
+                ArgumentCaptor.forClass(BluetoothGattServerCallback.class);
+        verify(mMockBluetoothManager)
+                .openGattServer(eq(mMockContext), gattServerCallbackCaptor.capture());
+        BluetoothGattServerCallback callback = gattServerCallbackCaptor.getValue();
+
+        callback.onCharacteristicWriteRequest(
+                mMockDevice, 123, mMockCharacteristic, false, true, 0, WRONG_TOKEN);
+
+        verify(mMockGattServer)
+                .sendResponse(
+                        eq(mMockDevice), eq(123), eq(BluetoothGatt.GATT_FAILURE), eq(0), any());
+    }
+
+    @Test
+    public void onCharacteristicWriteRequest_correctAuthToken_startsTakAndReturnsSuccess() {
+        mBleGattServerHelper.startServer();
+        ArgumentCaptor<BluetoothGattServerCallback> gattServerCallbackCaptor =
+                ArgumentCaptor.forClass(BluetoothGattServerCallback.class);
+        verify(mMockBluetoothManager)
+                .openGattServer(eq(mMockContext), gattServerCallbackCaptor.capture());
+        BluetoothGattServerCallback callback = gattServerCallbackCaptor.getValue();
+
+        callback.onCharacteristicWriteRequest(
+                mMockDevice,
+                123,
+                mMockCharacteristic,
+                false,
+                true,
+                0,
+                mConfig.getGattInitiatorAuthToken());
+
+        verify(mMockDevice)
+                .startTakSession(
+                        eq(mConfig.getTakKey()),
+                        eq(new ParcelUuid(mConfig.getServiceUuid())),
+                        eq(mMockExecutor),
+                        any());
+        verify(mMockGattServer)
+                .sendResponse(
+                        eq(mMockDevice),
+                        eq(123),
+                        eq(BluetoothGatt.GATT_SUCCESS),
+                        eq(0),
+                        eq(mConfig.getGattInitiatorAuthToken()));
     }
 }

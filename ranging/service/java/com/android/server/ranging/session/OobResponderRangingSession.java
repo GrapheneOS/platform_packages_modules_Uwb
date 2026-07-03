@@ -19,8 +19,6 @@ package com.android.server.ranging.session;
 import static com.android.server.ranging.common.RangingUtils.technologyBitset;
 
 import android.content.AttributionSource;
-import android.location.Location;
-import android.location.LocationManager;
 import android.ranging.RangingConfig;
 import android.ranging.RangingDevice;
 import android.ranging.SessionConfig;
@@ -103,7 +101,6 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
         mPeer = new OobHandle(mSessionHandle, config.getDeviceHandle().getRangingDevice());
         mOobConnection = mInjector.getOobController().createConnection(mPeer);
         mProtocol = new OobResponderProtocol(mInjector);
-        mBleGattServerHelper = new BleGattServerHelper(mInjector.getContext());
 
         mOobConnection.receiveData().addCallback(mOobConnectionListener, mOobExecutor);
     }
@@ -117,7 +114,8 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
                 case CapabilitiesRequest request ->
                     sendCapabilityResponse(request)
                             .transform(unused -> {
-                                if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+                                if (RangingInjector.isFlagEnabled(
+                                        "rangingBleCsTakBugFixUpdates26Q4")) {
                                     startBleGattServer();
                                 }
                                 return null;
@@ -125,7 +123,7 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
                             .transformAsync(
                                     unused -> mOobConnection.receiveData(), mOobExecutor);
                 case ConfigurationRequestV1 request -> {
-                    if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+                    if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
                         stopBleGattAdvertising();
                     }
                     OobResponderRangingSession.super.startAndKeepAliveUntilClosedExplicitly(
@@ -133,7 +131,7 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
                     yield mOobConnection.receiveData();
                 }
                 case ConfigurationRequestV3 request -> {
-                    if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+                    if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
                         stopBleGattAdvertising();
                     }
                     OobResponderRangingSession.super.startAndKeepAliveUntilClosedExplicitly(
@@ -141,7 +139,7 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
                     yield mOobConnection.receiveData();
                 }
                 case StopRequest request -> {
-                    if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+                    if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
                         stopBleGattServer();
                     }
                     OobResponderRangingSession.super.stopTechnologies(
@@ -212,7 +210,7 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
 
     @Override
     public void close() {
-        if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+        if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
             stopBleGattServer();
         }
         mOobConnection.close();
@@ -223,25 +221,14 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
             BleGattServerHelper.BleGattServerConfig config = mProtocol.getBleGattServerConfig();
             if (config != null) {
                 Log.i(TAG, "Starting dynamic BLE GATT Server...");
-                mBleGattServerHelper.startServer(
-                        config.getServiceUuid(),
-                        new BleGattServerHelper.BleGattServerListener() {
-                            @Override
-                            public void onConnectionStateChange(
-                                    android.bluetooth.BluetoothDevice device,
-                                    int status,
-                                    int newState) {
-                                Log.d(
-                                        TAG,
-                                        "BLE GATT connection state change: device="
-                                                + device
-                                                + ", newState="
-                                                + newState);
-                            }
-                        });
+                if (mBleGattServerHelper == null) {
+                    mBleGattServerHelper =
+                            new BleGattServerHelper(mInjector.getContext(), mOobExecutor, config);
+                }
+                mBleGattServerHelper.startServer();
 
             } else {
-                Log.i(TAG, "No BLE GATT Server config provided. Skipping BLE server start.");
+                Log.i(TAG, "No GATT Server config. Skipping server start.");
             }
         }
     }

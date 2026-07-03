@@ -18,10 +18,15 @@ package com.android.server.ranging.blegatt;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothDevice.TakCallback;
+import android.bluetooth.BluetoothGatt;
+import android.bluetooth.BluetoothGattCharacteristic;
 import android.bluetooth.BluetoothGattServer;
 import android.bluetooth.BluetoothGattServerCallback;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothStatusCodes;
+import android.bluetooth.TakStatus;
 import android.bluetooth.le.AdvertiseData;
 import android.bluetooth.le.AdvertisingSet;
 import android.bluetooth.le.AdvertisingSetCallback;
@@ -33,15 +38,21 @@ import android.util.Log;
 
 import androidx.annotation.GuardedBy;
 
+import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.UUID;
+import java.util.concurrent.ScheduledExecutorService;
 
 public class BleGattServerHelper {
     private static final String TAG = BleGattServerHelper.class.getSimpleName();
+
     private final Object mLock = new Object();
 
     private final Context mContext;
+    private final ScheduledExecutorService mExecutor;
     private final BluetoothManager mBluetoothManager;
     private final BluetoothAdapter mBluetoothAdapter;
+    private final BleGattServerConfig mConfig;
 
     @GuardedBy("mLock")
     private BluetoothLeAdvertiser mAdvertiser;
@@ -53,37 +64,22 @@ public class BleGattServerHelper {
     private AdvertisingSet mAdvertisingSet;
 
     @GuardedBy("mLock")
-    private UUID mServiceUuid;
-
-    @GuardedBy("mLock")
-    private BleGattServerListener mListener;
-
-    @GuardedBy("mLock")
     private boolean mIsRunning = false;
 
-    public interface BleGattServerListener {
-        void onConnectionStateChange(BluetoothDevice device, int status, int newState);
-    }
-
-    public BleGattServerHelper(Context context) {
+    public BleGattServerHelper(
+            Context context, ScheduledExecutorService executor, BleGattServerConfig config) {
         mContext = context;
+        mExecutor = executor;
+        mConfig = config;
         mBluetoothManager = context.getSystemService(BluetoothManager.class);
         mBluetoothAdapter = mBluetoothManager != null ? mBluetoothManager.getAdapter() : null;
     }
 
-    public boolean startServer(UUID serviceUuid, BleGattServerListener listener) {
+    public boolean startServer() {
         synchronized (mLock) {
             if (mIsRunning) {
-                if (mServiceUuid != null && mServiceUuid.equals(serviceUuid)) {
-                    Log.w(TAG, "Server is already running with the same UUID.");
-                    return true;
-                } else {
-                    Log.i(
-                            TAG,
-                            "Server running with different UUID. Stopping and restarting to handle"
-                                    + " retries...");
-                    stopServer();
-                }
+                Log.w(TAG, "Server is already running");
+                return true;
             }
 
             if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled()) {
@@ -91,10 +87,7 @@ public class BleGattServerHelper {
                 return false;
             }
 
-            mServiceUuid = serviceUuid;
-            mListener = listener;
-
-            Log.i(TAG, "Starting BLE CS GATT Server...");
+            Log.i(TAG, "Starting BLE GATT Server...");
 
             // 1. Open GATT Server
             mGattServer = mBluetoothManager.openGattServer(mContext, mGattServerCallback);
@@ -103,10 +96,17 @@ public class BleGattServerHelper {
                 return false;
             }
 
-            // 2. Add GATT Service (always added)
+            // 2. Add GATT Service and Characteristic
             BluetoothGattService service =
                     new BluetoothGattService(
-                            mServiceUuid, BluetoothGattService.SERVICE_TYPE_PRIMARY);
+                            mConfig.getServiceUuid(), BluetoothGattService.SERVICE_TYPE_PRIMARY);
+
+            BluetoothGattCharacteristic authCharacteristic =
+                    new BluetoothGattCharacteristic(
+                            mConfig.getCharacteristicUuid(),
+                            BluetoothGattCharacteristic.PROPERTY_WRITE,
+                            BluetoothGattCharacteristic.PERMISSION_WRITE);
+            service.addCharacteristic(authCharacteristic);
             mGattServer.addService(service);
 
             // 3. Start BLE Extended Advertising
@@ -132,12 +132,12 @@ public class BleGattServerHelper {
             AdvertiseData data =
                     new AdvertiseData.Builder()
                             .setIncludeDeviceName(false)
-                            .addServiceUuid(new ParcelUuid(mServiceUuid))
+                            .addServiceUuid(new ParcelUuid(mConfig.getServiceUuid()))
                             .build();
 
             mAdvertiser.startAdvertisingSet(
                     parameters, data, null, null, null, 0, 0, mAdvertisingSetCallback);
-            Log.i(TAG, "GATT Server & LE Extended Advertiser started successfully.");
+            Log.i(TAG, "GATT Server & Advertising started.");
             mIsRunning = true;
             return true;
         }
@@ -148,9 +148,9 @@ public class BleGattServerHelper {
             if (mAdvertiser != null && mAdvertisingSet != null && mBluetoothAdapter.isEnabled()) {
                 try {
                     mAdvertiser.stopAdvertisingSet(mAdvertisingSetCallback);
-                    Log.i(TAG, "BLE Extended Advertising stopped successfully.");
+                    Log.i(TAG, "Advertising stopped.");
                 } catch (Exception e) {
-                    Log.w(TAG, "Error stopping extended advertiser", e);
+                    Log.w(TAG, "Error stopping advertiser", e);
                 }
             }
             mAdvertisingSet = null;
@@ -173,7 +173,6 @@ public class BleGattServerHelper {
                 mGattServer = null;
             }
 
-            mListener = null;
             mIsRunning = false;
             Log.i(TAG, "Server stopped and resources cleaned up.");
         }
@@ -190,8 +189,7 @@ public class BleGattServerHelper {
                             if (!mIsRunning || mAdvertiser == null) {
                                 Log.i(
                                         TAG,
-                                        "Advertising started but server was stopped. Stopping it"
-                                                + " immediately.");
+                                        "Advertising started but server was stopped. Stopping..");
                                 BluetoothLeAdvertiser advertiser =
                                         mBluetoothAdapter.getBluetoothLeAdvertiser();
                                 if (advertiser != null) {
@@ -222,33 +220,129 @@ public class BleGattServerHelper {
                 @Override
                 public void onConnectionStateChange(
                         BluetoothDevice device, int status, int newState) {
-                    Log.i(
-                            TAG,
-                            "onConnectionStateChange: device="
-                                    + device
-                                    + ", status="
-                                    + status
-                                    + ", newState="
-                                    + newState);
-                    BleGattServerListener listenerToNotify;
                     synchronized (mLock) {
-                        listenerToNotify = mListener;
+                        if (!mIsRunning || mGattServer == null) return;
+                        Log.i(
+                                TAG,
+                                "onConnectionStateChange: device="
+                                        + device
+                                        + ", status="
+                                        + status
+                                        + ", newState="
+                                        + newState);
                     }
-                    if (listenerToNotify != null) {
-                        listenerToNotify.onConnectionStateChange(device, status, newState);
+                }
+
+                @Override
+                public void onCharacteristicWriteRequest(
+                        BluetoothDevice device,
+                        int requestId,
+                        BluetoothGattCharacteristic characteristic,
+                        boolean preparedWrite,
+                        boolean responseNeeded,
+                        int offset,
+                        byte[] value) {
+
+                    synchronized (mLock) {
+                        if (!mIsRunning || mGattServer == null) {
+                            Log.w(
+                                    TAG,
+                                    "Ignoring characteristic write request because server is not"
+                                            + " running.");
+                            return;
+                        }
+
+                        int status;
+                        byte[] responseValue = null;
+
+                        if (mConfig != null
+                                && mConfig.getCharacteristicUuid()
+                                        .equals(characteristic.getUuid())) {
+                            if (Arrays.equals(value, mConfig.getGattInitiatorAuthToken())) {
+                                Log.i(TAG, "Pre-TAK initiator authentication succeeds.");
+
+                                Log.i(TAG, "Starting TAK session...");
+                                try {
+                                    device.startTakSession(
+                                            mConfig.getTakKey(),
+                                            new ParcelUuid(mConfig.getServiceUuid()),
+                                            mExecutor,
+                                            mTakCallback);
+                                } catch (SecurityException e) {
+                                    Log.e(TAG, "Failed to start TAK session", e);
+                                }
+
+                                status = BluetoothGatt.GATT_SUCCESS;
+                                responseValue = value;
+                            } else {
+                                Log.e(TAG, "Pre-TAK initiator authentication failed.");
+                                status = BluetoothGatt.GATT_FAILURE;
+                            }
+                        } else {
+                            status = BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED;
+                        }
+
+                        if (responseNeeded) {
+                            mGattServer.sendResponse(
+                                    device, requestId, status, offset, responseValue);
+                        }
+                    }
+                }
+            };
+
+    private final TakCallback mTakCallback =
+            new TakCallback() {
+                @Override
+                public void onTakSessionStatusChanged(BluetoothDevice device, TakStatus takStatus) {
+                    synchronized (mLock) {
+                        if (!mIsRunning || mGattServer == null) return;
+
+                        if (takStatus.getStatusCode() == BluetoothStatusCodes.SUCCESS) {
+                            if (takStatus.getState() == BluetoothDevice.TAK_STATE_ENCRYPTED) {
+                                Log.i(TAG, "TAK session encrypted successfully.");
+                            }
+                        } else {
+                            Log.e(TAG, "TAK session failed: " + takStatus.getStatusCode());
+                        }
                     }
                 }
             };
 
     public static class BleGattServerConfig {
         private final UUID mServiceUuid;
+        private final UUID mCharacteristicUuid;
+        private final byte[] mGattInitiatorAuthToken;
+        private final byte[] mTakKey;
+        private final boolean mTakSupported;
 
         public BleGattServerConfig() {
             mServiceUuid = UUID.randomUUID();
+            mCharacteristicUuid = UUID.randomUUID();
+            mGattInitiatorAuthToken = new byte[16];
+            mTakKey = new byte[16];
+            new SecureRandom().nextBytes(mGattInitiatorAuthToken);
+            new SecureRandom().nextBytes(mTakKey);
+            mTakSupported = BleGattUtils.isTakSupported();
         }
 
         public UUID getServiceUuid() {
             return mServiceUuid;
+        }
+
+        public UUID getCharacteristicUuid() {
+            return mCharacteristicUuid;
+        }
+
+        public byte[] getGattInitiatorAuthToken() {
+            return mGattInitiatorAuthToken;
+        }
+
+        public byte[] getTakKey() {
+            return mTakKey;
+        }
+
+        public boolean isTakSupported() {
+            return mTakSupported;
         }
     }
 }

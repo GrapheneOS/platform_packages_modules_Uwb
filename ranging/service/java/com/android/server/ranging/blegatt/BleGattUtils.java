@@ -18,6 +18,7 @@ package com.android.server.ranging.blegatt;
 
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
+import android.os.Build;
 
 import com.android.server.ranging.RangingInjector;
 
@@ -25,12 +26,12 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.ByteBuffer;
+import java.util.Set;
 import java.util.UUID;
 
 /** Utilities for BLE GATT. */
 public class BleGattUtils {
-    public static final byte TAK_UNSUPPORTED = 0;
-    public static final byte TAK_SUPPORTED = 1;
+    private static final String TAG = BleGattUtils.class.getSimpleName();
 
     /**
      * Checks if there is a bond with the user provided Bluetooth address or the peripheral provided
@@ -56,7 +57,7 @@ public class BleGattUtils {
         if (bluetoothAdapter == null) {
             return null;
         }
-        java.util.Set<BluetoothDevice> bondedDevices = bluetoothAdapter.getBondedDevices();
+        Set<BluetoothDevice> bondedDevices = bluetoothAdapter.getBondedDevices();
         if (bondedDevices == null || bondedDevices.isEmpty()) {
             return null;
         }
@@ -110,5 +111,19 @@ public class BleGattUtils {
         long high = byteBuffer.getLong();
         long low = byteBuffer.getLong();
         return new UUID(high, low);
+    }
+
+    /** Bluetooth TAK is supported if API level >= 37.2 (26Q4 release) */
+    public static boolean isTakSupported() {
+        if (Build.VERSION.SDK_INT >= 37) {
+            int fullSdk = Build.VERSION.SDK_INT_FULL;
+            int major = Build.getMajorSdkVersion(fullSdk);
+            int minor = Build.getMinorSdkVersion(fullSdk);
+
+            // Returns true if it's API 38+, OR if it's exactly API 37 and minor is 2+
+            return (major > 37) || (minor >= 2);
+        }
+
+        return false;
     }
 }

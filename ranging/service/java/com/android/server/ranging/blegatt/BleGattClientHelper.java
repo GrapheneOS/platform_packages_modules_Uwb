@@ -20,8 +20,12 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCallback;
+import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
+import android.bluetooth.BluetoothStatusCodes;
+import android.bluetooth.TakStatus;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanFilter;
@@ -31,105 +35,121 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelUuid;
-import android.ranging.RangingDevice;
-import android.ranging.oob.OobInitiatorRangingConfig;
 import android.util.Log;
 
 import androidx.annotation.GuardedBy;
 
-import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.common.RangingUtils;
-import com.android.server.ranging.oob.OobInitiatorProtocol.PeerCapabilities;
-import com.android.server.ranging.oob.packets.BleCsCapabilitiesV1;
-import com.android.server.ranging.oob.packets.BleCsCapabilitiesV4;
-import com.android.server.ranging.oob.packets.Capabilities;
-import com.android.server.ranging.oob.packets.Technology;
 
-import com.google.common.util.concurrent.FluentFuture;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.SettableFuture;
 
 import java.util.Collections;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
+import java.util.concurrent.TimeoutException;
 
 public class BleGattClientHelper {
     private static final String TAG = BleGattClientHelper.class.getSimpleName();
-    private static final long SCAN_TIMEOUT_MS = 5000;
+    private static final long CONNECTION_TIMEOUT_MS = 5000;
+
+    private enum State {
+        GATT_DISCONNECTED,
+        GATT_SCANNING,
+        GATT_CONNECTING,
+        GATT_CONNECTED,
+        TAK_AUTHENTICATING,
+        TAK_AUTHENTICATED
+    }
+
     private final Object mLock = new Object();
 
     private final Context mContext;
     private final BluetoothManager mBluetoothManager;
     private final BluetoothAdapter mBluetoothAdapter;
     private final Handler mHandler;
+    private final ScheduledExecutorService mExecutor;
 
-    @GuardedBy("mLock")
-    private BluetoothLeScanner mScanner;
+    private final UUID mServiceUuid;
+    private final UUID mCharacteristicUuid;
+    private final boolean mPeerTakSupported;
+    private final byte[] mInitiatorAuthToken;
+    private final byte[] mTakKey;
 
     @GuardedBy("mLock")
     private BluetoothGatt mGatt;
 
     @GuardedBy("mLock")
-    private UUID mServiceUuid;
+    private BluetoothLeScanner mScanner;
 
     @GuardedBy("mLock")
-    private SettableFuture<BluetoothDevice> mAuthFuture;
+    private SettableFuture<BluetoothDevice> mConnectFuture;
 
     @GuardedBy("mLock")
-    private boolean mIsScanning = false;
+    private SettableFuture<Void> mTakAuthFuture;
 
     @GuardedBy("mLock")
-    private boolean mIsConnected = false;
+    private State mState = State.GATT_DISCONNECTED;
 
-    public BleGattClientHelper(Context context) {
+    @GuardedBy("mLock")
+    private ScheduledFuture<?> mTimeoutTask;
+
+    public BleGattClientHelper(
+            Context context,
+            ScheduledExecutorService executor,
+            UUID serviceUuid,
+            UUID characteristicUuid,
+            boolean peerTakSupported,
+            byte[] initiatorAuthToken,
+            byte[] takKey) {
         mContext = context;
         mBluetoothManager = context.getSystemService(BluetoothManager.class);
         mBluetoothAdapter = mBluetoothManager != null ? mBluetoothManager.getAdapter() : null;
         mHandler = new Handler(Looper.getMainLooper());
+        mExecutor = executor;
+        mServiceUuid = serviceUuid;
+        mCharacteristicUuid = characteristicUuid;
+        mPeerTakSupported = peerTakSupported;
+        mInitiatorAuthToken = initiatorAuthToken;
+        mTakKey = takKey;
     }
 
     /**
-     * Scans for and connects to a remote BLE GATT server advertising the specified service UUID.
+     * Connects GATT with peer on an as-needed basis. If the GATT connection already exists, the
+     * function retrieves the {@link BluetoothGatt} instance and skips the connection workflow.
      *
-     * @param serviceUuid The UUID of the GATT service to scan for and connect to.
-     * @param executor The executor to schedule timeout tasks.
      * @return A future that completes with the connected {@link BluetoothDevice} upon success.
      */
-    public ListenableFuture<BluetoothDevice> connect(
-            UUID serviceUuid, ScheduledExecutorService executor) {
+    public ListenableFuture<BluetoothDevice> connect() {
         synchronized (mLock) {
-            if (mIsConnected && mGatt != null) {
-                if (mServiceUuid != null && mServiceUuid.equals(serviceUuid)) {
-                    Log.i(TAG, "Already connected to GATT Server.");
-                    return Futures.immediateFuture(mGatt.getDevice());
-                } else {
-                    Log.i(TAG, "Different service UUID requested. Disconnecting old connection...");
-                    disconnect();
-                }
-            } else if (mAuthFuture != null && !mAuthFuture.isDone()) {
-                Log.w(TAG, "GATT Connection task already in progress.");
-                return mAuthFuture;
+            if ((mState == State.GATT_CONNECTED || mState == State.TAK_AUTHENTICATED)
+                    && mGatt != null) {
+                Log.i(TAG, "Dynamic GATT already completed, state: " + mState);
+                return Futures.immediateFuture(mGatt.getDevice());
+            } else if (mState != State.GATT_DISCONNECTED) {
+                Log.w(TAG, "Dynamic GATT already in progress, state: " + mState);
+                return mConnectFuture;
             }
 
-            mAuthFuture = SettableFuture.create();
+            SettableFuture<BluetoothDevice> future = SettableFuture.create();
+            mConnectFuture = future;
 
             if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled()) {
-                mAuthFuture.setException(
+                future.setException(
                         new IllegalStateException("Bluetooth adapter disabled or unavailable."));
-                return mAuthFuture;
+                return future;
             }
 
             mScanner = mBluetoothAdapter.getBluetoothLeScanner();
             if (mScanner == null) {
-                mAuthFuture.setException(
+                future.setException(
                         new IllegalStateException("Failed to get Bluetooth LE scanner."));
-                return mAuthFuture;
+                return future;
             }
-
-            mServiceUuid = serviceUuid;
 
             Log.i(TAG, "Starting BLE Scan for Service UUID: " + mServiceUuid);
             ScanFilter filter =
@@ -143,31 +163,85 @@ public class BleGattClientHelper {
                             .setPhy(ScanSettings.PHY_LE_ALL_SUPPORTED)
                             .build();
 
-            mIsScanning = true;
+            mState = State.GATT_SCANNING;
             mScanner.startScan(Collections.singletonList(filter), settings, mScanCallback);
 
-            // Schedule timeout
-            var unused =
-                    executor.schedule(
-                            () -> {
-                                synchronized (mLock) {
-                                    if (mIsScanning) {
-                                        Log.e(
-                                                TAG,
-                                                "BLE Scan timed out. Service not found: "
-                                                        + mServiceUuid);
-                                        stopScanInternal();
-                                        mAuthFuture.setException(
-                                                new java.util.concurrent.TimeoutException(
-                                                        "BLE Scan timed out"));
-                                    }
-                                }
-                            },
-                            SCAN_TIMEOUT_MS,
-                            TimeUnit.MILLISECONDS);
-
-            return mAuthFuture;
+            scheduleTimeoutLocked();
+            return future;
         }
+    }
+
+    /**
+     * Triggers the TAK sequence through GATT characteristic write when devices are GATT connected.
+     * The TAK sequence will be skipped if the peer doesn't support TAK or the device is Bluetooth
+     * bonded.
+     */
+    public ListenableFuture<Void> startTak() {
+        synchronized (mLock) {
+            if (mState != State.GATT_CONNECTED || mGatt == null) {
+                Log.e(TAG, "GATT not connected. Skipping TAK. State: " + mState);
+                return Futures.immediateFailedFuture(
+                        new IllegalStateException("GATT not connected"));
+            }
+            if (mTakAuthFuture != null && !mTakAuthFuture.isDone()) {
+                Log.w(TAG, "TAK already in progress.");
+                return mTakAuthFuture;
+            }
+            SettableFuture<Void> future = SettableFuture.create();
+            mTakAuthFuture = future;
+            if (mGatt.getDevice().getBondState() == BluetoothDevice.BOND_BONDED) {
+                Log.i(TAG, "Peer already bonded, skipping TAK.");
+                future.set(null);
+            } else if (mPeerTakSupported) {
+                mState = State.TAK_AUTHENTICATING;
+                Log.i(TAG, "Discovering GATT services for TAK...");
+                mGatt.discoverServices(); // Entry point of GRAPI TAK workflow
+                scheduleTimeoutLocked();
+            } else {
+                Log.i(TAG, "Peer does not support TAK, skipping TAK.");
+                future.set(null);
+            }
+            return future;
+        }
+    }
+
+    @GuardedBy("mLock")
+    private void scheduleTimeoutLocked() {
+        if (mExecutor == null) {
+            Log.e(TAG, "Cannot schedule timeout, executor is null");
+            return;
+        }
+        if (mTimeoutTask != null && !mTimeoutTask.isDone()) {
+            mTimeoutTask.cancel(false);
+        }
+        final SettableFuture<BluetoothDevice> currentConnectFuture = mConnectFuture;
+        final SettableFuture<Void> currentTakAuthFuture = mTakAuthFuture;
+        mTimeoutTask =
+                mExecutor.schedule(
+                        () -> {
+                            synchronized (mLock) {
+                                if (mConnectFuture != currentConnectFuture
+                                        || mTakAuthFuture != currentTakAuthFuture) {
+                                    return;
+                                }
+                                if (mState != State.GATT_CONNECTED
+                                        && mState != State.TAK_AUTHENTICATED
+                                        && mState != State.GATT_DISCONNECTED) {
+                                    Log.e(TAG, "GATT timed out in state: " + mState);
+                                    if (mConnectFuture != null && !mConnectFuture.isDone()) {
+                                        mConnectFuture.setException(
+                                                new TimeoutException("GATT timed out"));
+                                    }
+                                    if (mTakAuthFuture != null && !mTakAuthFuture.isDone()) {
+                                        mTakAuthFuture.setException(
+                                                new TimeoutException("TAK timed out"));
+                                    }
+                                    close();
+                                }
+                            }
+                        },
+                        CONNECTION_TIMEOUT_MS,
+                        TimeUnit.MILLISECONDS);
     }
 
     public BluetoothDevice getConnectedDevice() {
@@ -176,8 +250,12 @@ public class BleGattClientHelper {
         }
     }
 
-    public void disconnect() {
+    public void close() {
         synchronized (mLock) {
+            if (mTimeoutTask != null && !mTimeoutTask.isDone()) {
+                mTimeoutTask.cancel(false);
+                mTimeoutTask = null;
+            }
             stopScanInternal();
             if (mGatt != null) {
                 Log.i(TAG, "Disconnecting and closing GATT client...");
@@ -185,21 +263,29 @@ public class BleGattClientHelper {
                 mGatt.close();
                 mGatt = null;
             }
-            mIsConnected = false;
-            mAuthFuture = null;
+            mState = State.GATT_DISCONNECTED;
+            if (mConnectFuture != null && !mConnectFuture.isDone()) {
+                mConnectFuture.setException(new CancellationException("Client disconnected"));
+            }
+            mConnectFuture = null;
+            if (mTakAuthFuture != null && !mTakAuthFuture.isDone()) {
+                mTakAuthFuture.setException(new CancellationException("Client disconnected"));
+            }
+            mTakAuthFuture = null;
         }
     }
 
     private void stopScanInternal() {
         synchronized (mLock) {
-            if (mIsScanning && mScanner != null && mBluetoothAdapter.isEnabled()) {
+            if (mState == State.GATT_SCANNING
+                    && mScanner != null
+                    && mBluetoothAdapter.isEnabled()) {
                 try {
                     mScanner.stopScan(mScanCallback);
                 } catch (Exception e) {
                     Log.w(TAG, "Error stopping scan", e);
                 }
             }
-            mIsScanning = false;
         }
     }
 
@@ -209,8 +295,9 @@ public class BleGattClientHelper {
                 public void onScanResult(int callbackType, ScanResult result) {
                     BluetoothDevice device = result.getDevice();
                     synchronized (mLock) {
-                        if (!mIsScanning) return;
+                        if (mState != State.GATT_SCANNING) return;
                         stopScanInternal();
+                        mState = State.GATT_CONNECTING;
                     }
                     Log.i(
                             TAG,
@@ -221,7 +308,8 @@ public class BleGattClientHelper {
                     mHandler.post(
                             () -> {
                                 synchronized (mLock) {
-                                    if (mAuthFuture == null || mAuthFuture.isDone()) return;
+                                    if (mState != State.GATT_CONNECTING) return;
+                                    scheduleTimeoutLocked();
                                     mGatt =
                                             device.connectGatt(
                                                     mContext,
@@ -229,11 +317,9 @@ public class BleGattClientHelper {
                                                     mGattCallback,
                                                     BluetoothDevice.TRANSPORT_LE);
                                     if (mGatt == null) {
-                                        Log.e(TAG, "connectGatt returned null");
-                                        mAuthFuture.setException(
-                                                new RuntimeException(
-                                                        "connectGatt failed to start"));
-                                        disconnect();
+                                        mConnectFuture.setException(
+                                                new RuntimeException("connectGatt failed"));
+                                        close();
                                     }
                                 }
                             });
@@ -241,13 +327,13 @@ public class BleGattClientHelper {
 
                 @Override
                 public void onScanFailed(int errorCode) {
-                    Log.e(TAG, "BLE Scan failed with error code: " + errorCode);
+                    Log.e(TAG, "BLE Scan failed. Error: " + errorCode);
                     synchronized (mLock) {
-                        stopScanInternal();
-                        if (mAuthFuture != null) {
-                            mAuthFuture.setException(
+                        if (mConnectFuture != null && !mConnectFuture.isDone()) {
+                            mConnectFuture.setException(
                                     new RuntimeException("Scan failed: " + errorCode));
                         }
+                        close();
                     }
                 }
             };
@@ -256,151 +342,133 @@ public class BleGattClientHelper {
             new BluetoothGattCallback() {
                 @Override
                 public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
-                    Log.i(
-                            TAG,
-                            "onConnectionStateChange: status=" + status + ", newState=" + newState);
                     synchronized (mLock) {
+                        if (mState == State.GATT_DISCONNECTED || mGatt == null) return;
+
                         if (status != BluetoothGatt.GATT_SUCCESS) {
                             Log.e(TAG, "GATT connection failed with status: " + status);
-                            if (mAuthFuture != null && !mAuthFuture.isDone()) {
-                                mAuthFuture.setException(
+                            if (mConnectFuture != null && !mConnectFuture.isDone()) {
+                                mConnectFuture.setException(
                                         new RuntimeException(
                                                 "GATT connection failed: status=" + status));
                             }
-                            disconnect();
+                            close();
                             return;
                         }
 
                         if (newState == BluetoothProfile.STATE_CONNECTED) {
-                            mIsConnected = true;
                             Log.i(TAG, "GATT Connection established successfully!");
-                            if (mAuthFuture != null && !mAuthFuture.isDone()) {
-                                mAuthFuture.set(gatt.getDevice());
+                            mState = State.GATT_CONNECTED;
+                            if (mTimeoutTask != null && !mTimeoutTask.isDone()) {
+                                mTimeoutTask.cancel(false);
+                            }
+                            if (mConnectFuture != null && !mConnectFuture.isDone()) {
+                                mConnectFuture.set(gatt.getDevice());
                             }
                         } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                             Log.i(TAG, "Disconnected from GATT Server.");
-                            mIsConnected = false;
-                            if (mAuthFuture != null && !mAuthFuture.isDone()) {
-                                mAuthFuture.setException(
-                                        new RuntimeException("Disconnected from GATT Server."));
+                            close();
+                        }
+                    }
+                }
+
+                @Override
+                public void onServicesDiscovered(BluetoothGatt gatt, int status) {
+                    synchronized (mLock) {
+                        if (mState == State.GATT_DISCONNECTED || mGatt == null) return;
+
+                        if (status == BluetoothGatt.GATT_SUCCESS) {
+                            BluetoothGattService service = gatt.getService(mServiceUuid);
+                            if (service != null) {
+                                BluetoothGattCharacteristic authChar =
+                                        service.getCharacteristic(mCharacteristicUuid);
+                                // Initiate characteristic write with auth token received in
+                                // CS capabilities exchange to verify device identity
+                                if (authChar != null && mInitiatorAuthToken != null) {
+                                    gatt.writeCharacteristic(
+                                            authChar,
+                                            mInitiatorAuthToken,
+                                            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+                                } else {
+                                    Log.e(TAG, "Auth characteristic not found or token null");
+                                    completeTakWithFailure();
+                                }
+                            } else {
+                                Log.e(TAG, "Service not found");
+                                completeTakWithFailure();
                             }
-                            disconnect();
+                        } else {
+                            Log.e(TAG, "onServicesDiscovered failed: " + status);
+                            completeTakWithFailure();
+                        }
+                    }
+                }
+
+                @Override
+                public void onCharacteristicWrite(
+                        BluetoothGatt gatt,
+                        BluetoothGattCharacteristic characteristic,
+                        int status) {
+                    synchronized (mLock) {
+                        if (mState == State.GATT_DISCONNECTED || mGatt == null) return;
+
+                        if (mCharacteristicUuid != null
+                                && mCharacteristicUuid.equals(characteristic.getUuid())) {
+                            if (status == BluetoothGatt.GATT_SUCCESS) {
+                                Log.i(TAG, "Starting TAK session...");
+                                try {
+                                    gatt.getDevice()
+                                            .startTakSession(
+                                                    mTakKey,
+                                                    new ParcelUuid(mServiceUuid),
+                                                    mExecutor,
+                                                    mTakCallback);
+                                } catch (SecurityException e) {
+                                    Log.e(TAG, "Failed to start TAK session", e);
+                                    completeTakWithFailure();
+                                }
+                            } else {
+                                Log.e(TAG, "TAK auth write failed: " + status);
+                                completeTakWithFailure();
+                            }
                         }
                     }
                 }
             };
 
-    public static FluentFuture<byte[]> connectBleGattIfNeeded(
-            RangingDevice device,
-            byte[] responseData,
-            PeerCapabilities capabilities,
-            OobInitiatorRangingConfig config,
-            RangingInjector rangingInjector,
-            BleGattClientHelper gattClientHelper,
-            ScheduledExecutorService oobExecutor,
-            Consumer<Boolean> setGattConnectedByRangingService,
-            Consumer<BluetoothDevice> setConnectedBluetoothDevice) {
+    private final BluetoothDevice.TakCallback mTakCallback =
+            new BluetoothDevice.TakCallback() {
+                @Override
+                public void onTakSessionStatusChanged(BluetoothDevice device, TakStatus takStatus) {
+                    synchronized (mLock) {
+                        if (mState == State.GATT_DISCONNECTED || mGatt == null) return;
 
-        Capabilities csCapabilities = capabilities.byTechnology().get(Technology.BleCs);
+                        if (takStatus.getStatusCode() == BluetoothStatusCodes.SUCCESS) {
+                            if (takStatus.getState() == BluetoothDevice.TAK_STATE_ENCRYPTED) {
+                                Log.i(TAG, "TAK session encrypted successfully.");
+                                mState = State.TAK_AUTHENTICATED;
+                                if (mTimeoutTask != null && !mTimeoutTask.isDone()) {
+                                    mTimeoutTask.cancel(false);
+                                }
+                                if (mTakAuthFuture != null && !mTakAuthFuture.isDone()) {
+                                    mTakAuthFuture.set(null);
+                                }
+                            }
+                        } else {
+                            Log.e(TAG, "TAK session failed: " + takStatus.getStatusCode());
+                            completeTakWithFailure();
+                        }
+                    }
+                }
+            };
 
-        // Skip if peer is not capable of CS
-        if (csCapabilities == null) {
-            Log.i(TAG, "Peer " + device + " isn't capable of CS. Skipping GATT.");
-            return FluentFuture.from(Futures.immediateFuture(responseData));
-        }
-        // Skip if peer version is not supporting GATT service
-        // GATT service in GRAPI starts from OOB V4/BleCsCapabilitiesV4.
-        if (csCapabilities instanceof BleCsCapabilitiesV1) {
-            Log.i(TAG, "Peer " + device + " OOB version doesn't support GATT. Skipping.");
-            return FluentFuture.from(Futures.immediateFuture(responseData));
-        }
-
-        String peripheralAddress = null;
-        UUID serviceUuid = null;
-        if (csCapabilities instanceof BleCsCapabilitiesV4 csCapabilitiesV4) {
-            peripheralAddress = RangingUtils.macAddressToString(csCapabilitiesV4.getAddress());
-            serviceUuid = BleGattUtils.bytesToUuid(csCapabilitiesV4.getGattServiceUuid());
-        } else {
-            Log.e(TAG, "Unknown BleCsCapabilities version. Skipping GATT.");
-            return FluentFuture.from(Futures.immediateFuture(responseData));
-        }
-
-        BluetoothManager bluetoothManager =
-                (BluetoothManager)
-                        rangingInjector.getContext().getSystemService(Context.BLUETOOTH_SERVICE);
-        BluetoothAdapter bluetoothAdapter =
-                bluetoothManager != null ? bluetoothManager.getAdapter() : null;
-
-        BluetoothDevice userBluetoothDevice =
-                config.getDeviceHandles().stream()
-                        .filter(dh -> dh.getRangingDevice().equals(device))
-                        .findFirst()
-                        .map(android.ranging.oob.DeviceHandle::getBluetoothDevice)
-                        .orElse(null);
-
-        BluetoothDevice peripheralBluetoothDevice = null;
-        if (peripheralAddress != null && bluetoothAdapter != null) {
-            try {
-                peripheralBluetoothDevice = bluetoothAdapter.getRemoteDevice(peripheralAddress);
-            } catch (IllegalArgumentException e) {
-                Log.w(TAG, "Malformed peripheral MAC address: " + peripheralAddress, e);
+    /** When TAK fails, fallback to GATT_CONNECTED as we still holds the GATT connection. */
+    private void completeTakWithFailure() {
+        synchronized (mLock) {
+            if (mTakAuthFuture != null && !mTakAuthFuture.isDone()) {
+                mTakAuthFuture.setException(new RuntimeException("TAK Auth Future Failed"));
             }
-        }
-
-        BluetoothDevice targetBluetoothDevice =
-                (userBluetoothDevice != null) ? userBluetoothDevice : peripheralBluetoothDevice;
-
-        boolean isAlreadyConnected = false;
-        if (targetBluetoothDevice != null && bluetoothManager != null) {
-            isAlreadyConnected =
-                    bluetoothManager.getConnectionState(
-                                    targetBluetoothDevice, BluetoothProfile.GATT)
-                            == BluetoothProfile.STATE_CONNECTED;
-        }
-
-        if (isAlreadyConnected) {
-            Log.i(
-                    TAG,
-                    "GATT already connected to target device: "
-                            + RangingUtils.toAnonymizedMacAddress(
-                                    targetBluetoothDevice.getAddress()));
-            setGattConnectedByRangingService.accept(false);
-            setConnectedBluetoothDevice.accept(targetBluetoothDevice);
-
-            return FluentFuture.from(Futures.immediateFuture(responseData));
-        } else {
-            if (serviceUuid == null) {
-                Log.i(TAG, "No service UUID provided. Skipping GATT connection.");
-                return FluentFuture.from(Futures.immediateFuture(responseData));
-            } else {
-                Log.i(TAG, "Initiating GATT connection for peer " + device);
-                setGattConnectedByRangingService.accept(true);
-
-                ListenableFuture<BluetoothDevice> connectFuture =
-                        gattClientHelper.connect(serviceUuid, oobExecutor);
-
-                return FluentFuture.from(connectFuture)
-                        .transform(
-                                connectedDevice -> {
-                                    Log.i(TAG, "BLE GATT connected for peer: " + device);
-                                    if (connectedDevice != null) {
-                                        setConnectedBluetoothDevice.accept(connectedDevice);
-                                    }
-                                    return responseData;
-                                },
-                                oobExecutor)
-                        .catching(
-                                Throwable.class,
-                                ex -> {
-                                    Log.e(
-                                            TAG,
-                                            "Failed to establish BLE GATT for peer: " + device,
-                                            ex);
-                                    setGattConnectedByRangingService.accept(false);
-                                    return responseData;
-                                },
-                                oobExecutor);
-            }
+            mState = State.GATT_CONNECTED;
         }
     }
 }
