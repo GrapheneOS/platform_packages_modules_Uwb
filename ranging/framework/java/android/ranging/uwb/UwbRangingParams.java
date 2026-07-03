@@ -59,7 +59,9 @@ public final class UwbRangingParams implements Parcelable {
         mRangingUpdateRate = in.readInt();
         mPeerAddress = in.readParcelable(UwbAddress.class.getClassLoader(), UwbAddress.class);
         mSlotDurationMillis = in.readInt();
-        mUwb4abRangingParams = in.readParcelable(Uwb4abRangingParams.class.getClassLoader());
+        mUwb4abRangingParams =
+                in.readParcelable(
+                        Uwb4abRangingParams.class.getClassLoader(), Uwb4abRangingParams.class);
     }
 
     @NonNull
