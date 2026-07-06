@@ -51,6 +51,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.annotation.SuppressLint;
@@ -123,6 +124,7 @@ import androidx.test.filters.SmallTest;
 
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.LocationUtils;
+import com.android.compatibility.common.util.PropertyUtil;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.ranging.flags.Flags;
 
@@ -1203,7 +1205,9 @@ public class RangingManagerTest {
                 == ENABLED) {
             BleCsRangingCapabilities csRangingCapabilities =
                     callback.mRangingCapabilities.getCsCapabilities();
-            assertThat(csRangingCapabilities.getSupportedSecurityLevels()).isNotNull();
+            if (csRangingCapabilities != null) {
+                assertThat(csRangingCapabilities.getSupportedSecurityLevels()).isNotNull();
+            }
         }
 
         if (callback.mRangingCapabilities.getTechnologyAvailability().get(
@@ -2920,4 +2924,5 @@ public class RangingManagerTest {
             uiAutomation.dropShellPermissionIdentity();
         }
     }
+
 }

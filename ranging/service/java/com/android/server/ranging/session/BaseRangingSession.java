@@ -21,7 +21,6 @@ import static android.ranging.RangingCapabilities.NOT_SUPPORTED;
 
 import android.app.AlarmManager;
 import android.content.AttributionSource;
-import android.location.Location;
 import android.os.Binder;
 import android.os.SystemClock;
 import android.ranging.MotionState;
@@ -42,13 +41,9 @@ import com.android.server.ranging.RangingServiceManager.SessionListener;
 import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
 import com.android.server.ranging.common.StateMachine;
-import android.ranging.oob.IOobSendDataListener;
-import android.ranging.oob.OobHandle;
-import com.android.server.ranging.oob.packets.LocationUpdate;
-import com.android.server.ranging.oob.packets.OobMessage;
-import com.android.server.ranging.location.LocationAdapter;
 import com.android.server.ranging.fusion.FusionEngine;
 import com.android.server.ranging.heuristic.RangeHeuristicEventFactory;
+import com.android.server.ranging.oob.packets.LocationUpdate;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
 import com.android.server.ranging.session.Peer.PeerInfo;
 
@@ -190,6 +185,25 @@ public class BaseRangingSession {
             Log.v(TAG, "Starting ranging with technology : " + config.getTechnology());
             adapter.start(config, nonPrivilegedAttributionSource, listener);
             Binder.restoreCallingIdentity(token);
+        }
+
+        if (mAdapters.isEmpty()) {
+            Log.e(TAG, "Failed to start any adapters. Closing session.");
+            mStateMachine.setState(State.STOPPED);
+            @InternalReason int reason = InternalReason.UNKNOWN;
+            for (TechnologyConfig config : technologyConfigs) {
+                int availability = mInjector.getCapabilitiesProvider()
+                        .getCapabilities()
+                        .getTechnologyAvailability()
+                        .getOrDefault(config.getTechnology().getValue(), NOT_SUPPORTED);
+                if (availability == android.ranging.RangingCapabilities.DISABLED_USER) {
+                    reason = InternalReason.SYSTEM_POLICY;
+                    break;
+                } else if (availability == NOT_SUPPORTED) {
+                    reason = InternalReason.UNSUPPORTED;
+                }
+            }
+            mSessionListener.onSessionClosed(reason);
         }
     }
 

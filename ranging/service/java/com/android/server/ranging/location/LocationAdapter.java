@@ -64,6 +64,30 @@ public class LocationAdapter implements RangingAdapter {
     private LocationConfig mConfig;
     private boolean mIsBackgroundPaused = false;
     private LocationAppOpsBlamer mAppOpsBlamer;
+    private android.os.UserManager mUserManager;
+
+    private final android.content.BroadcastReceiver mUserRestrictionReceiver =
+            new android.content.BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, android.content.Intent intent) {
+                    if (android.os.UserManager.ACTION_USER_RESTRICTIONS_CHANGED.equals(
+                            intent.getAction())) {
+                        if (mUserManager != null
+                                && mUserManager.hasUserRestrictionForUser(
+                                        android.os.UserManager.DISALLOW_SHARE_LOCATION,
+                                        android.os.UserHandle.getUserHandleForUid(
+                                                mAttributionSource.getUid()))) {
+                            Log.w(
+                                    TAG,
+                                    "Location restriction enabled dynamically. "
+                                            + "Closing session.");
+                            if (mCallback != null) {
+                                mCallback.onClosed(RangingUtils.InternalReason.SYSTEM_POLICY);
+                            }
+                        }
+                    }
+                }
+            };
 
     // Ranging Session geodetic states
     private Location mLocalLocation;
@@ -128,6 +152,22 @@ public class LocationAdapter implements RangingAdapter {
             mCallback.onClosed(RangingUtils.InternalReason.INTERNAL_ERROR);
             return;
         }
+
+        mUserManager = mContext.getSystemService(android.os.UserManager.class);
+        if (mUserManager != null
+                && mUserManager.hasUserRestrictionForUser(
+                        android.os.UserManager.DISALLOW_SHARE_LOCATION,
+                        android.os.UserHandle.getUserHandleForUid(mAttributionSource.getUid()))) {
+            Log.e(TAG, "Location restriction enabled. Cannot start session.");
+            mCallback.onClosed(RangingUtils.InternalReason.SYSTEM_POLICY);
+            return;
+        }
+
+        android.content.IntentFilter filter =
+                new android.content.IntentFilter(
+                        android.os.UserManager.ACTION_USER_RESTRICTIONS_CHANGED);
+        mContext.registerReceiverForAllUsers(
+                mUserRestrictionReceiver, filter, null, null);
 
         mAppOpsBlamer = new LocationAppOpsBlamer(mAppOpsManager, mAttributionSource);
 
@@ -218,6 +258,11 @@ public class LocationAdapter implements RangingAdapter {
         Log.i(TAG, "Stopping LOCATION ranging adapter...");
         if (mLocationManager != null && mLocationListener != null) {
             mLocationManager.removeUpdates(mLocationListener);
+        }
+        try {
+            mContext.unregisterReceiver(mUserRestrictionReceiver);
+        } catch (IllegalArgumentException e) {
+            // Receiver was not registered
         }
         if (mAppOpsBlamer != null) {
             mAppOpsBlamer.finishBlame();

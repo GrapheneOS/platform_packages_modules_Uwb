@@ -31,10 +31,10 @@ import android.ranging.RangingCapabilities;
 import android.ranging.RangingCapabilities.TechnologyCapabilities;
 import android.util.Log;
 
+import com.android.ranging.flags.Flags;
 import com.android.server.ranging.CapabilitiesProvider;
 import com.android.server.ranging.CapabilitiesProvider.TechnologyAvailabilityListener;
 import com.android.server.ranging.RangingInjector;
-import com.android.ranging.flags.Flags;
 
 /**
  * LocationCapabilitiesAdapter tracks global system location setting availability. Listens for
@@ -47,13 +47,16 @@ public class LocationCapabilitiesAdapter extends CapabilitiesProvider.Capabiliti
 
     private final Context mContext;
     private final LocationManager mLocationManager;
+    private android.os.UserManager mUserManager;
 
     private final BroadcastReceiver mLocationModeReceiver =
             new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context context, Intent intent) {
-                    if (LocationManager.MODE_CHANGED_ACTION.equals(intent.getAction())) {
-                        Log.i(TAG, "Location mode change broadcast received.");
+                    if (LocationManager.MODE_CHANGED_ACTION.equals(intent.getAction())
+                            || android.os.UserManager.ACTION_USER_RESTRICTIONS_CHANGED.equals(
+                                    intent.getAction())) {
+                        Log.i(TAG, "Location mode or restriction change broadcast received.");
                         TechnologyAvailabilityListener listener = getAvailabilityListener();
                         if (listener != null) {
                             listener.onAvailabilityChange(getAvailability(), 0);
@@ -69,13 +72,15 @@ public class LocationCapabilitiesAdapter extends CapabilitiesProvider.Capabiliti
         super(listener);
         mContext = context;
         mLocationManager = context.getSystemService(LocationManager.class);
+        mUserManager = context.getSystemService(android.os.UserManager.class);
 
-        // Register context broadcast receiver to capture real-time user toggles only when flag is active
-        if (Flags.rangingLocationEnabled() && mLocationManager != null) {
-            mContext.registerReceiver(
-                    mLocationModeReceiver,
-                    new IntentFilter(LocationManager.MODE_CHANGED_ACTION),
-                    Context.RECEIVER_EXPORTED);
+        // Register context broadcast receiver to capture real-time user toggles only when flag is
+        // active
+        if (Flags.rangingLocationEnabled()) {
+            IntentFilter filter = new IntentFilter();
+            filter.addAction(LocationManager.MODE_CHANGED_ACTION);
+            filter.addAction(android.os.UserManager.ACTION_USER_RESTRICTIONS_CHANGED);
+            mContext.registerReceiverForAllUsers(mLocationModeReceiver, filter, null, null);
         }
     }
 
@@ -99,7 +104,15 @@ public class LocationCapabilitiesAdapter extends CapabilitiesProvider.Capabiliti
     }
 
     public boolean isAvailable() {
-        return mLocationManager != null && mLocationManager.isLocationEnabled();
+        if (mLocationManager == null || !mLocationManager.isLocationEnabled()) {
+            return false;
+        }
+        if (mUserManager != null
+                && mUserManager.hasUserRestriction(
+                        android.os.UserManager.DISALLOW_SHARE_LOCATION)) {
+            return false;
+        }
+        return true;
     }
 
     @Nullable
