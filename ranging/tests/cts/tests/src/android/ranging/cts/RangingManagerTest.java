@@ -99,8 +99,8 @@ import android.ranging.raw.RawDtTagRangingConfig;
 import android.ranging.raw.RawInitiatorRangingConfig;
 import android.ranging.raw.RawRangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
-import android.ranging.uwb.Uwb4abRangingParams;
 import android.ranging.uwb.DlTdoaRangingParams;
+import android.ranging.uwb.Uwb4abRangingParams;
 import android.ranging.uwb.UwbAddress;
 import android.ranging.uwb.UwbComplexChannel;
 import android.ranging.uwb.UwbRangingCapabilities;
@@ -271,6 +271,19 @@ public class RangingManagerTest {
                 } finally {
                     uwbManager.unregisterAdapterStateCallback(adapterStateCallback);
                 }
+            }
+            CapabilitiesCallback capabilitiesCallback =
+                    new CapabilitiesCallback(new CountDownLatch(1), RangingManager.UWB);
+            mRangingManager.registerCapabilitiesCallback(
+                    Executors.newSingleThreadExecutor(), capabilitiesCallback);
+            try {
+                assertThat(capabilitiesCallback.mCountDownLatch.await(4, TimeUnit.SECONDS))
+                        .isTrue();
+                assertThat(capabilitiesCallback.mRangingCapabilities).isNotNull();
+                assertThat(capabilitiesCallback.mRangingCapabilities.getUwbCapabilities())
+                        .isNotNull();
+            } finally {
+                mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
             }
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
@@ -1128,10 +1141,11 @@ public class RangingManagerTest {
         assertThat(callback.mRangingCapabilities).isNotNull();
 
         uwbManager.setUwbEnabled(true);
-        callback.reset(new CountDownLatch(1));
-        assertThat(callback.mCountDownLatch.await(2, TimeUnit.SECONDS)).isTrue();
+        callback.reset(new CountDownLatch(1), RangingManager.UWB);
+        assertThat(callback.mCountDownLatch.await(4, TimeUnit.SECONDS)).isTrue();
         assertThat(callback.mOnCapabilitiesReceived).isTrue();
         assertThat(callback.mRangingCapabilities).isNotNull();
+        assertThat(callback.mRangingCapabilities.getUwbCapabilities()).isNotNull();
 
         uiAutomation.dropShellPermissionIdentity();
     }
@@ -2142,9 +2156,15 @@ public class RangingManagerTest {
         private CountDownLatch mCountDownLatch;
         private boolean mOnCapabilitiesReceived = false;
         private RangingCapabilities mRangingCapabilities = null;
+        private Integer mWaitForTech = null;
 
         CapabilitiesCallback(CountDownLatch countDownLatch) {
             mCountDownLatch = countDownLatch;
+        }
+
+        CapabilitiesCallback(CountDownLatch countDownLatch, Integer waitForTech) {
+            mCountDownLatch = countDownLatch;
+            mWaitForTech = waitForTech;
         }
 
         @Override
@@ -2152,12 +2172,42 @@ public class RangingManagerTest {
             mOnCapabilitiesReceived = true;
             mRangingCapabilities = capabilities;
             sRangingCapabilities.set(capabilities);
-            mCountDownLatch.countDown();
+            if (mWaitForTech != null) {
+                if (hasTechCapabilities(capabilities, mWaitForTech)) {
+                    mCountDownLatch.countDown();
+                }
+            } else {
+                mCountDownLatch.countDown();
+            }
+        }
+
+        private boolean hasTechCapabilities(RangingCapabilities caps, int tech) {
+            switch (tech) {
+                case RangingManager.UWB:
+                    return caps.getUwbCapabilities() != null;
+                case RangingManager.WIFI_NAN_RTT:
+                    return caps.getRttRangingCapabilities() != null;
+                case RangingManager.WIFI_STA_RTT:
+                    return caps.getRttStationRangingCapabilities() != null;
+                case RangingManager.BLE_CS:
+                    return caps.getCsCapabilities() != null;
+                case RangingManager.WIFI_PD:
+                    return caps.getWifiPdRangingCapabilities() != null;
+                default:
+                    return false;
+            }
         }
 
         public void reset(CountDownLatch latch) {
             mCountDownLatch = latch;
             mOnCapabilitiesReceived = false;
+            mWaitForTech = null;
+        }
+
+        public void reset(CountDownLatch latch, Integer waitForTech) {
+            mCountDownLatch = latch;
+            mOnCapabilitiesReceived = false;
+            mWaitForTech = waitForTech;
         }
     }
 
@@ -2564,11 +2614,12 @@ public class RangingManagerTest {
         assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB));
         enableUwb();
 
-        CapabilitiesCallback capabilitiesCallback = new CapabilitiesCallback(new CountDownLatch(1));
+        CapabilitiesCallback capabilitiesCallback =
+                new CapabilitiesCallback(new CountDownLatch(1), RangingManager.UWB);
         mRangingManager.registerCapabilitiesCallback(Executors.newSingleThreadExecutor(),
                 capabilitiesCallback);
 
-        assertThat(capabilitiesCallback.mCountDownLatch.await(2, TimeUnit.SECONDS)).isTrue();
+        assertThat(capabilitiesCallback.mCountDownLatch.await(4, TimeUnit.SECONDS)).isTrue();
         assertThat(capabilitiesCallback.mRangingCapabilities.getUwbCapabilities()).isNotNull();
         return capabilitiesCallback.mRangingCapabilities.getUwbCapabilities();
     }
