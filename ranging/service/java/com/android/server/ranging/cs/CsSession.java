@@ -20,7 +20,6 @@ import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_FREQUENT;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_INFREQUENT;
 import static android.ranging.raw.RawRangingDevice.UPDATE_RATE_NORMAL;
 
-import static com.android.bluetooth.flags.Flags.includePowerAndRssiInDistanceMeasurementResult;
 import static com.android.server.ranging.common.RangingUtils.InternalReason;
 import static com.android.server.ranging.common.RangingUtils.convertBluetoothReasonCode;
 
@@ -301,10 +300,8 @@ class CsSession {
         BleSpecificData.Builder bleCsSpecificDataBuilder =
                 new BleSpecificData.Builder().setDelaySpreadMeters(result.getDelaySpreadMeters());
 
-        if (includePowerAndRssiInDistanceMeasurementResult()) {
-            dataBuilder.setRssi(result.getRssiDbm());
-            bleCsSpecificDataBuilder.setRemoteTxPowerDbm(result.getRemoteTxPowerDbm());
-        }
+        dataBuilder.setRssi(result.getRssiDbm());
+        bleCsSpecificDataBuilder.setRemoteTxPowerDbm(result.getRemoteTxPowerDbm());
         if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
             double rawConfidence = result.getConfidenceLevel();
             if (Double.isNaN(rawConfidence) || rawConfidence < 0.0 || rawConfidence > 1.0) {
