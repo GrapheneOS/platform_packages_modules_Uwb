@@ -16,9 +16,9 @@
 
 package com.android.server.uwb;
 
-import android.util.Log;
-
 import static com.android.server.uwb.UwbSettingsStore.SETTINGS_LOG_MODE;
+
+import android.util.Log;
 
 import java.util.Locale;
 import java.util.Optional;
@@ -32,13 +32,18 @@ import java.util.stream.Stream;
 public class UciLogModeStore {
     private static final String TAG = "UciLogModeStore";
 
+    // Define public compile-time constants
+    public static final String MODE_DISABLED = "disabled";
+    public static final String MODE_FILTERED = "filtered";
+    public static final String MODE_UNFILTERED = "unfiltered";
+
     /**
      * ModeName represents the log mode as a string.
      */
     public enum Mode {
-        DISABLED("disabled"),
-        FILTERED("filtered"),
-        UNFILTERED("unfiltered");
+        DISABLED(MODE_DISABLED),
+        FILTERED(MODE_FILTERED),
+        UNFILTERED(MODE_UNFILTERED);
 
         private final String mMode;
 
