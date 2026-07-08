@@ -1107,6 +1107,7 @@ public class FiraEncoderTest {
 
     @Test
     public void testFiraOpenSessionParams4abNbMms() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
         byte[] irk = new byte[] {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
         FiraOpenSessionParams params =
                 new FiraOpenSessionParams.Builder(TEST_FIRA_OPEN_SESSION_COMMON_PARAMS)
