@@ -13,9 +13,8 @@
 <manifest
     xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.google.snippet.bluetooth">
-  <!-- Declare the minimum Android SDK version and internet permission,
-       which are required by Mobly Snippet Lib since it uses network socket. -->
-  <uses-sdk android:minSdkVersion="34" />
+  <!-- Declare the internet permission,
+       which is required by Mobly Snippet Lib since it uses network socket. -->
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
   <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />

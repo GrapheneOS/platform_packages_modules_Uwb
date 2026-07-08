@@ -51,6 +51,7 @@ _TEST_CASES = [
     "test_one_to_one_uwb_ranging_4ab_with_oob",
     "test_one_to_one_ble_cs_ranging_with_oob_from_user",
     "test_one_to_one_ble_cs_ranging_with_oob_from_peripheral",
+    "test_one_to_one_ble_cs_ranging_bonded_not_connected_with_oob",
     "test_uwb_ranging_measurement_limit",
     "test_ble_rssi_ranging_measurement_limit",
     "test_ble_cs_ranging_measurement_limit",
@@ -1443,6 +1444,74 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         check_responders=False,
         bt_address_source=cs.PeerBtAddressSource.FROM_PERIPHERAL,
     )
+
+  @CddTest(requirements = ['7.3.13/C-11-1,C-11-2'])
+  def test_one_to_one_ble_cs_ranging_bonded_not_connected_with_oob(self):
+    """Verifies BLE CS ranging with OOB when bonded but not connected, and no BT address provided for OOB."""
+    asserts.skip_if(self.initiator.ad.is_emulator,
+                      "Skipping BLE CS test on emulator")
+    asserts.skip_if(self._is_watch(self.initiator.ad, self.responder.ad),
+                          "Skipping the test on wearables")
+    asserts.skip_if(
+        not self.initiator.is_sdk_at_least("37.1"),
+        "Dynamic Ble Gatt is not supported on this device",
+    )
+
+    technology = RangingTechnology.BLE_CS
+    asserts.skip_if(
+        not self.responder.is_ranging_technology_supported(technology),
+        f"{technology.name} not supported by responder",
+    )
+    asserts.skip_if(
+        not self.initiator.is_ranging_technology_supported(technology),
+        f"{technology.name} not supported by initiator",
+    )
+
+    # Testing dynamic Ble Gatt connection establishment when CS requested with OOB w/o TAK
+    # Ensure bluetooth bond provided and no ble gatt connection.
+    self._enable_bt()
+    responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+    asserts.skip_if(
+        not self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr),
+        f"Responder is not bonded. Please bond manually.",
+    )
+    self._ble_disconnect()
+
+    oob_initiator_param_args = {
+      "peer_ids": [self.responder.id],
+      "ranging_mode": RangingMode.HIGH_ACCURACY_PREFERRED,
+      "ranging_technology_filter": [technology],
+      "peer_bluetooth_addresses": [None],
+    }
+    oob_responder_param_args = {
+      "peer_id": self.initiator.id,
+      "peer_bluetooth_address": None,
+    }
+
+    initiator_preference = RangingPreference(
+        device_role=DeviceRole.INITIATOR,
+        ranging_params=OobInitiatorRangingParams(**oob_initiator_param_args),
+        enable_range_data_notifications=True,
+    )
+
+    responder_preference = RangingPreference(
+        device_role=DeviceRole.RESPONDER,
+        ranging_params=OobResponderRangingParams(**oob_responder_param_args),
+        enable_range_data_notifications=True,
+    )
+
+    session = RangingSession()
+    session.set_initiator(self.initiator, initiator_preference)
+    session.add_responder(self.responder, responder_preference)
+
+    try:
+      session.start_and_assert_opened(check_responders=False)
+      session.assert_received_data(
+          technologies=[technology], check_responders=False
+      )
+    finally:
+      session.stop_and_assert_closed(check_responders=False)
+
 
   @CddTest(requirements = ['7.3.13/C-11-1,C-11-2'])
   def test_ble_cs_ranging_measurement_limit(self):

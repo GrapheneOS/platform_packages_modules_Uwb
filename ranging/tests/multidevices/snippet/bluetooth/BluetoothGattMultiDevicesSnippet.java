@@ -156,6 +156,16 @@ public class BluetoothGattMultiDevicesSnippet implements Snippet {
         return runWithShellPermission(() -> mGattClient.isRemoteDeviceBonded());
     }
 
+    @Rpc(description = "Check if a specific remote device is bonded")
+    public boolean isDeviceBonded(String address) throws Throwable {
+        return runWithShellPermission(
+                () -> {
+                    BluetoothDevice device =
+                            mBluetoothManager.getAdapter().getRemoteDevice(address);
+                    return device != null && device.getBondState() == BluetoothDevice.BOND_BONDED;
+                });
+    }
+
     @Rpc(description = "Remove bond with the remote device")
     public boolean removeBond(String remoteAddress) throws Throwable {
         return runWithShellPermission(() -> removeBondImpl(remoteAddress));
