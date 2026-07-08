@@ -810,6 +810,7 @@ public class RangingManagerTest {
     @CddTest(requirements = {"7.3.13/C-1-1,C-1-2"})
     @RequiresFlagsEnabled(Flags.FLAG_RANGING_LOCATION_ENABLED)
     public void testLocationRawRangingSession() throws Exception {
+        assumeFalse(isEmulator());
         assumeTrue(mSupportedTechnologies.contains(RangingManager.LOCATION));
         enableLocation();
 
@@ -897,6 +898,7 @@ public class RangingManagerTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_RANGING_LOCATION_ENABLED)
     public void testLocationRawRangingSession_OneToMany() throws Exception {
+        assumeFalse(isEmulator());
         assumeTrue(mSupportedTechnologies.contains(RangingManager.LOCATION));
         enableLocation();
 
@@ -1034,6 +1036,12 @@ public class RangingManagerTest {
         }
     }
 
+    private static boolean isEmulator() {
+        return PropertyUtil.propertyEquals("ro.boot.qemu", "1")
+                || PropertyUtil.propertyEquals("ro.hardware", "cutf_cvm")
+                || PropertyUtil.propertyEquals("ro.hardware", "goldfish")
+                || PropertyUtil.propertyEquals("ro.hardware", "ranchu");
+    }
 
     private static class RangingSessionCallback implements RangingSession.Callback {
 
