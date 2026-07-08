@@ -27,5 +27,6 @@ android_test {
     ],
     platform_apis: true,
     sdk_version: "system_current",
-    min_sdk_version: "UpsideDownCake",
+    target_sdk_version: "36",
+    min_sdk_version: "36",
 }

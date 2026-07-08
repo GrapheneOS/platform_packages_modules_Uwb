@@ -34,7 +34,8 @@ android_test {
         "com.uwb.support.generic",
         "com.uwb.support.multichip",
     ],
-    min_sdk_version: "31",
+    target_sdk_version: "36",
+    min_sdk_version: "36",
     visibility: [
         "//packages/modules/Uwb:__subpackages__",
         "//platform_testing:__subpackages__",
