@@ -113,6 +113,12 @@ class RangingSession:
     )
     return self
 
+  def handle_oob_restart_ranging(self):
+    self._handle_oob_stop_ranging()
+    self._oob_initiator_broadcast_to_responders(
+        Event.OOB_SEND_SET_CONFIGURATION
+    )
+
   def _assert_received_data_using_any_technologies(self, check_responders: bool = True):
     for responder_id in self.responder_ids:
       self.devices[self.initiator_id].verify_received_data_from_peer(
