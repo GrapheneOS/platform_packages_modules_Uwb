@@ -44,6 +44,7 @@ import android.util.Log;
 import androidx.annotation.GuardedBy;
 import androidx.annotation.NonNull;
 
+import com.android.modules.utils.build.SdkLevel;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.common.RangingUtils;
@@ -300,8 +301,11 @@ class CsSession {
         BleSpecificData.Builder bleCsSpecificDataBuilder =
                 new BleSpecificData.Builder().setDelaySpreadMeters(result.getDelaySpreadMeters());
 
-        dataBuilder.setRssi(result.getRssiDbm());
-        bleCsSpecificDataBuilder.setRemoteTxPowerDbm(result.getRemoteTxPowerDbm());
+        if (SdkLevel.isAtLeastC()) {
+            dataBuilder.setRssi(result.getRssiDbm());
+            bleCsSpecificDataBuilder.setRemoteTxPowerDbm(result.getRemoteTxPowerDbm());
+        }
+
         if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
             double rawConfidence = result.getConfidenceLevel();
             if (Double.isNaN(rawConfidence) || rawConfidence < 0.0 || rawConfidence > 1.0) {
