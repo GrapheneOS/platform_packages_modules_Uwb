@@ -1911,6 +1911,10 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       } for i in range(10)]
       self.initiator.inject_ranging_data(session.handle, self.responder.id, uwb_data_list)
 
+      # Explicitly forward the pending OOB StopRequest for the old BLE session,
+      # and the OOB ConfigurationRequest for the new BLE session.
+      session.handle_oob_restart_ranging()
+
       logging.info("Waiting for BLE RSSI to restart as device moves away...")
       self.initiator.assert_ranging_technology_started(session.handle, RangingTechnology.BLE_RSSI)
 
@@ -2043,6 +2047,10 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
           "timestamp_millis": int(time.time() * 1000) + i * 500,
       } for i in range(8)]
       self.initiator.inject_ranging_data(session.handle, self.responder.id, ble_data_list)
+
+      # Explicitly forward the pending OOB StopRequest for the old UWB session,
+      # and the OOB ConfigurationRequest for the new UWB session.
+      session.handle_oob_restart_ranging()
 
       logging.info("Waiting for UWB to restart after BLE proximity trigger...")
       self.initiator.assert_ranging_technology_started(session.handle, RangingTechnology.UWB)
