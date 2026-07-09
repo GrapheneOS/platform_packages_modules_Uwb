@@ -51,7 +51,8 @@ public final class DeviceHandle implements Parcelable {
     }
 
     private DeviceHandle(Parcel in) {
-        mRangingDevice = in.readParcelable(RangingDevice.class.getClassLoader());
+        mRangingDevice =
+                in.readParcelable(RangingDevice.class.getClassLoader(), RangingDevice.class);
         mBluetoothDevice = in.readParcelable(BluetoothDevice.class.getClassLoader(),
                 BluetoothDevice.class);
         // Not need in service layer.

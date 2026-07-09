@@ -349,15 +349,21 @@ public final class RangingMeasurement implements Parcelable {
                 public RangingMeasurement createFromParcel(Parcel in) {
                     Builder builder = new Builder();
                     builder.setRemoteDeviceAddress(
-                            in.readParcelable(UwbAddress.class.getClassLoader()));
+                            in.readParcelable(UwbAddress.class.getClassLoader(), UwbAddress.class));
                     builder.setStatus(in.readInt());
                     builder.setElapsedRealtimeNanos(in.readLong());
                     builder.setDistanceMeasurement(
-                            in.readParcelable(DistanceMeasurement.class.getClassLoader()));
+                            in.readParcelable(
+                                    DistanceMeasurement.class.getClassLoader(),
+                                    DistanceMeasurement.class));
                     builder.setAngleOfArrivalMeasurement(
-                            in.readParcelable(AngleOfArrivalMeasurement.class.getClassLoader()));
+                            in.readParcelable(
+                                    AngleOfArrivalMeasurement.class.getClassLoader(),
+                                    AngleOfArrivalMeasurement.class));
                     builder.setDestinationAngleOfArrivalMeasurement(
-                            in.readParcelable(AngleOfArrivalMeasurement.class.getClassLoader()));
+                            in.readParcelable(
+                                    AngleOfArrivalMeasurement.class.getClassLoader(),
+                                    AngleOfArrivalMeasurement.class));
                     builder.setLineOfSight(in.readInt());
                     builder.setMeasurementFocus(in.readInt());
                     builder.setRssiDbm(in.readInt());
@@ -372,7 +378,7 @@ public final class RangingMeasurement implements Parcelable {
                 public RangingMeasurement[] newArray(int size) {
                     return new RangingMeasurement[size];
                 }
-    };
+            };
 
     @Hide
     @Override
