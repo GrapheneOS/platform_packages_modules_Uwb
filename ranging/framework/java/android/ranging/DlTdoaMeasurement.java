@@ -35,9 +35,6 @@ import com.android.ranging.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.lang.Math;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -739,10 +736,17 @@ public final class DlTdoaMeasurement implements Parcelable {
                         return new AnchorLocation(
                                 in.readInt(),
                                 in.createByteArray(),
-                                in.readParcelable(Wgs84Location.class.getClassLoader()),
-                                in.readParcelable(RelativeLocation.class.getClassLoader()),
-                                in.readParcelable(ZElementExtension.class.getClassLoader()),
-                                in.readParcelable(FloorElevation.class.getClassLoader()));
+                                in.readParcelable(
+                                        Wgs84Location.class.getClassLoader(), Wgs84Location.class),
+                                in.readParcelable(
+                                        RelativeLocation.class.getClassLoader(),
+                                        RelativeLocation.class),
+                                in.readParcelable(
+                                        ZElementExtension.class.getClassLoader(),
+                                        ZElementExtension.class),
+                                in.readParcelable(
+                                        FloorElevation.class.getClassLoader(),
+                                        FloorElevation.class));
                     }
 
                     @Override
@@ -1187,7 +1191,8 @@ public final class DlTdoaMeasurement implements Parcelable {
         mInitiatorReplyTime = in.readLong();
         mResponderReplyTime = in.readLong();
         mInitiatorResponderTof = in.readInt();
-        mAnchorLocation = in.readParcelable(AnchorLocation.class.getClassLoader());
+        mAnchorLocation =
+                in.readParcelable(AnchorLocation.class.getClassLoader(), AnchorLocation.class);
         mActiveRangingRoundIndexes = in.createByteArray();
         mSuperclusterId = in.readInt();
     }

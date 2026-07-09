@@ -112,9 +112,15 @@ public final class AngleOfArrivalMeasurement implements Parcelable {
                 @Override
                 public AngleOfArrivalMeasurement createFromParcel(Parcel in) {
                     Builder builder =
-                            new Builder(in.readParcelable(AngleMeasurement.class.getClassLoader()));
+                            new Builder(
+                                    in.readParcelable(
+                                            AngleMeasurement.class.getClassLoader(),
+                                            AngleMeasurement.class));
 
-                    builder.setAltitude(in.readParcelable(AngleMeasurement.class.getClassLoader()));
+                    builder.setAltitude(
+                            in.readParcelable(
+                                    AngleMeasurement.class.getClassLoader(),
+                                    AngleMeasurement.class));
 
                     return builder.build();
                 }

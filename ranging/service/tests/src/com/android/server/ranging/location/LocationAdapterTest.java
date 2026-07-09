@@ -29,11 +29,13 @@ import static org.mockito.Mockito.when;
 
 import android.app.AppOpsManager;
 import android.content.AttributionSource;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.location.LocationRequest;
+import android.os.UserManager;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 
@@ -60,6 +62,7 @@ public class LocationAdapterTest {
     private Context mMockContext;
     private LocationManager mMockLocationManager;
     private AppOpsManager mMockAppOpsManager;
+    private UserManager mMockUserManager;
     private RangingAdapter.Callback mMockCallback;
     private RangingDevice mMockPeerDevice;
     private LocationConfig mMockConfig;
@@ -73,6 +76,7 @@ public class LocationAdapterTest {
         mMockContext = mock(Context.class);
         mMockLocationManager = mock(LocationManager.class);
         mMockAppOpsManager = mock(AppOpsManager.class);
+        mMockUserManager = mock(UserManager.class);
         mMockCallback = mock(RangingAdapter.Callback.class);
         mMockPeerDevice = mock(RangingDevice.class);
         mMockConfig = mock(LocationConfig.class);
@@ -84,6 +88,7 @@ public class LocationAdapterTest {
 
         when(mMockContext.getSystemService(LocationManager.class)).thenReturn(mMockLocationManager);
         when(mMockContext.getSystemService(AppOpsManager.class)).thenReturn(mMockAppOpsManager);
+        when(mMockContext.getSystemService(UserManager.class)).thenReturn(mMockUserManager);
         when(mMockContext.getMainExecutor())
                 .thenReturn(
                         new Executor() {
@@ -255,5 +260,40 @@ public class LocationAdapterTest {
         // 2. Verify permission preflight check is still executed on mMockAttributionSource
         verify(mMockRangingInjector)
                 .enforceLocationPermissionForPreflight(eq(mMockAttributionSource));
+    }
+
+    @Test
+    public void testStartAdapterWithLocationRestrictionEnabledClosesSession() {
+        when(mMockUserManager.hasUserRestrictionForUser(
+                eq(UserManager.DISALLOW_SHARE_LOCATION), any()))
+                .thenReturn(true);
+
+        mLocationAdapter.start(mMockConfig, mMockAttributionSource, mMockCallback);
+
+        verify(mMockCallback).onClosed(anyInt());
+    }
+
+    @Test
+    public void testLocationRestrictionEnabledDynamicallyClosesSession() {
+        when(mMockUserManager.hasUserRestrictionForUser(
+                eq(UserManager.DISALLOW_SHARE_LOCATION), any()))
+                .thenReturn(false);
+
+        mLocationAdapter.start(mMockConfig, mMockAttributionSource, mMockCallback);
+
+        ArgumentCaptor<BroadcastReceiver> receiverCaptor =
+                ArgumentCaptor.forClass(BroadcastReceiver.class);
+        verify(mMockContext).registerReceiverForAllUsers(
+                receiverCaptor.capture(), any(), any(), any());
+
+        when(mMockUserManager.hasUserRestrictionForUser(
+                eq(UserManager.DISALLOW_SHARE_LOCATION), any()))
+                .thenReturn(true);
+
+        android.content.Intent intent =
+                new android.content.Intent(UserManager.ACTION_USER_RESTRICTIONS_CHANGED);
+        receiverCaptor.getValue().onReceive(mMockContext, intent);
+
+        verify(mMockCallback).onClosed(anyInt());
     }
 }
