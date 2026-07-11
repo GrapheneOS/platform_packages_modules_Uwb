@@ -11,6 +11,21 @@ from mobly.snippet import errors
 CALLBACK_WAIT_TIME_SEC = 3
 STOP_CALLBACK_WAIT_TIME_SEC = 6
 
+def _parse_version(version_str: str) -> list[int]:
+  try:
+    return [int(x) for x in version_str.split('.') if x.strip().isdigit()]
+  except ValueError:
+    return []
+
+
+def _is_sdk_at_least(sdk_version_str: str, min_version_str: str) -> bool:
+  sdk_parts = _parse_version(sdk_version_str)
+  min_parts = _parse_version(min_version_str)
+  max_len = max(len(sdk_parts), len(min_parts))
+  sdk_parts += [0] * (max_len - len(sdk_parts))
+  min_parts += [0] * (max_len - len(min_parts))
+  return sdk_parts >= min_parts
+
 
 class UwbRangingDecorator():
   """Decorator for Uwb ranging methods."""
@@ -498,3 +513,10 @@ class UwbRangingDecorator():
     """
     self._callback_keys.clear()
     self._event_handlers.clear()
+
+  def is_sdk_at_least(self, min_version: str) -> bool:
+    """Checks whether the device's SDK version is at least the target version."""
+    sdk_full_str = self.ad.build_info.get('build_version_sdk_full', '')
+    if not sdk_full_str:
+      sdk_full_str = self.ad.build_info.get('build_version_sdk', '')
+    return _is_sdk_at_least(sdk_full_str, min_version)
