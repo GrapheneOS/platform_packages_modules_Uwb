@@ -2797,6 +2797,7 @@ public class UwbManagerTest {
     public void testLogicalLinkModeDataTransmission() throws Exception {
         Assume.assumeTrue(Flags.uwbFira3025q4());
         FiraSpecificationParams params = getFiraSpecificationParams();
+        assumeTrue(params.getUciVersionSupported() >= 3);
         FiraProtocolVersion firaProtocolVersion = params.getMaxMacVersionSupported();
         assumeTrue(params.hasLogicalLinkSupport());
         assumeFalse(this.isWatch()); // Skip on Wearable
@@ -2950,6 +2951,7 @@ public class UwbManagerTest {
     @SdkSuppress(minSdkVersion = 37)
     @CddTest(requirements = {"7.3.13/C-1-1,C-1-2,C-1-5"})
     public void testRadarSession() throws Exception {
+        assumeTrue(getFiraSpecificationParams().getUciVersionSupported() >= 3);
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
         RadarSpecificationParams params = getRadarSpecificationParams();
@@ -3240,6 +3242,7 @@ public class UwbManagerTest {
     @RequiresFlagsEnabled(com.android.ranging.flags.Flags.FLAG_RANGING_STACK_UPDATES_26_Q_2)
     public void testAliroSession_withHostKey() throws Exception {
         assumeFalse(isEmulator());
+        assumeTrue(getFiraSpecificationParams().getUciVersionSupported() >= 3);
         AliroSpecificationParams params = getAliroSpecificationParams();
         assumeTrue(params != null && params.getProtocolVersions() != null);
         if (getVsrApiLevel() >= Build.VERSION_CODES.CINNAMON_BUN) {

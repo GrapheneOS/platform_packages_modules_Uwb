@@ -94,7 +94,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
                                                  [[1, 2], [3, 4]])
     self.initiator_addr, self.responder_addr = self.device_addresses
     self.new_responder_addr = [4, 5]
-    self.p_sts_sub_session_id = 11
+    self.p_sts_sub_session_id = random.randint(11+1,0x7FFFFFFF)
     self.p_sts_sub_session_key = [
         8, 7, 6, 5, 4, 3, 2, 1, 1, 2, 3, 4, 5, 6, 7, 8]
     self.block_stride_length = random.randint(1, 10)
