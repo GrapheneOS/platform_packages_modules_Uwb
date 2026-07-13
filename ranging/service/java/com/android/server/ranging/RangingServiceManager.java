@@ -31,8 +31,8 @@ import android.ranging.IRangingCapabilitiesCallback;
 import android.ranging.MotionState;
 import android.ranging.RangingConfig;
 import android.ranging.RangingData;
-import android.ranging.RangingManager;
 import android.ranging.RangingDevice;
+import android.ranging.RangingManager;
 import android.ranging.RangingPreference;
 import android.ranging.RangingSession.Callback;
 import android.ranging.SessionConfig;
@@ -51,7 +51,6 @@ import androidx.annotation.NonNull;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
 import com.android.server.ranging.common.StateMachine;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
-import com.android.server.ranging.session.BaseRangingSession;
 import com.android.server.ranging.session.OobInitiatorRangingSession;
 import com.android.server.ranging.session.OobResponderRangingSession;
 import com.android.server.ranging.session.RangingSession;
@@ -260,7 +259,8 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
     }
 
     public void oobDataReceived(OobHandle oobHandle, byte[] data) {
-        mRangingInjector.getOobController().handleOobDataReceived(oobHandle, data);
+        mRangingTaskManager.post(
+                () -> mRangingInjector.getOobController().handleOobDataReceived(oobHandle, data));
     }
 
     /**
@@ -269,7 +269,8 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
      * @param oobHandle unique session/device pair identifier.
      */
     public void deviceOobDisconnected(OobHandle oobHandle) {
-        mRangingInjector.getOobController().handleOobDeviceDisconnected(oobHandle);
+        mRangingTaskManager.post(
+                () -> mRangingInjector.getOobController().handleOobDeviceDisconnected(oobHandle));
     }
 
     /**
@@ -278,7 +279,8 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
      * @param oobHandle unique session/device pair identifier.
      */
     public void deviceOobReconnected(OobHandle oobHandle) {
-        mRangingInjector.getOobController().handleOobDeviceReconnected(oobHandle);
+        mRangingTaskManager.post(
+                () -> mRangingInjector.getOobController().handleOobDeviceReconnected(oobHandle));
     }
 
     /**
@@ -287,7 +289,8 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
      * @param oobHandle unique session/device pair identifier.
      */
     public void deviceOobClosed(OobHandle oobHandle) {
-        mRangingInjector.getOobController().handleOobClosed(oobHandle);
+        mRangingTaskManager.post(
+                () -> mRangingInjector.getOobController().handleOobClosed(oobHandle));
     }
 
     /**

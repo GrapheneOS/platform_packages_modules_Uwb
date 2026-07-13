@@ -25,8 +25,14 @@ android_test {
     sdk_version: "module_current",
     min_sdk_version: "36",
     certificate: "platform",
+    libs: [
+        "android.test.runner.stubs.system",
+        "android.test.base.stubs.system",
+        "android.test.mock.stubs.system",
+    ],
     static_libs: [
         "truth",
+        "frameworks-base-testutils",
         "service-ranging-pre-jarjar",
         "framework-bluetooth.stubs.module_lib",
         "framework-wifi.stubs.module_lib",
