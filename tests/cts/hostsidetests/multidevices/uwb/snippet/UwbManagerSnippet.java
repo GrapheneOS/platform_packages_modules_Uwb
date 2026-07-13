@@ -22,6 +22,7 @@ import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.os.Build;
 import android.os.PersistableBundle;
+import android.os.SystemClock;
 import android.uwb.LogicalLinkConnectionParams;
 import android.uwb.LogicalLinkConnectionRequest;
 import android.uwb.LogicalLinkCreationParams;
@@ -1628,7 +1629,7 @@ public class UwbManagerSnippet implements Snippet {
                 runWithShellPermission(() ->
                         callback.rangingSession.sendData(uwbAddress, bundle, payload));
                 // Add a small delay between subsequent send data.
-                Thread.sleep(5);
+                SystemClock.sleep(5);
             }
         } finally {
             callback.mBatchSendActive = false;

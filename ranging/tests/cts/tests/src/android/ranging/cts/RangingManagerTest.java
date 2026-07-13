@@ -643,7 +643,7 @@ public class RangingManagerTest {
 
         // Intentional sleep here so that there are few ranging rounds with newly added controlee
         // before removing it.
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
 
         callback.replaceOnPeerRemovedLatch(new CountDownLatch(1));
         rangingSession.removeDeviceFromRangingSession(device);
@@ -1295,12 +1295,12 @@ public class RangingManagerTest {
         // OnOpened can be successful for test_rtt_1 and not be successful yet for test_rtt_2,
         // calling stop before it was initialized will result in not getting onClosed. So, sleep for
         // 1 second here.
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
         rangingSession.stop();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
         // Intentional sleep for NAN interface to clean up.
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
 
         mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
         uiAutomation.dropShellPermissionIdentity();
@@ -1347,7 +1347,7 @@ public class RangingManagerTest {
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
         // Intentional sleep for NAN interface to clean up.
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
 
         mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
         uiAutomation.dropShellPermissionIdentity();
@@ -1445,7 +1445,7 @@ public class RangingManagerTest {
         // OnOpened can be successful for uwb and not be successful yet for rtt session,
         // calling stop before it was initialized will result in not getting onClosed. So, sleep for
         // 1 second here.
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
         rangingSession.stop();
         assertThat(callback.mOnClosedCalled.await(4, TimeUnit.SECONDS)).isTrue();
 
@@ -1788,11 +1788,11 @@ public class RangingManagerTest {
         rangingSession.start(preference);
         assertThat(callback.mOnOpenedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
         rangingSession.stop();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
         uiAutomation.dropShellPermissionIdentity();
     }
 
@@ -1929,11 +1929,11 @@ public class RangingManagerTest {
         rangingSession.start(preference);
         //assertThat(callback.mOnOpenedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
         rangingSession.stop();
         //assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
 
         mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
         uiAutomation.dropShellPermissionIdentity();

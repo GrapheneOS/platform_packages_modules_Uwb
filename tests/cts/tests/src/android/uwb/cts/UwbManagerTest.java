@@ -64,6 +64,7 @@ import android.os.Build;
 import android.os.CancellationSignal;
 import android.os.PersistableBundle;
 import android.os.Process;
+import android.os.SystemClock;
 import android.os.UserHandle;
 import android.permission.PermissionManager;
 import android.platform.test.annotations.AppModeFull;
@@ -334,14 +335,12 @@ public class UwbManagerTest {
             uiAutomation.adoptShellPermissionIdentity();
             long prev = mUwbManager.queryUwbsTimestampMicros();
             for (int i = 0; i < 10; i++) {
-                Thread.sleep(1); // Sleep for 1ms.
+                SystemClock.sleep(1); // Sleep for 1ms.
                 long next = mUwbManager.queryUwbsTimestampMicros();
                 // Accounting for 1ms sleep.
                 assertTrue(next - prev > 1_000);
                 prev = next;
             }
-        } catch (InterruptedException e) {
-            throw new RuntimeException(e);
         } finally {
             uiAutomation.dropShellPermissionIdentity();
         }
@@ -2889,7 +2888,7 @@ public class UwbManagerTest {
             //assertThat(rangingSessionCallback.onDataSendFailedCalled).isFalse();
 
             // Sleep here if there is an UCI response related to sendData.
-            Thread.sleep(1000);
+            SystemClock.sleep(1000);
 
             // Close the logical link
             countDownLatch = new CountDownLatch(1);
