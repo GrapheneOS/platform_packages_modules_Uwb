@@ -65,6 +65,7 @@ import android.os.CancellationSignal;
 import android.os.PersistableBundle;
 import android.os.Process;
 import android.os.SystemClock;
+import java.util.concurrent.ThreadLocalRandom;
 import android.os.UserHandle;
 import android.permission.PermissionManager;
 import android.platform.test.annotations.AppModeFull;
@@ -1137,7 +1138,7 @@ public class UwbManagerTest {
     private FiraOpenSessionParams.Builder makeOpenSessionBuilder() {
         return new FiraOpenSessionParams.Builder()
                 .setProtocolVersion(new FiraProtocolVersion(1, 1))
-                .setSessionId(1)
+                .setSessionId(ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF))
                 .setSessionType(FiraParams.SESSION_TYPE_RANGING)
                 .setStsConfig(FiraParams.STS_CONFIG_STATIC)
                 .setVendorId(new byte[]{0x5, 0x6})
@@ -1476,7 +1477,7 @@ public class UwbManagerTest {
 
                     DlTDoARangingRoundsUpdate rangingRoundsUpdate =
                             new DlTDoARangingRoundsUpdate.Builder()
-                                    .setSessionId(1)
+                                    .setSessionId(firaOpenSessionParams.getSessionId())
                                     .setNoOfRangingRounds(1)
                                     .setRangingRoundIndexes(new byte[]{0})
                                     .build();
@@ -1502,9 +1503,10 @@ public class UwbManagerTest {
         assumeTrue(params.getRangingRoundCapabilities().contains(
                 FiraParams.RangingRoundCapabilityFlag.HAS_OWR_DL_TDOA_SUPPORT));
 
+        int sessionId = ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF);
         FiraOpenSessionParams firaOpenSessionParams = new FiraOpenSessionParams.Builder()
                 .setProtocolVersion(new FiraProtocolVersion(2, 0))
-                .setSessionId(1)
+                .setSessionId(sessionId)
                 .setSessionType(FiraParams.SESSION_TYPE_RANGING)
                 .setStsConfig(FiraParams.STS_CONFIG_STATIC)
                 .setVendorId(new byte[]{0x5, 0x6})
@@ -1531,7 +1533,7 @@ public class UwbManagerTest {
                     rangingSessionCallback.replaceCtrlCountDownLatch(countDownLatch);
                     DlTDoARangingRoundsUpdate rangingRoundsUpdate =
                             new DlTDoARangingRoundsUpdate.Builder()
-                                    .setSessionId(1)
+                                    .setSessionId(firaOpenSessionParams.getSessionId())
                                     .setNoOfRangingRounds(1)
                                     .setRangingRoundIndexes(new byte[]{0})
                                     .build();
@@ -1587,7 +1589,7 @@ public class UwbManagerTest {
         // Setup the Fira Configuration Parameters.
         FiraOpenSessionParams firaOpenSessionParams = new FiraOpenSessionParams.Builder()
                 .setProtocolVersion(new FiraProtocolVersion(2, 0))
-                .setSessionId(1)
+                .setSessionId(ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF))
                 .setSessionType(FiraParams.SESSION_TYPE_RANGING)
                 .setStsConfig(FiraParams.STS_CONFIG_STATIC)
                 .setVendorId(new byte[]{0x5, 0x6})
@@ -1670,7 +1672,7 @@ public class UwbManagerTest {
 
         FiraOpenSessionParams firaOpenSessionParams = new FiraOpenSessionParams.Builder()
                 .setProtocolVersion(new FiraProtocolVersion(1, 1))
-                .setSessionId(1)
+                .setSessionId(ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF))
                 .setStsConfig(FiraParams.STS_CONFIG_PROVISIONED)
                 .setSessionKey(new byte[]{
                         0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8,
@@ -2243,7 +2245,7 @@ public class UwbManagerTest {
         UwbOemExtensionCallback uwbOemExtensionCallback =
                 new UwbOemExtensionCallback(oemExtensionCountDownLatch);
 
-        int sessionId = 1;
+        int sessionId = ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF);
         RangingSessionCallback rangingSessionCallback =
                 new RangingSessionCallback(countDownLatch, resultCountDownLatch);
         FiraOpenSessionParams firaOpenSessionParams = new FiraOpenSessionParams.Builder()
@@ -2377,7 +2379,7 @@ public class UwbManagerTest {
         ChannelUsageCallback channelUsageCallback = new ChannelUsageCallback(
                 channelUsageCountDownLatch);
 
-        int sessionId = 1;
+        int sessionId = ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF);
         int channel = 9;
         RangingSessionCallback rangingSessionCallback =
                 new RangingSessionCallback(countDownLatch, resultCountDownLatch);
@@ -2725,7 +2727,7 @@ public class UwbManagerTest {
         CountDownLatch countDownLatch = new CountDownLatch(1);
         CountDownLatch resultCountDownLatch = new CountDownLatch(1);
 
-        int sessionId = 1;
+        int sessionId = ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF);
         RangingSessionCallback rangingSessionCallback =
                 new RangingSessionCallback(countDownLatch, resultCountDownLatch);
         FiraOpenSessionParams firaOpenSessionParams = new FiraOpenSessionParams.Builder()
@@ -2815,7 +2817,7 @@ public class UwbManagerTest {
                 .setRframeConfig(FiraParams.RFRAME_CONFIG_SP1)
                 .setLinkLayerMode(FiraParams.LINK_LAYER_MODE_LOGICAL_LINK)
                 .setRangingRoundUsage(FiraParams.RANGING_ROUND_USAGE_DATA_TRANSFER_MODE)
-                .setSessionId(1)
+                .setSessionId(ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF))
                 .setStsConfig(FiraParams.STS_CONFIG_STATIC)
                 .setVendorId(new byte[]{0x05, 0x06})
                 .setStaticStsIV(new byte[]{0x05, 0x06, 0x09, 0x0A, 0x04, 0x06})
@@ -2929,7 +2931,7 @@ public class UwbManagerTest {
 
     private RadarOpenSessionParams.Builder makeRadarOpenSessionBuilder() {
         return new RadarOpenSessionParams.Builder()
-                .setSessionId(3)
+                .setSessionId(ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF))
                 .setBurstPeriod(64)
                 .setSweepPeriod(4800)
                 .setSweepsPerBurst(16)
@@ -3050,9 +3052,13 @@ public class UwbManagerTest {
         try {
             // Needs UWB_PRIVILEGED permission which is held by shell.
             uiAutomation.adoptShellPermissionIdentity();
+            int baseSessionId = ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF - 30);
+            int sessionId1 = baseSessionId;
+            int sessionId2 = baseSessionId + 10;
+            int sessionId3 = baseSessionId + 20;
             // Start first set of ranging sessions
             cancellationSignal1Ses1 = uwbManagerWithAttrTag1.openRangingSession(
-                    firaOpenSessionParams.setSessionId(5).build().toBundle(),
+                    firaOpenSessionParams.setSessionId(sessionId1).build().toBundle(),
                     Executors.newSingleThreadExecutor(),
                     rangingSessionCallback1Ses1,
                     mDefaultChipId);
@@ -3063,7 +3069,7 @@ public class UwbManagerTest {
             assertThat(rangingSessionCallback1Ses1.rangingSession).isNotNull();
             //Starting session 1_2
             cancellationSignal1Ses2 = uwbManagerWithAttrTag1.openRangingSession(
-                    firaOpenSessionParams.setSessionId(10).build().toBundle(),
+                    firaOpenSessionParams.setSessionId(sessionId2).build().toBundle(),
                     Executors.newSingleThreadExecutor(),
                     rangingSessionCallback1Ses2,
                     mDefaultChipId);
@@ -3074,7 +3080,7 @@ public class UwbManagerTest {
             assertThat(rangingSessionCallback1Ses2.rangingSession).isNotNull();
             // Starting session 2_1
             cancellationSignal2Ses1 = uwbManagerWithNullTag.openRangingSession(
-                    firaOpenSessionParams.setSessionId(20).build().toBundle(),
+                    firaOpenSessionParams.setSessionId(sessionId3).build().toBundle(),
                     Executors.newSingleThreadExecutor(),
                     rangingSessionCallback2Ses1,
                     mDefaultChipId);
@@ -3400,7 +3406,7 @@ public class UwbManagerTest {
                             .setProtocolVersion(protocolVersion)
                             .setUwbConfig(uwbConfig)
                             .setPulseShapeCombo(pulseShapeCombo)
-                            .setSessionId(25)
+                            .setSessionId(ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF))
                             .setRanMultiplier(ranMultiplier)
                             .setChannel(channel)
                             .setNumChapsPerSlot(chapsPerSlot)

@@ -94,7 +94,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
                                                  [[1, 2], [3, 4]])
     self.initiator_addr, self.responder_addr = self.device_addresses
     self.new_responder_addr = [4, 5]
-    self.p_sts_sub_session_id = random.randint(11+1,0x7FFFFFFF)
+    self.p_sts_sub_session_id = random.randint(100, 0x7FFFFFFF)
     self.p_sts_sub_session_key = [
         8, 7, 6, 5, 4, 3, 2, 1, 1, 2, 3, 4, 5, 6, 7, 8]
     self.block_stride_length = random.randint(1, 10)
@@ -2544,7 +2544,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     )
     # Generate a random session ID to avoid reusing the same session ID in
     # parallel setups.
-    start_session_id = random.randint(10, 1000)*100
+    start_session_id = random.randint(100, 20000000)*100
     for i in range(max_fira_ranging_sessions):
       addr_i = [1, 1 + i]
       addr_r = [4, 1 + i]

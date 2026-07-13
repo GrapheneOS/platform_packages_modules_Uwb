@@ -32,6 +32,7 @@ import android.uwb.UwbManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class UwbTestUtils {
     private UwbTestUtils() {}
@@ -119,12 +120,28 @@ public class UwbTestUtils {
     }
 
     public static UwbAddress getUwbAddress(boolean isShortAddress) {
-        byte[] addressBytes = new byte[isShortAddress ? UwbAddress.SHORT_ADDRESS_BYTE_LENGTH :
-                UwbAddress.EXTENDED_ADDRESS_BYTE_LENGTH];
-        for (int i = 0; i < addressBytes.length; i++) {
-            addressBytes[i] = (byte) getDoubleInRange(1, 255);
+        if (isShortAddress) {
+            byte[] addressBytes = new byte[UwbAddress.SHORT_ADDRESS_BYTE_LENGTH];
+            int shortAddr = ThreadLocalRandom.current().nextInt(1, 65535); // 1 to 2^16-2
+
+            // Little Endian: LSB at lowest index
+            addressBytes[0] = (byte) (shortAddr & 0xFF);
+            addressBytes[1] = (byte) ((shortAddr >> 8) & 0xFF);
+
+            return UwbAddress.fromBytes(addressBytes);
+        } else {
+            byte[] addressBytes = new byte[UwbAddress.EXTENDED_ADDRESS_BYTE_LENGTH];
+            long extendedAddr = ThreadLocalRandom.current().nextLong(1L, Long.MAX_VALUE);
+            long temp = extendedAddr;
+
+            // Little Endian: Loop from index 0 up to 7
+            for (int i = 0; i < 8; i++) {
+                addressBytes[i] = (byte) (temp & 0xFF); // LSB placed at lowest available index
+                temp >>= 8; // Shift right to get the next byte
+            }
+
+            return UwbAddress.fromBytes(addressBytes);
         }
-        return UwbAddress.fromBytes(addressBytes);
     }
 
     public static Executor getExecutor() {

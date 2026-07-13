@@ -367,7 +367,7 @@ class UwbRangingParams():
   device_role: int
   device_address: List[int]
   destination_addresses: Optional[List[List[int]]] = None
-  session_id: int = random.randint(10+1,0x7FFFFFFF)
+  session_id: int = random.randint(100, 0x7FFFFFFF)
   channel: int = FiraParamEnums.UWB_CHANNEL_9
   preamble: int = random.randint(9,12)
   multi_node_mode: int = FiraParamEnums.MULTI_NODE_MODE_ONE_TO_MANY

@@ -6,6 +6,7 @@ The tests in this file are designed to be run with devices placed 1 meter apart.
 import json
 import pathlib
 import logging
+import random
 
 from android.platform.test.annotations import CddTest
 from mobly import asserts
@@ -78,7 +79,7 @@ class CtsMultiDeviceGenericRangingAccuracyTests(
         [self.initiator, self.responder], technology
     )
 
-    uwb_session_id = 5
+    uwb_session_id = random.randint(100, 0x7FFFFFFF)
     ranging_measure_count = _NUMBER_OF_UWB_TEST_SAMPLES
     initiator_preference = ranging_params.RangingPreference(
         device_role=ranging_params.DeviceRole.INITIATOR,
