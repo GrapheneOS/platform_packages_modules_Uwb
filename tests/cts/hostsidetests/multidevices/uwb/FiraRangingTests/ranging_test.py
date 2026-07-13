@@ -2594,13 +2594,21 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     7. Responder (Server) calls serverSetPreferredPhy.
     8. Initiator (Server) verifies another onTimesyncEvent callback.
     """
-    asserts.skip_if(self._is_emulator_device(self.initiator.ad),
-                          f"Skipping Timesync test on emulators")
     asserts.skip_if(
-            not self._is_aosp_timesync_supported(self.initiator)
-            or not self._is_aosp_timesync_supported(self.responder),
-            f"Skipping Timesync test on devices if AOSP timesync is not supported",
-        )
+        not self.initiator.is_sdk_at_least("37.0")
+        or not self.responder.is_sdk_at_least("37.0"),
+        "Skipping Timesync test on devices if SDK < 37.0",
+    )
+    asserts.skip_if(
+        self._is_emulator_device(self.initiator.ad)
+        or self._is_emulator_device(self.responder.ad),
+        f"Skipping Timesync test on emulators",
+    )
+    asserts.skip_if(
+        not self._is_aosp_timesync_supported(self.initiator)
+        or not self._is_aosp_timesync_supported(self.responder),
+        f"Skipping Timesync test on devices if AOSP timesync is not supported",
+    )
     uuid = "00001101-0000-1000-8000-00805f9b34fb"
     uwb_test_utils.set_bt_state_and_verify(self.responder.ad, True)
     uwb_test_utils.set_bt_state_and_verify(self.initiator.ad, True)
