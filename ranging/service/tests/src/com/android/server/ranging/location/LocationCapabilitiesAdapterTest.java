@@ -127,4 +127,13 @@ public class LocationCapabilitiesAdapterTest {
 
         verify(mMockListener).onAvailabilityChange(DISABLED_USER, 0);
     }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RANGING_LOCATION_ENABLED)
+    public void testShutdown_unregistersReceiver() {
+        mAdapter = new LocationCapabilitiesAdapter(mMockContext, mMockListener, mMockInjector);
+        mAdapter.shutdown();
+
+        verify(mMockContext).unregisterReceiver(any());
+    }
 }

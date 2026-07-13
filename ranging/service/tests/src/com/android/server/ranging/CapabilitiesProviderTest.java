@@ -186,4 +186,15 @@ public class CapabilitiesProviderTest {
                     .createCapabilitiesAdapter(eq(technology), any());
         }
     }
+
+    @Test
+    public void should_shutdownAdaptersAndClearStateWhenShutdown() throws RemoteException {
+        registerInitialCallback();
+
+        mCapabilitiesProvider.shutdown();
+
+        for (CapabilitiesAdapter adapter : mMockAdapters.values()) {
+            verify(adapter).shutdown();
+        }
+    }
 }

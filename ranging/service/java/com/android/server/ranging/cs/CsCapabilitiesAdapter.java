@@ -207,6 +207,8 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
         }
     }
 
+    private BluetoothStateChangeReceiver mReceiver = null;
+
     public CsCapabilitiesAdapter(
             @NonNull Context context, @NonNull TechnologyAvailabilityListener listener,
             @NonNull RangingInjector injector
@@ -217,11 +219,19 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
         if (isSupported(mContext, injector)) {
             mBluetoothManager = mContext.getSystemService(BluetoothManager.class);
 
-            BluetoothStateChangeReceiver receiver = new BluetoothStateChangeReceiver();
+            mReceiver = new BluetoothStateChangeReceiver();
             IntentFilter filter = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
-            mContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            mContext.registerReceiver(mReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {
             mBluetoothManager = null;
+        }
+    }
+
+    @Override
+    public void shutdown() {
+        if (mReceiver != null) {
+            mContext.unregisterReceiver(mReceiver);
+            mReceiver = null;
         }
     }
 
