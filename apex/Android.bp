@@ -132,6 +132,7 @@ custom_bootclasspath_fragment {
             "android.ranging.location",
             "android.ranging.oob",
             "android.ranging.raw",
+            "android.ranging.sensorfusion",
             "android.ranging.uwb",
             "android.ranging.wifi.rtt",
             "android.ranging.wifi.pd",

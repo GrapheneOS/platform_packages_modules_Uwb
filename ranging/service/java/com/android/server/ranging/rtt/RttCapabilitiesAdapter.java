@@ -52,6 +52,8 @@ public class RttCapabilitiesAdapter extends CapabilitiesAdapter {
                 && injector.isRangingTechnologyEnabled(RangingTechnology.RTT);
     }
 
+    private WifiAwareStateChangeReceiver mReceiver = null;
+
     public RttCapabilitiesAdapter(
             @NonNull Context context,
             @NonNull TechnologyAvailabilityListener listener,
@@ -61,11 +63,19 @@ public class RttCapabilitiesAdapter extends CapabilitiesAdapter {
         mContext = context;
         if (isSupported(mContext, injector)) {
             mRttService = new RttServiceImpl(context, RangingManager.WIFI_NAN_RTT);
-            WifiAwareStateChangeReceiver receiver = new WifiAwareStateChangeReceiver();
+            mReceiver = new WifiAwareStateChangeReceiver();
             IntentFilter filter = new IntentFilter(ACTION_WIFI_AWARE_STATE_CHANGED);
-            mContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            mContext.registerReceiver(mReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {
             mRttService = null;
+        }
+    }
+
+    @Override
+    public void shutdown() {
+        if (mReceiver != null) {
+            mContext.unregisterReceiver(mReceiver);
+            mReceiver = null;
         }
     }
 

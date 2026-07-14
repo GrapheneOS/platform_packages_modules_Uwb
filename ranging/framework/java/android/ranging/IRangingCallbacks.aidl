@@ -18,21 +18,25 @@ package android.ranging;
 
 import android.ranging.DlTdoaMeasurement;
 import android.ranging.MotionState;
-import android.ranging.RangingDevice;
 import android.ranging.RangingData;
+import android.ranging.RangingDevice;
 import android.ranging.SessionHandle;
+import android.ranging.sensorfusion.OdometryConfig;
 
 /**
-*  @hide
-*/
+ *  @hide
+ */
 oneway interface IRangingCallbacks {
     void onOpened(in SessionHandle session);
     void onOpenFailed(in SessionHandle session, in int reason);
     void onStarted(in SessionHandle session, in RangingDevice peer, in int technology);
     void onResults(in SessionHandle session, in RangingDevice peer, in RangingData data);
-    void onDlTdoaResults(in SessionHandle session, in RangingDevice peer, in DlTdoaMeasurement measurement);
+    void onDlTdoaResults(
+            in SessionHandle session, in RangingDevice peer, in DlTdoaMeasurement measurement);
     void onStopped(in SessionHandle session, in RangingDevice peer, in int technology);
     void onClosed(in SessionHandle session, in int reason);
     void onMotionReceived(in SessionHandle session, in RangingDevice peer, in MotionState motion);
     void onRangingRoundsUpdateDtTagStatus(in SessionHandle session, in byte[] rangingRoundIndexes);
+    void onOdometryConfigured(in SessionHandle session, in OdometryConfig config);
+    void onSensorFusionFailed(in SessionHandle session, in int reason);
 }

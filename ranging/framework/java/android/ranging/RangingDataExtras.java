@@ -17,12 +17,14 @@
 package android.ranging;
 
 import android.annotation.FlaggedApi;
-import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.SuppressLint;
+import android.annotation.SystemApi;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.ranging.ble.BleSpecificData;
+import android.ranging.sensorfusion.SensorFusionSpecificData;
 import android.ranging.uwb.UwbSpecificData;
 import android.ranging.wifi.rtt.WifiRttSpecificData;
 
@@ -40,11 +42,13 @@ public final class RangingDataExtras implements Parcelable {
     private final BleSpecificData mBleSpecificData;
     private final WifiRttSpecificData mWifiRttSpecificData;
     private final UwbSpecificData mUwbSpecificData;
+    private final SensorFusionSpecificData mSensorFusionSpecificData;
 
     private RangingDataExtras(Builder builder) {
         mBleSpecificData = builder.mBleSpecificData;
         mWifiRttSpecificData = builder.mRttSpecificData;
         mUwbSpecificData = builder.mUwbSpecificData;
+        mSensorFusionSpecificData = builder.mSensorFusionSpecificData;
     }
 
     private RangingDataExtras(Parcel in) {
@@ -54,6 +58,10 @@ public final class RangingDataExtras implements Parcelable {
                 WifiRttSpecificData.class.getClassLoader(), WifiRttSpecificData.class);
         mUwbSpecificData = in.readParcelable(
                 UwbSpecificData.class.getClassLoader(), UwbSpecificData.class);
+        mSensorFusionSpecificData =
+                in.readParcelable(
+                        SensorFusionSpecificData.class.getClassLoader(),
+                        SensorFusionSpecificData.class);
     }
 
     public static final @NonNull Creator<RangingDataExtras> CREATOR = new Creator<>() {
@@ -93,6 +101,16 @@ public final class RangingDataExtras implements Parcelable {
         return mUwbSpecificData;
     }
 
+    /**
+     * Returns the {@link SensorFusionSpecificData} ranging data extras, or {@code null} if not
+     * available.
+     */
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @Nullable
+    public SensorFusionSpecificData getSensorFusionSpecificData() {
+        return mSensorFusionSpecificData;
+    }
+
     @Override
     public int describeContents() {
         return 0;
@@ -103,6 +121,7 @@ public final class RangingDataExtras implements Parcelable {
         dest.writeParcelable(mBleSpecificData, flags);
         dest.writeParcelable(mWifiRttSpecificData, flags);
         dest.writeParcelable(mUwbSpecificData, flags);
+        dest.writeParcelable(mSensorFusionSpecificData, flags);
     }
 
     @Override
@@ -112,22 +131,26 @@ public final class RangingDataExtras implements Parcelable {
         RangingDataExtras that = (RangingDataExtras) o;
         return Objects.equals(mBleSpecificData, that.mBleSpecificData)
                 && Objects.equals(mWifiRttSpecificData, that.mWifiRttSpecificData)
-                && Objects.equals(mUwbSpecificData, that.mUwbSpecificData);
+                && Objects.equals(mUwbSpecificData, that.mUwbSpecificData)
+                && Objects.equals(mSensorFusionSpecificData, that.mSensorFusionSpecificData);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mBleSpecificData, mWifiRttSpecificData, mUwbSpecificData);
+        return Objects.hash(
+                mBleSpecificData,
+                mWifiRttSpecificData,
+                mUwbSpecificData,
+                mSensorFusionSpecificData);
     }
 
-    /**
-     * Builder class for creating instances of {@link RangingDataExtras}.
-     */
-    @Hide
+    /** Builder class for creating instances of {@link RangingDataExtras}. */
+    @SystemApi
     public static final class Builder {
         private BleSpecificData mBleSpecificData;
         private WifiRttSpecificData mRttSpecificData;
         private UwbSpecificData mUwbSpecificData;
+        private SensorFusionSpecificData mSensorFusionSpecificData;
 
         /**
          * Sets the BLE CS ranging data extras.
@@ -149,8 +172,8 @@ public final class RangingDataExtras implements Parcelable {
          * @return This {@link Builder} instance.
          */
         @NonNull
-        public Builder setRttSpecificData(
-                @NonNull WifiRttSpecificData wifiRttSpecificData) {
+        @SuppressLint("MissingGetterMatchingBuilder")
+        public Builder setRttSpecificData(@NonNull WifiRttSpecificData wifiRttSpecificData) {
             mRttSpecificData = wifiRttSpecificData;
             return this;
         }
@@ -169,6 +192,20 @@ public final class RangingDataExtras implements Parcelable {
         }
 
         /**
+         * Sets the sensor fusion ranging data extras.
+         *
+         * @param sensorFusionSpecificData The sensor fusion ranging data extras.
+         * @return This {@link Builder} instance.
+         */
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        @NonNull
+        public Builder setSensorFusionSpecificData(
+                @NonNull SensorFusionSpecificData sensorFusionSpecificData) {
+            mSensorFusionSpecificData = sensorFusionSpecificData;
+            return this;
+        }
+
+        /**
          * Builds and returns a new instance of {@link RangingDataExtras}.
          *
          * @return A new {@link RangingDataExtras} instance.
@@ -182,9 +219,14 @@ public final class RangingDataExtras implements Parcelable {
     @Override
     public String toString() {
         return "RangingDataExtras{"
-                + "mBleSpecificData=" + mBleSpecificData
-                + ", mWifiRttSpecificData=" + mWifiRttSpecificData
-                + ", mUwbSpecificData=" + mUwbSpecificData
+                + "mBleSpecificData="
+                + mBleSpecificData
+                + ", mWifiRttSpecificData="
+                + mWifiRttSpecificData
+                + ", mUwbSpecificData="
+                + mUwbSpecificData
+                + ", mSensorFusionSpecificData="
+                + mSensorFusionSpecificData
                 + '}';
     }
 }

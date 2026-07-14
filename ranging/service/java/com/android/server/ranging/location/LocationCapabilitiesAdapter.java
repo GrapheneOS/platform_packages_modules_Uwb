@@ -49,21 +49,7 @@ public class LocationCapabilitiesAdapter extends CapabilitiesProvider.Capabiliti
     private final LocationManager mLocationManager;
     private android.os.UserManager mUserManager;
 
-    private final BroadcastReceiver mLocationModeReceiver =
-            new BroadcastReceiver() {
-                @Override
-                public void onReceive(Context context, Intent intent) {
-                    if (LocationManager.MODE_CHANGED_ACTION.equals(intent.getAction())
-                            || android.os.UserManager.ACTION_USER_RESTRICTIONS_CHANGED.equals(
-                                    intent.getAction())) {
-                        Log.i(TAG, "Location mode or restriction change broadcast received.");
-                        TechnologyAvailabilityListener listener = getAvailabilityListener();
-                        if (listener != null) {
-                            listener.onAvailabilityChange(getAvailability(), 0);
-                        }
-                    }
-                }
-            };
+    private LocationModeReceiver mReceiver = null;
 
     public LocationCapabilitiesAdapter(
             @NonNull Context context,
@@ -77,10 +63,34 @@ public class LocationCapabilitiesAdapter extends CapabilitiesProvider.Capabiliti
         // Register context broadcast receiver to capture real-time user toggles only when flag is
         // active
         if (Flags.rangingLocationEnabled()) {
+            mReceiver = new LocationModeReceiver();
             IntentFilter filter = new IntentFilter();
             filter.addAction(LocationManager.MODE_CHANGED_ACTION);
             filter.addAction(android.os.UserManager.ACTION_USER_RESTRICTIONS_CHANGED);
-            mContext.registerReceiverForAllUsers(mLocationModeReceiver, filter, null, null);
+            mContext.registerReceiverForAllUsers(mReceiver, filter, null, null);
+        }
+    }
+
+    @Override
+    public void shutdown() {
+        if (mReceiver != null) {
+            mContext.unregisterReceiver(mReceiver);
+            mReceiver = null;
+        }
+    }
+
+    private class LocationModeReceiver extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (LocationManager.MODE_CHANGED_ACTION.equals(intent.getAction())
+                    || android.os.UserManager.ACTION_USER_RESTRICTIONS_CHANGED.equals(
+                            intent.getAction())) {
+                Log.i(TAG, "Location mode or restriction change broadcast received.");
+                TechnologyAvailabilityListener listener = getAvailabilityListener();
+                if (listener != null) {
+                    listener.onAvailabilityChange(getAvailability(), 0);
+                }
+            }
         }
     }
 

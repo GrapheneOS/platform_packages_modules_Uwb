@@ -20,8 +20,10 @@ import android.annotation.Hide;
 import android.content.AttributionSource;
 import android.os.Process;
 import android.os.RemoteException;
+import android.ranging.RangingSession.Callback.FusionFailedReason;
 import android.ranging.oob.IOobSendDataListener;
 import android.ranging.oob.OobHandle;
+import android.ranging.sensorfusion.OdometryConfig;
 import android.util.Log;
 
 import java.util.Map;
@@ -156,6 +158,26 @@ public final class RangingSessionManager extends IRangingCallbacks.Stub {
             return;
         }
         mSessions.get(session).onDtRangingRoundsUpdated(rangingRoundIndexes);
+    }
+
+    @Override
+    public void onOdometryConfigured(SessionHandle session, OdometryConfig config) {
+        Log.v(TAG, "onOdometryConfigured - sessionHaadle: " + session);
+        if (!mSessions.containsKey(session)) {
+            Log.e(TAG, "SessionHandle not found");
+            return;
+        }
+        mSessions.get(session).onOdometryConfigured(config);
+    }
+
+    @Override
+    public void onSensorFusionFailed(SessionHandle session, @FusionFailedReason int reason) {
+        Log.v(TAG, "onSensorFusionFailed - sessionHandle: " + session + " reason: " + reason);
+        if (!mSessions.containsKey(session)) {
+            Log.e(TAG, "SessionHandle not found");
+            return;
+        }
+        mSessions.get(session).onSensorFusionFailed(reason);
     }
 
     /**

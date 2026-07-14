@@ -137,10 +137,10 @@ public final class RangingMeasurement implements Parcelable {
 
     /**
      * Check if the measurement has a reported error value.
-
+     *
      * @return True if an error value was record as part of this measurement, false if it was not.
      */
-    @Hide
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
     public boolean hasError() {
         return !Double.isNaN(mError);
     }
@@ -148,13 +148,15 @@ public final class RangingMeasurement implements Parcelable {
     /**
      * Get the error of this measurement, specifying that the underlying value being measured could
      * fall within the range [value - error, value + error].
+     *
      * <ul>
-     *     <li>Units are the same as the value returned by {@code this.getMeasurement()}</li>
-     *     <li>Returned value will be positive if it exists</li>
+     *   <li>Units are the same as the value returned by {@code this.getMeasurement()}
+     *   <li>Returned value will be positive if it exists
      * </ul>
+     *
      * @return The error, or NaN if it was not set.
      */
-    @Hide
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
     public double getError() {
         return mError;
     }

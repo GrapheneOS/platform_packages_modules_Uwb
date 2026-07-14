@@ -93,6 +93,7 @@ import android.ranging.ble.cs.BleCsRangingParams;
 import android.ranging.ble.rssi.BleRssiRangingParams;
 import android.ranging.location.LocationRangingParams;
 import android.ranging.oob.DeviceHandle;
+import java.util.concurrent.ThreadLocalRandom;
 import android.ranging.oob.OobInitiatorRangingConfig;
 import android.ranging.oob.OobResponderRangingConfig;
 import android.ranging.oob.TransportHandle;
@@ -437,7 +438,8 @@ public class RangingManagerTest {
                 MoreExecutors.directExecutor(), callback);
         assertThat(rangingSession).isNotNull();
 
-        RangingPreference preference = getGenericUwbRangingPreference(10);
+        RangingPreference preference = getGenericUwbRangingPreference(
+                ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF));
 
         try {
             rangingSession.start(preference);
@@ -471,7 +473,9 @@ public class RangingManagerTest {
     }
 
     private void testUwbRangingSessionInternal(RangingManager rangingManager) throws Exception {
-        int sessionId = 10;
+        // Keep positive value for logging. If we use the full FiRa Range from 1 to 2^32,
+        // Java will print the upper half as negative numbers which look a little obscure.
+        int sessionId = ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF);
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
 
@@ -560,7 +564,7 @@ public class RangingManagerTest {
     public void testUwbProvisionedStsRangingSession() throws Exception {
         assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB));
         enableUwb();
-        int sessionId = 10;
+        int sessionId = ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF);
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
 
@@ -611,7 +615,7 @@ public class RangingManagerTest {
     public void testRawAddRemoverPeer() throws Exception {
         assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB));
         enableUwb();
-        int sessionId = 10;
+        int sessionId = ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF);
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
 
@@ -643,7 +647,7 @@ public class RangingManagerTest {
 
         // Intentional sleep here so that there are few ranging rounds with newly added controlee
         // before removing it.
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
 
         callback.replaceOnPeerRemovedLatch(new CountDownLatch(1));
         rangingSession.removeDeviceFromRangingSession(device);
@@ -670,7 +674,8 @@ public class RangingManagerTest {
                 MoreExecutors.directExecutor(), callback);
         assertThat(rangingSession).isNotNull();
 
-        RangingPreference preference = getGenericUwbRangingPreference(10);
+        RangingPreference preference = getGenericUwbRangingPreference(
+                ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF));
 
         rangingSession.start(preference);
         assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
@@ -687,8 +692,8 @@ public class RangingManagerTest {
     public void testMultipleUwbRangingSessions() throws Exception {
         assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB));
         enableUwb();
-        int sessionId1 = 10;
-        int sessionId2 = 15;
+        int sessionId1 = ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF - 10);
+        int sessionId2 = sessionId1 + 5;
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
 
@@ -1295,12 +1300,12 @@ public class RangingManagerTest {
         // OnOpened can be successful for test_rtt_1 and not be successful yet for test_rtt_2,
         // calling stop before it was initialized will result in not getting onClosed. So, sleep for
         // 1 second here.
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
         rangingSession.stop();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
         // Intentional sleep for NAN interface to clean up.
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
 
         mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
         uiAutomation.dropShellPermissionIdentity();
@@ -1347,7 +1352,7 @@ public class RangingManagerTest {
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
         // Intentional sleep for NAN interface to clean up.
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
 
         mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
         uiAutomation.dropShellPermissionIdentity();
@@ -1408,7 +1413,7 @@ public class RangingManagerTest {
         assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB));
         enableUwb();
         enableWifiNanRtt();
-        int sessionId = 10;
+        int sessionId = ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF);
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
         CapabilitiesCallback capabilitiesCallback = new CapabilitiesCallback(new CountDownLatch(1));
@@ -1445,7 +1450,7 @@ public class RangingManagerTest {
         // OnOpened can be successful for uwb and not be successful yet for rtt session,
         // calling stop before it was initialized will result in not getting onClosed. So, sleep for
         // 1 second here.
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
         rangingSession.stop();
         assertThat(callback.mOnClosedCalled.await(4, TimeUnit.SECONDS)).isTrue();
 
@@ -1788,11 +1793,11 @@ public class RangingManagerTest {
         rangingSession.start(preference);
         assertThat(callback.mOnOpenedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
         rangingSession.stop();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
         uiAutomation.dropShellPermissionIdentity();
     }
 
@@ -1929,11 +1934,11 @@ public class RangingManagerTest {
         rangingSession.start(preference);
         //assertThat(callback.mOnOpenedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
         rangingSession.stop();
         //assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
-        Thread.sleep(1000);
+        SystemClock.sleep(1000);
 
         mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
         uiAutomation.dropShellPermissionIdentity();
@@ -2324,7 +2329,8 @@ public class RangingManagerTest {
 
         UwbAddress deviceAddress = UwbAddress.createRandomShortAddress();
         assertThat(deviceAddress.getAddressBytes()).isNotNull();
-        DlTdoaRangingParams dlTdoaParams = new DlTdoaRangingParams.Builder(1)
+        DlTdoaRangingParams dlTdoaParams = new DlTdoaRangingParams.Builder(
+                        ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF))
                 .setComplexChannel(new UwbComplexChannel.Builder()
                         .setChannel(9).setPreambleIndex(10).build())
                 .setDeviceAddress(deviceAddress)
@@ -2679,7 +2685,8 @@ public class RangingManagerTest {
         byte[] rangingRoundIndexes = new byte[] {1, 2};
         UwbAddress deviceAddress = UwbAddress.createRandomShortAddress();
         assertThat(deviceAddress.getAddressBytes()).isNotNull();
-        DlTdoaRangingParams dlTdoaParams = new DlTdoaRangingParams.Builder(1)
+        DlTdoaRangingParams dlTdoaParams = new DlTdoaRangingParams.Builder(
+                        ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF))
                 .setComplexChannel(new UwbComplexChannel.Builder()
                         .setChannel(9).setPreambleIndex(10).build())
                 .setDeviceAddress(deviceAddress)
@@ -2738,7 +2745,7 @@ public class RangingManagerTest {
     public void testRawInitiatorUwb4abRangingSession() throws Exception {
         assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB_4AB_NB_MMS));
         enableUwb();
-        int sessionId = 10;
+        int sessionId = ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF);
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
 

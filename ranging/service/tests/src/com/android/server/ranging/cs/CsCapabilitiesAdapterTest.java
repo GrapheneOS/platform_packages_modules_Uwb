@@ -25,6 +25,7 @@ import static junit.framework.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothAdapter;
@@ -201,5 +202,11 @@ public class CsCapabilitiesAdapterTest {
 
         assertFalse(result.containsKey(Technology.BleCs));
         assertFalse(result.containsKey(Technology.BleRssi));
+    }
+
+    @Test
+    public void testShutdown_unregistersReceiver() {
+        mAdapter.shutdown();
+        verify(mMockContext).unregisterReceiver(any());
     }
 }
