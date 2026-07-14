@@ -219,41 +219,47 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
     }
 
     private void startBleGattServer() {
-        BleGattServerHelper.BleGattServerConfig config = mProtocol.getBleGattServerConfig();
-        if (config != null) {
-            Log.i(TAG, "Starting dynamic BLE GATT Server...");
-            mBleGattServerHelper.startServer(
-                    config.getServiceUuid(),
-                    new BleGattServerHelper.BleGattServerListener() {
-                        @Override
-                        public void onConnectionStateChange(
-                                android.bluetooth.BluetoothDevice device,
-                                int status,
-                                int newState) {
-                            Log.d(
-                                    TAG,
-                                    "BLE GATT connection state change: device="
-                                            + device
-                                            + ", newState="
-                                            + newState);
-                        }
-                    });
+        synchronized (this) {
+            BleGattServerHelper.BleGattServerConfig config = mProtocol.getBleGattServerConfig();
+            if (config != null) {
+                Log.i(TAG, "Starting dynamic BLE GATT Server...");
+                mBleGattServerHelper.startServer(
+                        config.getServiceUuid(),
+                        new BleGattServerHelper.BleGattServerListener() {
+                            @Override
+                            public void onConnectionStateChange(
+                                    android.bluetooth.BluetoothDevice device,
+                                    int status,
+                                    int newState) {
+                                Log.d(
+                                        TAG,
+                                        "BLE GATT connection state change: device="
+                                                + device
+                                                + ", newState="
+                                                + newState);
+                            }
+                        });
 
-        } else {
-            Log.i(TAG, "No BLE GATT Server config provided. Skipping BLE server start.");
+            } else {
+                Log.i(TAG, "No BLE GATT Server config provided. Skipping BLE server start.");
+            }
         }
     }
 
-    private synchronized void stopBleGattAdvertising() {
-        if (mBleGattServerHelper != null) {
-            mBleGattServerHelper.stopAdvertising();
+    private void stopBleGattAdvertising() {
+        synchronized (this) {
+            if (mBleGattServerHelper != null) {
+                mBleGattServerHelper.stopAdvertising();
+            }
         }
     }
 
-    private synchronized void stopBleGattServer() {
-        if (mBleGattServerHelper != null) {
-            mBleGattServerHelper.stopServer();
-            mBleGattServerHelper = null;
+    private void stopBleGattServer() {
+        synchronized (this) {
+            if (mBleGattServerHelper != null) {
+                mBleGattServerHelper.stopServer();
+                mBleGattServerHelper = null;
+            }
         }
     }
 }

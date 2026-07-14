@@ -230,10 +230,12 @@ public class BleGattServerHelper {
                                     + status
                                     + ", newState="
                                     + newState);
+                    BleGattServerListener listenerToNotify;
                     synchronized (mLock) {
-                        if (mListener != null) {
-                            mListener.onConnectionStateChange(device, status, newState);
-                        }
+                        listenerToNotify = mListener;
+                    }
+                    if (listenerToNotify != null) {
+                        listenerToNotify.onConnectionStateChange(device, status, newState);
                     }
                 }
             };
