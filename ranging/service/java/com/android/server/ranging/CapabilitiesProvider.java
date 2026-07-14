@@ -54,6 +54,9 @@ public class CapabilitiesProvider {
         public abstract @RangingTechnologyAvailability int getAvailability();
 
         public abstract @Nullable TechnologyCapabilities getCapabilities();
+
+        /** Shuts down the adapter. */
+        public void shutdown() {}
     }
 
     @IntDef({
@@ -103,6 +106,15 @@ public class CapabilitiesProvider {
             mCachedCapabilities = queryAdaptersForCapabilities().build();
         }
         return mCachedCapabilities;
+    }
+
+    /** Shuts down all registered capability adapters and clears cached state. */
+    public synchronized void shutdown() {
+        for (CapabilitiesAdapter adapter : mCapabilityAdapters.values()) {
+            adapter.shutdown();
+        }
+        mCapabilityAdapters.clear();
+        mCachedCapabilities = null;
     }
 
     private synchronized RangingCapabilities.Builder queryAdaptersForCapabilities() {

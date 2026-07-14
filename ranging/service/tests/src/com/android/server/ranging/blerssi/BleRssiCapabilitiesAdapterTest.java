@@ -212,4 +212,10 @@ public class BleRssiCapabilitiesAdapterTest {
 
         assertFalse(result.containsKey(Technology.BleRssi));
     }
+
+    @Test
+    public void testShutdown_unregistersReceiver() {
+        mAdapter.shutdown();
+        verify(mMockContext).unregisterReceiver(any());
+    }
 }

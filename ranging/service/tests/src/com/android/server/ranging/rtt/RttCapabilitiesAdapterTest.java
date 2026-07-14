@@ -23,6 +23,8 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static junit.framework.Assert.assertEquals;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
@@ -92,5 +94,11 @@ public class RttCapabilitiesAdapterTest {
     public void testRttGetCapabilities() {
         when(mMockWifiAwareManager.isAvailable()).thenReturn(true);
         assertThat(mAdapter.getCapabilities()).isNotNull();
+    }
+
+    @Test
+    public void testShutdown_unregistersReceiver() {
+        mAdapter.shutdown();
+        verify(mMockContext).unregisterReceiver(any());
     }
 }
