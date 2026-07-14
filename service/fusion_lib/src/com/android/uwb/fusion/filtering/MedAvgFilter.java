@@ -206,9 +206,15 @@ public class MedAvgFilter implements IFilter {
         float fomWeight = (float) samples.stream().mapToDouble(s -> s.fom).sum();
 
         if (fomWeight == 0) {
-            // Every reading has 0 confidence. Can't produce an average. Also, this shouldn't
-            // happen because FOM = 0 readings should be ignored by the engine.
-            return null;
+            // Fallback to naive average if all weights are 0 (or underflowed)
+            float valueSumNaive = 0F;
+            long instantSumNaive = 0;
+            for (Sample s : samples) {
+                valueSumNaive += s.value;
+                instantSumNaive += s.timeMs;
+            }
+            return new Sample(
+                    valueSumNaive / samples.size(), instantSumNaive / samples.size(), 0.0);
         }
         for (Sample s: samples) {
             // Sum up all samples to be averaged, multiplied by their confidence weight.

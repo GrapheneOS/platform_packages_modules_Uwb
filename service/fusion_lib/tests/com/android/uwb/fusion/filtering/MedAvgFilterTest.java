@@ -113,4 +113,15 @@ public class MedAvgFilterTest {
                 / (0.5f + 0.5f + 0.25f + 1f + 0.25f);
         assertThat(filter.getResult().value).isWithin(0.000001f).of(weightedResult);
     }
+
+    @Test
+    public void zeroWeightedTest() {
+        MedAvgFilter filter = new MedAvgFilter(3, 1f); // Average
+        filter.add(10, 0, 0.0);
+        filter.add(20, 0, 0.0);
+        filter.add(30, 0, 0.0);
+        // Should fallback to naive average: (10 + 20 + 30) / 3 = 20
+        assertThat(filter.getResult().value).isEqualTo(20.0f);
+        assertThat(filter.getResult().fom).isEqualTo(0.0);
+    }
 }
