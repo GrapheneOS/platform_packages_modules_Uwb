@@ -16,13 +16,15 @@
 
 package com.android.server.ranging.session;
 
+import static android.ranging.RangingSession.Callback.FUSION_FAILED_ALGO_NOT_AVAILABLE;
+
 import android.ranging.MotionState;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
-import android.ranging.sensorfusion.Odometry;
+import android.ranging.SensorFusionParams;
 import android.ranging.SessionConfig;
 import android.ranging.SessionHandle;
-import android.ranging.SensorFusionParams;
+import android.ranging.sensorfusion.Odometry;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -33,7 +35,8 @@ import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.fusion.DataFusers;
 import com.android.server.ranging.fusion.FilteringFusionEngine;
 import com.android.server.ranging.fusion.FusionEngine;
-import com.android.server.ranging.fusion.SensorFusionEngine;
+import com.android.server.ranging.fusion.OemFusionEngine;
+import com.android.server.ranging.fusion.SensorFusionAlgorithmRegistry;
 import com.android.server.ranging.heuristic.RangeHeuristicEventFactory;
 import com.android.server.ranging.heuristic.RangeHeuristicEventFactory.RangeHeuristicEvent;
 import com.android.server.ranging.heuristic.StreakCounter;
@@ -54,8 +57,10 @@ public class Peer implements AutoCloseable {
     private final RangingDevice mDevice;
     private final PeerInfo mInfo;
     private final SessionHandle mSessionHandle;
+
     /** Technologies that this peer is ranging with. */
     private final ConcurrentHashMap<RangingTechnology, TechnologyInfo> mTechnologies;
+
     /** Fusion engine to use for this device. */
     private FusionEngine mFusionEngine;
 
@@ -114,12 +119,15 @@ public class Peer implements AutoCloseable {
     }
 
     Peer(
-            @NonNull RangingDevice device, @NonNull PeerInfo info,
-            @NonNull SessionHandle sessionHandle, @NonNull SessionConfig sessionConfig,
+            @NonNull RangingDevice device,
+            @NonNull PeerInfo info,
+            @NonNull SessionHandle sessionHandle,
+            @NonNull SessionConfig sessionConfig,
             @NonNull FusionEngine.Callback engineListener,
-            @NonNull RangeHeuristicEventFactory eventFactory, @NonNull Executor executor,
-            @NonNull RangingInjector injector, @NonNull Set<RangingTechnology> activeTechnologies
-    ) {
+            @NonNull RangeHeuristicEventFactory eventFactory,
+            @NonNull Executor executor,
+            @NonNull RangingInjector injector,
+            @NonNull Set<RangingTechnology> activeTechnologies) {
         mDevice = device;
         mInfo = info;
         mSessionHandle = sessionHandle;
@@ -129,62 +137,71 @@ public class Peer implements AutoCloseable {
         mInjector = injector;
 
         SensorFusionParams params = sessionConfig.getSensorFusionParams();
-        boolean useOemFusion = params.getSensorFusionEnabledByServiceName() != null
-                || params.getSensorFusionEnabledWithCapabilities() != null;
+        boolean useOemFusion =
+                params.getSensorFusionEnabledByServiceName() != null
+                        || params.getSensorFusionEnabledWithCapabilities() != null;
 
         if (useOemFusion) {
-            mFusionEngine = new SensorFusionEngine(
-                    mInjector.getContext(),
-                    mInjector.getSensorFusionAlgorithmRegistry(),
-                    mSessionHandle.getPackageName(),
-                    params,
-                    activeTechnologies);
-        } else if (params.isSensorFusionEnabled()) {
-            mFusionEngine = createFilteringFusionEngine(sessionConfig);
+            SensorFusionAlgorithmRegistry registry = mInjector.getSensorFusionAlgorithmRegistry();
+            mFusionEngine =
+                    new OemFusionEngine(
+                            mInjector.getContext(),
+                            registry,
+                            mSessionHandle.getPackageName(),
+                            params,
+                            activeTechnologies);
         } else {
-            mFusionEngine = new NoOpFusionEngine();
+            mFusionEngine = createSimpleFusionEngine(sessionConfig);
         }
-        startFusionEngine(mFusionEngine, engineListener, sessionConfig, activeTechnologies);
+        startFusionEngine(mFusionEngine, engineListener, sessionConfig);
     }
 
-    private FusionEngine createFilteringFusionEngine(SessionConfig sessionConfig) {
-        FusionEngine.DataFuser dataFuser = new DataFusers.PreferentialDataFuser(
-                RangingTechnology.UWB);
-        return new FilteringFusionEngine(
-                dataFuser, sessionConfig.isAngleOfArrivalNeeded(), mInjector);
+    private FusionEngine createSimpleFusionEngine(SessionConfig config) {
+        if (config.getSensorFusionParams().isSensorFusionEnabled()) {
+            FusionEngine.DataFuser dataFuser =
+                    new DataFusers.PreferentialDataFuser(RangingTechnology.UWB);
+            return new FilteringFusionEngine(dataFuser, config.isAngleOfArrivalNeeded(), mInjector);
+        } else {
+            return new NoOpFusionEngine();
+        }
     }
 
     private void startFusionEngine(
-            FusionEngine engine, FusionEngine.Callback engineListener,
-            SessionConfig sessionConfig, Set<RangingTechnology> activeTechnologies) {
-        var unused = engine.start(data -> {
-            synchronized (Peer.this) {
-                mTechnologies.forEach((technology, techInfo) -> {
-                    if (data.getRangingTechnology() == technology.getValue()) {
-                        techInfo.mLastData = data;
-                    }
-                    techInfo.mStreakCounter.onData(data);
-                });
-            }
-            engineListener.onData(data);
-        }).catching(Exception.class, e -> {
-            Log.e(TAG, "Failed to start FusionEngine", e);
-            if (engine instanceof SensorFusionEngine) {
-                engineListener.onSensorFusionFailed(0 /* FUSION_FAILED_ALGO_NOT_AVAILABLE */);
-                synchronized (Peer.this) {
-                    mFusionEngine.stop();
-                    if (sessionConfig.getSensorFusionParams().isSensorFusionEnabled()) {
-                        mFusionEngine = createFilteringFusionEngine(sessionConfig);
-                    } else {
-                        mFusionEngine = new NoOpFusionEngine();
-                    }
-                    mTechnologies.keySet().forEach(mFusionEngine::addDataSource);
-                    startFusionEngine(
-                            mFusionEngine, engineListener, sessionConfig, activeTechnologies);
-                }
-            }
-            return null;
-        }, mExecutor);
+            FusionEngine engine,
+            FusionEngine.Callback engineListener,
+            SessionConfig sessionConfig) {
+        var unused =
+                engine.start(
+                                data -> {
+                                    synchronized (Peer.this) {
+                                        mTechnologies.forEach(
+                                                (technology, techInfo) -> {
+                                                    if (data.getRangingTechnology()
+                                                            == technology.getValue()) {
+                                                        techInfo.mLastData = data;
+                                                    }
+                                                    techInfo.mStreakCounter.onData(data);
+                                                });
+                                    }
+                                    engineListener.onData(data);
+                                })
+                        .catching(
+                                SensorFusionAlgorithmRegistry.AlgorithmNotFoundException.class,
+                                e -> {
+                                    Log.e(TAG, "Failed to start FusionEngine: ", e);
+                                    engineListener.onSensorFusionFailed(
+                                            FUSION_FAILED_ALGO_NOT_AVAILABLE);
+                                    synchronized (Peer.this) {
+                                        mFusionEngine = createSimpleFusionEngine(sessionConfig);
+                                        mTechnologies
+                                                .keySet()
+                                                .forEach(mFusionEngine::addDataSource);
+                                        startFusionEngine(
+                                                mFusionEngine, engineListener, sessionConfig);
+                                    }
+                                    return null;
+                                },
+                                mExecutor);
     }
 
     public synchronized void setUsingTechnology(@NonNull TechnologyConfig config) {
@@ -221,23 +238,25 @@ public class Peer implements AutoCloseable {
         mFusionEngine.feed(data);
     }
 
-    /**
-     * Provide peer motion state to the peer's fusion engine.
-     */
-    public synchronized void feedToFusionEngine(@NonNull MotionState motion) {
+    /** Provide peer motion state to the peer's fusion engine. */
+    public synchronized void updatePeerMotionState(@NonNull MotionState motion) {
         mFusionEngine.updatePeerMotionState(motion);
     }
 
-    /**
-     * Provide odometry data to the peer's fusion engine.
-     */
+    /** Provide odometry data to the peer's fusion engine. */
     public synchronized void addOdometry(@NonNull Odometry odometry) {
         mFusionEngine.addOdometry(odometry);
     }
 
     private synchronized void onDisconnect(RangingTechnology technology) {
-        Log.w(TAG, "Peer " + mDevice + " went " + PEER_DISCONNECT_STREAK
-                + " ranging intervals with no data from " + technology);
+        Log.w(
+                TAG,
+                "Peer "
+                        + mDevice
+                        + " went "
+                        + PEER_DISCONNECT_STREAK
+                        + " ranging intervals with no data from "
+                        + technology);
         RangingData lastData = mTechnologies.get(technology).mLastData;
         SessionTelemetryLogger logger = mInjector.getTelemetryManager().getLogger(mSessionHandle);
         if (lastData != null && logger != null) {

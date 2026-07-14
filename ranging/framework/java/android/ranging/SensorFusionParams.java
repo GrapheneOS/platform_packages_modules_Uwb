@@ -21,6 +21,7 @@ import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
+import android.content.ComponentName;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.ranging.sensorfusion.OdometryProvider;
@@ -45,7 +46,7 @@ public final class SensorFusionParams implements Parcelable {
 
     private final boolean mSensorFusionEnabled;
     private final Capabilities mSensorFusionEnabledWithCapabilities;
-    private final String mSensorFusionEnabledByServiceName;
+    private final ComponentName mSensorFusionEnabledByServiceName;
     private final OdometryProvider mOdometryProvider;
 
     private SensorFusionParams(Builder builder) {
@@ -59,7 +60,8 @@ public final class SensorFusionParams implements Parcelable {
         mSensorFusionEnabled = in.readBoolean();
         mSensorFusionEnabledWithCapabilities =
                 in.readParcelable(Capabilities.class.getClassLoader(), Capabilities.class);
-        mSensorFusionEnabledByServiceName = in.readString();
+        mSensorFusionEnabledByServiceName =
+                in.readParcelable(ComponentName.class.getClassLoader(), ComponentName.class);
         mOdometryProvider = null;
     }
 
@@ -91,7 +93,7 @@ public final class SensorFusionParams implements Parcelable {
     @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
     @SystemApi
     @Nullable
-    public String getSensorFusionEnabledByServiceName() {
+    public ComponentName getSensorFusionEnabledByServiceName() {
         return mSensorFusionEnabledByServiceName;
     }
 
@@ -115,7 +117,7 @@ public final class SensorFusionParams implements Parcelable {
     public void writeToParcel(@NonNull Parcel dest, int flags) {
         dest.writeBoolean(mSensorFusionEnabled);
         dest.writeParcelable(mSensorFusionEnabledWithCapabilities, flags);
-        dest.writeString(mSensorFusionEnabledByServiceName);
+        dest.writeParcelable(mSensorFusionEnabledByServiceName, flags);
     }
 
     @NonNull
@@ -136,7 +138,7 @@ public final class SensorFusionParams implements Parcelable {
     public static final class Builder {
         private boolean mSensorFusionEnabled = true;
         private Capabilities mSensorFusionEnabledWithCapabilities = null;
-        private String mSensorFusionEnabledByServiceName = null;
+        private ComponentName mSensorFusionEnabledByServiceName = null;
         private OdometryProvider mOdometryProvider = null;
 
         public Builder() {}
@@ -197,9 +199,9 @@ public final class SensorFusionParams implements Parcelable {
         }
 
         /**
-         * Explicitly specify a {@link SensorFusionService} to use by its fully-qualified name. If a
-         * service with the specified name is not registered, the ranging stack will select a
-         * fallback service using {@link Capabilities} if they have also been set. Otherwise, {@link
+         * Explicitly specify a {@link SensorFusionService} to use. If a service with the specified
+         * name is not registered, the ranging stack will select a fallback service using {@link
+         * Capabilities} if they have also been set. Otherwise, {@link
          * android.ranging.RangingSession.Callback#onSensorFusionFailed(int)} will be sent with
          * {@link android.ranging.RangingSession.Callback#FUSION_FAILED_ALGO_NOT_AVAILABLE}.
          *
@@ -222,7 +224,7 @@ public final class SensorFusionParams implements Parcelable {
         @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
         @SystemApi
         @NonNull
-        public Builder setSensorFusionEnabledByServiceName(@Nullable String serviceName) {
+        public Builder setSensorFusionEnabledByServiceName(@Nullable ComponentName serviceName) {
             mSensorFusionEnabledByServiceName = serviceName;
             return this;
         }

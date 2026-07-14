@@ -17,15 +17,15 @@
 package com.android.server.ranging.fusion;
 
 import android.ranging.MotionState;
-import android.ranging.sensorfusion.Odometry;
 import android.ranging.RangingData;
+import android.ranging.sensorfusion.Odometry;
 
 import androidx.annotation.NonNull;
 
+import com.android.server.ranging.RangingTechnology;
+
 import com.google.common.util.concurrent.FluentFuture;
 import com.google.common.util.concurrent.Futures;
-
-import com.android.server.ranging.RangingTechnology;
 
 import java.util.Optional;
 import java.util.Set;
@@ -48,7 +48,7 @@ public abstract class FusionEngine {
          * @return fused data if the provided data makes any available.
          */
         Optional<RangingData> fuse(
-                @NonNull RangingData data, final @NonNull Set<RangingTechnology> sources
+                @NonNull RangingData data, @NonNull Set<RangingTechnology> sources
         );
     }
 
@@ -116,16 +116,14 @@ public abstract class FusionEngine {
      *
      * @param motion the motion state of the peer.
      */
-    public void updatePeerMotionState(@NonNull MotionState motion) {
-    }
+    public void updatePeerMotionState(@NonNull MotionState motion) {}
 
     /**
      * Add odometry data to the engine.
      *
      * @param odometry the odometry data.
      */
-    public void addOdometry(@NonNull Odometry odometry) {
-    }
+    public void addOdometry(@NonNull Odometry odometry) {}
 
     /**
      * @return the current set of data sources to the fusion engine.

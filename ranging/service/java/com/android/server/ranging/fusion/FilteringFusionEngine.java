@@ -19,8 +19,6 @@ package com.android.server.ranging.fusion;
 import android.ranging.RangingData;
 import android.ranging.RangingMeasurement;
 
-import com.google.common.util.concurrent.FluentFuture;
-
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 
@@ -35,6 +33,8 @@ import com.android.uwb.fusion.pose.RotationPoseSource;
 import com.android.uwb.fusion.primers.AoaPrimer;
 import com.android.uwb.fusion.primers.BackAzimuthPrimer;
 import com.android.uwb.fusion.primers.FovPrimer;
+
+import com.google.common.util.concurrent.FluentFuture;
 
 import java.util.EnumMap;
 import java.util.Optional;

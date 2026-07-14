@@ -31,8 +31,8 @@ import android.ranging.IRangingCapabilitiesCallback;
 import android.ranging.MotionState;
 import android.ranging.RangingConfig;
 import android.ranging.RangingData;
-import android.ranging.RangingManager;
 import android.ranging.RangingDevice;
+import android.ranging.RangingManager;
 import android.ranging.RangingPreference;
 import android.ranging.RangingSession.Callback;
 import android.ranging.SessionConfig;
@@ -52,7 +52,6 @@ import androidx.annotation.NonNull;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
 import com.android.server.ranging.common.StateMachine;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
-import com.android.server.ranging.session.BaseRangingSession;
 import com.android.server.ranging.session.OobInitiatorRangingSession;
 import com.android.server.ranging.session.OobResponderRangingSession;
 import com.android.server.ranging.session.RangingSession;
@@ -230,7 +229,8 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
             Log.e(TAG, "Failed to add odometry. Ranging session not found");
             return;
         }
-        mRangingTaskManager.enqueueTask(RangingTask.TASK_ADD_ODOMETRY,
+        mRangingTaskManager.enqueueTask(
+                RangingTask.TASK_ADD_ODOMETRY,
                 new RangingTaskManager.AddOdometryArgs(mSessions.get(handle), odometry));
     }
 
@@ -606,19 +606,13 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
         ) {
         }
 
-        public record AddOdometryArgs(
-                RangingSession session,
-                Odometry odometry
-        ) {
-        }
+        public record AddOdometryArgs(RangingSession session, Odometry odometry) {}
 
         public record StartRangingArgs(
                 AttributionSource attributionSource,
                 SessionHandle handle,
                 RangingPreference preference,
-                IRangingCallbacks callbacks
-        ) {
-        }
+                IRangingCallbacks callbacks) {}
 
         public void handleStartRanging(StartRangingArgs args) {
             SessionConfig sessionConfig = args.preference().getSessionConfig();

@@ -22,7 +22,6 @@ import android.content.Context;
 import android.hardware.display.DisplayManager;
 import android.os.ParcelUuid;
 import android.os.RemoteException;
-import android.os.SystemClock;
 import android.ranging.MotionState;
 import android.ranging.RangingData;
 import android.ranging.RangingMeasurement;
@@ -35,45 +34,48 @@ import android.util.Log;
 import android.view.Display;
 import android.view.Surface;
 
-import com.google.common.util.concurrent.FluentFuture;
-import com.google.common.util.concurrent.MoreExecutors;
-
 import com.android.server.ranging.RangingTechnology;
+
+import com.google.common.util.concurrent.FluentFuture;
 
 import java.util.Collections;
 import java.util.Set;
+import java.util.concurrent.Executor;
 
 /**
- * A proxy fusion engine that delegates ranging data to an external OEM Sensor Fusion Service
- * via IPC.
+ * A proxy fusion engine that delegates ranging data to an external OEM Sensor Fusion Service via
+ * IPC.
  */
-public class SensorFusionEngine extends FusionEngine {
-    private static final String TAG = "SensorFusionEngine";
+public class OemFusionEngine extends FusionEngine {
+    private static final String TAG = OemFusionEngine.class.getSimpleName();
 
     private final Context mContext;
     private final SensorFusionAlgorithmRegistry mRegistry;
     private final String mClientPackageName;
     private final SensorFusionParams mParams;
     private final FluentFuture<ISensorFusionService> mServiceFuture;
+    private final Executor mExecutor;
 
     private ISensorFusionService mService;
     private SensorFusionCapabilities mCapabilities;
     private ParcelUuid mSessionId;
 
-    private final ISensorFusionCallbacks mCallbacks = new ISensorFusionCallbacks.Stub() {
-        @RequiresNoPermission
-        @Override
-        public void onFusedData(RangingData data) {
-            if (mCallback != null) {
-                if (mCapabilities != null && !mCapabilities.isOrientationAdjustmentSupported()) {
-                    data = adjustOrientation(data);
+    private final ISensorFusionCallbacks mCallbacks =
+            new ISensorFusionCallbacks.Stub() {
+                @RequiresNoPermission
+                @Override
+                public void onFusedData(RangingData data) {
+                    if (mCallback != null) {
+                        if (mCapabilities != null
+                                && !mCapabilities.isOrientationAdjustmentSupported()) {
+                            data = adjustOrientation(data);
+                        }
+                        mCallback.onData(data);
+                    }
                 }
-                mCallback.onData(data);
-            }
-        }
-    };
+            };
 
-    public SensorFusionEngine(
+    public OemFusionEngine(
             @NonNull Context context,
             @NonNull SensorFusionAlgorithmRegistry registry,
             @NonNull String clientPackageName,
@@ -90,24 +92,27 @@ public class SensorFusionEngine extends FusionEngine {
             activeTechInts.add(tech.getValue());
         }
         mServiceFuture = mRegistry.getService(mParams, activeTechInts);
+        mExecutor = mRegistry.getExecutor();
     }
 
     @Override
     public FluentFuture<Void> start(@NonNull Callback callback) {
         var unused = super.start(callback);
 
-        return mServiceFuture.transform(service -> {
-            mService = service;
-            try {
-                mCapabilities = mService.getCapabilities();
-                mSessionId = mService.createSession(mCallbacks, mClientPackageName);
-                mService.start(mSessionId);
-            } catch (RemoteException e) {
-                Log.e(TAG, "Failed to start remote sensor fusion session", e);
-                throw new RuntimeException("Failed to start session", e);
-            }
-            return null;
-        }, MoreExecutors.directExecutor());
+        return mServiceFuture.transform(
+                service -> {
+                    mService = service;
+                    try {
+                        mCapabilities = mService.getCapabilities();
+                        mSessionId = mService.createSession(mCallbacks, mClientPackageName);
+                        mService.start(mSessionId);
+                    } catch (RemoteException e) {
+                        Log.e(TAG, "Failed to start remote sensor fusion session", e);
+                        throw new RuntimeException("Failed to start session", e);
+                    }
+                    return null;
+                },
+                mExecutor);
     }
 
     private RangingData adjustOrientation(RangingData data) {
@@ -142,10 +147,11 @@ public class SensorFusionEngine extends FusionEngine {
             azimuth += 360;
         }
 
-        RangingMeasurement newAzimuth = new RangingMeasurement.Builder()
-                .setMeasurement(azimuth)
-                .setConfidence(data.getAzimuth().getConfidence())
-                .build();
+        RangingMeasurement newAzimuth =
+                new RangingMeasurement.Builder()
+                        .setMeasurement(azimuth)
+                        .setConfidence(data.getAzimuth().getConfidence())
+                        .build();
 
         RangingData.Builder builder = new RangingData.Builder(data);
         builder.setAzimuth(newAzimuth);
@@ -209,10 +215,8 @@ public class SensorFusionEngine extends FusionEngine {
     }
 
     @Override
-    public void addDataSource(@NonNull RangingTechnology technology) {
-    }
+    public void addDataSource(@NonNull RangingTechnology technology) {}
 
     @Override
-    public void removeDataSource(@NonNull RangingTechnology technology) {
-    }
+    public void removeDataSource(@NonNull RangingTechnology technology) {}
 }

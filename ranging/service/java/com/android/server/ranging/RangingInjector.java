@@ -81,6 +81,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
 
 public class RangingInjector {
 
@@ -128,7 +129,8 @@ public class RangingInjector {
         mAppOpsManager = context.getSystemService(AppOpsManager.class);
         mAlarmHandler = new Handler(mLooper);
         mDeviceConfigFacade = new DeviceConfigFacade(new Handler(mLooper), mContext);
-        mSensorFusionAlgorithmRegistry = new SensorFusionAlgorithmRegistry(mContext);
+        mSensorFusionAlgorithmRegistry =
+                new SensorFusionAlgorithmRegistry(mContext, Executors.newSingleThreadExecutor());
     }
 
     /**
@@ -151,10 +153,6 @@ public class RangingInjector {
         }
     }
 
-    public SensorFusionAlgorithmRegistry getSensorFusionAlgorithmRegistry() {
-        return mSensorFusionAlgorithmRegistry;
-    }
-
     public Context getContext() {
         return mContext;
     }
@@ -169,6 +167,10 @@ public class RangingInjector {
 
     public OobController getOobController() {
         return mOobController;
+    }
+
+    public SensorFusionAlgorithmRegistry getSensorFusionAlgorithmRegistry() {
+        return mSensorFusionAlgorithmRegistry;
     }
 
     public Handler getAlarmHandler() {

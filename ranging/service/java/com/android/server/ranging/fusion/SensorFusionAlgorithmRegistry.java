@@ -20,7 +20,6 @@ import static android.ranging.sensorfusion.SensorFusionService.ACTION_SENSOR_FUS
 import static android.ranging.sensorfusion.SensorFusionService.DEFAULT_SENSOR_FUSION_SERVICE_META_DATA;
 
 import android.annotation.NonNull;
-import android.annotation.Nullable;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -32,14 +31,17 @@ import android.os.RemoteException;
 import android.ranging.SensorFusionParams;
 import android.ranging.sensorfusion.ISensorFusionService;
 import android.ranging.sensorfusion.SensorFusionCapabilities;
+import android.ranging.sensorfusion.SensorFusionService;
 import android.util.Log;
 
-import java.util.ArrayList;
+import com.google.common.util.concurrent.FluentFuture;
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.SettableFuture;
+
 import java.util.List;
 import java.util.Set;
-
-import com.google.common.util.concurrent.FluentFuture;
-import com.google.common.util.concurrent.SettableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 
 /**
  * Registry for discovering and managing connections to partner-provided Sensor Fusion algorithms.
@@ -47,206 +49,222 @@ import com.google.common.util.concurrent.SettableFuture;
 public class SensorFusionAlgorithmRegistry {
     private static final String TAG = "SensorFusionAlgorithmRegistry";
 
+    public static final class AlgorithmNotFoundException extends RuntimeException {
+        AlgorithmNotFoundException(String msg) {
+            super(msg);
+        }
+    }
+
+    private record AlgorithmMetadata(
+            ComponentName componentName,
+            SensorFusionCapabilities capabilities,
+            ISensorFusionService service,
+            boolean isDefault) {}
+
     private final Context mContext;
-    private static class AlgorithmMetadata {
-        final ComponentName componentName;
-        final SensorFusionCapabilities capabilities;
-        final ISensorFusionService service;
-        final boolean isDefault;
+    private final Executor mExecutor;
 
-        AlgorithmMetadata(
-                ComponentName componentName,
-                SensorFusionCapabilities capabilities,
-                ISensorFusionService service,
-                boolean isDefault) {
-            this.componentName = componentName;
-            this.capabilities = capabilities;
-            this.service = service;
-            this.isDefault = isDefault;
-        }
-    }
+    private final ConcurrentHashMap<ComponentName, FluentFuture<AlgorithmMetadata>> mAlgorithms =
+            new ConcurrentHashMap<>();
 
-    private final List<AlgorithmMetadata> mAvailableAlgorithms = new ArrayList<>();
-
-    // Removed Callback interface
-
-    public SensorFusionAlgorithmRegistry(@NonNull Context context) {
+    public SensorFusionAlgorithmRegistry(@NonNull Context context, @NonNull Executor executor) {
         mContext = context;
-        startDiscovery();
+        mExecutor = executor;
     }
 
     /**
-     * Kicks off asynchronous discovery of all available sensor fusion algorithms to cache
-     * their capabilities for later arbitration.
+     * Kicks off asynchronous discovery of all available sensor fusion algorithms to cache their
+     * capabilities for later arbitration.
      */
-    private void startDiscovery() {
+    public void discoverSensorFusionServices() {
         Intent intent = new Intent(ACTION_SENSOR_FUSION_SERVICE);
-        List<ResolveInfo> infos = mContext.getPackageManager().queryIntentServices(
-                intent, PackageManager.GET_META_DATA);
-        if (infos != null) {
-            for (ResolveInfo info : infos) {
-                boolean isDefault = false;
-                if (info.serviceInfo.metaData != null) {
-                    isDefault = info.serviceInfo.metaData.getBoolean(
-                            DEFAULT_SENSOR_FUSION_SERVICE_META_DATA, false);
-                }
-                bindForDiscovery(new ComponentName(
-                        info.serviceInfo.packageName, info.serviceInfo.name), isDefault);
-            }
+        List<ResolveInfo> infos =
+                mContext.getPackageManager()
+                        .queryIntentServices(intent, PackageManager.GET_META_DATA);
+
+        synchronized (mAlgorithms) {
+            infos.forEach(this::bindService);
         }
     }
 
-    private void bindForDiscovery(ComponentName componentName, boolean isDefault) {
-        // Prevent adding duplicates
-        synchronized (mAvailableAlgorithms) {
-            for (AlgorithmMetadata meta : mAvailableAlgorithms) {
-                if (meta.componentName.equals(componentName)) return;
-            }
-        }
-
-        ServiceConnection connection = new ServiceConnection() {
-            @Override
-            public void onServiceConnected(ComponentName name, IBinder service) {
-                ISensorFusionService fusionService = ISensorFusionService.Stub.asInterface(service);
-                try {
-                    SensorFusionCapabilities capabilities = fusionService.getCapabilities();
-                    synchronized (mAvailableAlgorithms) {
-                        mAvailableAlgorithms.add(new AlgorithmMetadata(
-                                componentName, capabilities, fusionService, isDefault));
-                    }
-                    Log.i(TAG, "Discovered algorithm: " + componentName + " (default="
-                            + isDefault + ")");
-                } catch (RemoteException e) {
-                    Log.e(TAG, "Failed to get capabilities during discovery for: " + name, e);
-                    mContext.unbindService(this);
-                }
-            }
-
-            @Override
-            public void onServiceDisconnected(ComponentName name) {
-                synchronized (mAvailableAlgorithms) {
-                    mAvailableAlgorithms.removeIf(meta -> meta.componentName.equals(name));
-                }
-            }
-        };
-        mContext.bindService(new Intent().setComponent(componentName),
-                connection, Context.BIND_AUTO_CREATE);
+    public Executor getExecutor() {
+        return mExecutor;
     }
 
-    /**
-     * Finds and provides the best matching Sensor Fusion Service based on the requested params.
-     */
+    /** Finds and provides the best matching Sensor Fusion Service based on the requested params. */
     public FluentFuture<ISensorFusionService> getService(
-            @NonNull SensorFusionParams params, @NonNull Set<Integer> activeTechnologies) {
-        SettableFuture<ISensorFusionService> future = SettableFuture.create();
-        String serviceName = params.getSensorFusionEnabledByServiceName();
+            @NonNull SensorFusionParams params, @NonNull Set<Integer> supportsTechnologies) {
+        ComponentName serviceName = params.getSensorFusionEnabledByServiceName();
+        SensorFusionParams.Capabilities capabilities =
+                params.getSensorFusionEnabledWithCapabilities();
 
-        if (serviceName != null && !serviceName.isEmpty()) {
-            Intent intent = new Intent(ACTION_SENSOR_FUSION_SERVICE);
-            intent.setPackage(serviceName);
-            List<ResolveInfo> resolveInfos = mContext.getPackageManager().queryIntentServices(
-                    intent, PackageManager.GET_META_DATA);
-            if (resolveInfos != null && !resolveInfos.isEmpty()) {
-                ResolveInfo info = resolveInfos.get(0);
-                ComponentName componentName = new ComponentName(
-                        info.serviceInfo.packageName, info.serviceInfo.name);
-                bindAndNotify(componentName, future);
-                return FluentFuture.from(future);
-            } else if (params.getSensorFusionEnabledWithCapabilities() == null) {
-                Log.e(TAG, "SensorFusionService " + serviceName
-                        + " not found, and no capabilities provided");
-                future.setException(new RuntimeException(
-                        "SensorFusionService " + serviceName + " not found"));
-                return FluentFuture.from(future);
-            }
+        if (serviceName != null) {
+            return getServiceByName(serviceName)
+                    .catchingAsync(
+                            AlgorithmNotFoundException.class,
+                            (e) -> {
+                                if (capabilities != null) {
+                                    return getServiceByCapabilities(
+                                            capabilities, supportsTechnologies);
+                                } else {
+                                    return Futures.immediateFailedFuture(e);
+                                }
+                            },
+                            mExecutor);
+        } else if (capabilities != null) {
+            return getServiceByCapabilities(capabilities, supportsTechnologies);
         }
 
-        // Arbitrate based on cached capabilities
-        AlgorithmMetadata bestMetadata = null;
-        SensorFusionParams.Capabilities required = params.getSensorFusionEnabledWithCapabilities();
+        return FluentFuture.from(
+                Futures.immediateFailedFuture(
+                        new IllegalStateException(
+                                "OEM sensor fusion was requested but neither serviceName nor"
+                                        + " capabilities were provided")));
+    }
 
-        if (required != null) {
-            synchronized (mAvailableAlgorithms) {
-                for (AlgorithmMetadata meta : mAvailableAlgorithms) {
-                    if (meetsCapabilities(meta.capabilities, required, activeTechnologies)) {
-                        if (bestMetadata == null || meta.isDefault) {
-                            bestMetadata = meta;
-                            if (meta.isDefault) break; // Default wins ties immediately
-                        }
-                    }
-                }
-            }
-
-            if (bestMetadata != null) {
-                Log.i(TAG, "Instantly resolved algorithm from cache: "
-                        + bestMetadata.componentName);
-                future.set(bestMetadata.service);
-                return FluentFuture.from(future);
-            } else {
-                Log.e(TAG, "No compatible SensorFusionService found");
-                future.setException(new RuntimeException(
-                        "No compatible SensorFusionService found"));
-                return FluentFuture.from(future);
-            }
+    private FluentFuture<ISensorFusionService> getServiceByName(ComponentName name) {
+        FluentFuture<AlgorithmMetadata> bound = mAlgorithms.get(name);
+        if (bound != null) {
+            return bound.transform(algo -> algo.service, mExecutor);
         }
 
-        // We only get here if required == null and serviceName == null, but in that case we
-        // shouldn't be using OEM fusion.
-        future.setException(new RuntimeException(
-                "OEM SensorFusion was requested but neither serviceName nor "
-                        + "capabilities were provided"));
-        return FluentFuture.from(future);
+        Intent intent = new Intent(ACTION_SENSOR_FUSION_SERVICE);
+        intent.setComponent(name);
+        List<ResolveInfo> resolveInfos =
+                mContext.getPackageManager()
+                        .queryIntentServices(intent, PackageManager.GET_META_DATA);
+        if (resolveInfos.isEmpty()) {
+            Log.w(TAG, "SensorFusionService " + name + " not found");
+            return FluentFuture.from(
+                    Futures.immediateFailedFuture(
+                            new AlgorithmNotFoundException(
+                                    "SensorFusionService " + name + " not found")));
+        }
+
+        bindService(resolveInfos.get(0));
+        return getServiceByName(name);
+    }
+
+    private FluentFuture<ISensorFusionService> getServiceByCapabilities(
+            SensorFusionParams.Capabilities capabilities, Set<Integer> supportsTechnologies) {
+        return FluentFuture.from(
+                Futures.transform(
+                        Futures.successfulAsList(mAlgorithms.values()),
+                        (algorithms) -> {
+                            if (algorithms == null) {
+                                throw new AlgorithmNotFoundException(
+                                        "No sensor fusion algorithms are available");
+                            }
+
+                            AlgorithmMetadata selected = null;
+
+                            for (AlgorithmMetadata algo : algorithms) {
+                                if (algo != null
+                                        && meetsCapabilities(
+                                                algo.capabilities,
+                                                capabilities,
+                                                supportsTechnologies)) {
+                                    selected = algo;
+                                    if (algo.isDefault) break;
+                                }
+                            }
+
+                            if (selected == null) {
+                                throw new AlgorithmNotFoundException(
+                                        "Could not find sensor fusion algorithm with capabilities"
+                                                + capabilities);
+                            }
+                            return selected.service;
+                        },
+                        mExecutor));
     }
 
     private boolean meetsCapabilities(
             SensorFusionCapabilities actual,
             SensorFusionParams.Capabilities required,
-            Set<Integer> activeTechnologies) {
-        if (required != null) {
-            if (required.isPeerMotionSupported() && !actual.isPeerMotionSupported()) {
-                return false;
-            }
+            Set<Integer> supportsTechnologies) {
+        if (required.isPeerMotionSupported() && !actual.isPeerMotionSupported()) {
+            return false;
+        }
 
-            if (required.getAoaEstimationSupportedTechnologies() != null) {
-                for (Integer tech : required.getAoaEstimationSupportedTechnologies()) {
-                    if (!actual.getAoaEstimationSupportedTechnologies().contains(tech)) {
-                        return false;
-                    }
-                }
+        for (Integer tech : required.getAoaEstimationSupportedTechnologies()) {
+            if (!actual.getAoaEstimationSupportedTechnologies().contains(tech)) {
+                return false;
             }
         }
 
         Set<Integer> supported = actual.getSupportedTechnologies();
-        if (!supported.isEmpty()) {
-            for (Integer tech : activeTechnologies) {
-                if (!supported.contains(tech)) {
-                    return false;
-                }
+        for (Integer tech : supportsTechnologies) {
+            if (!supported.contains(tech)) {
+                return false;
             }
         }
 
         return true;
     }
 
-    private void bindAndNotify(
-            ComponentName componentName, SettableFuture<ISensorFusionService> future) {
-        ServiceConnection connection = new ServiceConnection() {
-            @Override
-            public void onServiceConnected(ComponentName name, IBinder service) {
-                ISensorFusionService fusionService = ISensorFusionService.Stub.asInterface(service);
-                future.set(fusionService);
-            }
+    private void bindService(ResolveInfo info) {
+        ComponentName componentName =
+                new ComponentName(info.serviceInfo.packageName, info.serviceInfo.name);
 
-            @Override
-            public void onServiceDisconnected(ComponentName name) {
-                // Connection lost. If the future is already completed, this won't change its state.
-            }
-        };
-        boolean bound = mContext.bindService(
-                new Intent().setComponent(componentName), connection, Context.BIND_AUTO_CREATE);
-        if (!bound) {
-            Log.e(TAG, "Failed to bind to SensorFusionService fallback: " + componentName);
-            future.setException(new RuntimeException("Failed to bind to " + componentName));
+        if (!info.serviceInfo.permission.equals(
+                SensorFusionService.PERMISSION_BIND_SENSOR_FUSION_SERVICE)) {
+            Log.w(
+                    TAG,
+                    "Ignoring service "
+                            + componentName
+                            + " because it is not protected by "
+                            + SensorFusionService.PERMISSION_BIND_SENSOR_FUSION_SERVICE);
+            return;
         }
+        if (mAlgorithms.containsKey(componentName)) {
+            return;
+        }
+
+        boolean isDefault =
+                info.serviceInfo.metaData.getBoolean(
+                        DEFAULT_SENSOR_FUSION_SERVICE_META_DATA, false);
+
+        SettableFuture<AlgorithmMetadata> future = SettableFuture.create();
+        mAlgorithms.put(componentName, FluentFuture.from(future));
+
+        ServiceConnection connection =
+                new ServiceConnection() {
+                    @Override
+                    public void onServiceConnected(ComponentName name, IBinder service) {
+                        ISensorFusionService fusionService =
+                                ISensorFusionService.Stub.asInterface(service);
+                        Log.i(
+                                TAG,
+                                "Discovered algo: "
+                                        + componentName
+                                        + " (default="
+                                        + isDefault
+                                        + ")");
+                        try {
+                            SensorFusionCapabilities capabilities = fusionService.getCapabilities();
+                            future.set(
+                                    new AlgorithmMetadata(
+                                            componentName, capabilities, fusionService, isDefault));
+                        } catch (RemoteException e) {
+                            Log.e(
+                                    TAG,
+                                    "Failed to get capabilities during discovery for: " + name,
+                                    e);
+                            mContext.unbindService(this);
+                            future.setException(
+                                    new AlgorithmNotFoundException("Failed to get capabilities"));
+                            mAlgorithms.remove(componentName);
+                        }
+                    }
+
+                    @Override
+                    public void onServiceDisconnected(ComponentName name) {
+                        mAlgorithms.remove(name);
+                    }
+                };
+
+        mContext.bindService(
+                new Intent().setComponent(componentName), connection, Context.BIND_AUTO_CREATE);
     }
 }
