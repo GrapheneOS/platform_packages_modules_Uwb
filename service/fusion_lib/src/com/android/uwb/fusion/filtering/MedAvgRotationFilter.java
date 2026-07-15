@@ -53,7 +53,9 @@ public class MedAvgRotationFilter extends MedAvgFilter {
     @Override
     protected Sample averageSamples(Collection<Sample> samples) {
         Sample result = super.averageSamples(samples);
-        result.value = MathHelper.normalizeRadians(result.value);
+        if (result != null) {
+            result.value = MathHelper.normalizeRadians(result.value);
+        }
         return result;
     }
 
