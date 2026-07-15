@@ -25,16 +25,18 @@ import com.android.server.uwb.UwbContext;
 public class RangingService extends SystemService {
     private static final String TAG = "RangingService";
     private final RangingServiceImpl mRangingImpl;
+    private final RangingInjector mRangingInjector;
 
     public RangingService(Context context) {
         super(context);
-        mRangingImpl = new RangingServiceImpl(
-                context, new RangingInjector(new UwbContext(context)));
+        mRangingInjector = new RangingInjector(new UwbContext(context));
+        mRangingImpl = new RangingServiceImpl(context, mRangingInjector);
     }
 
     @Override
     public void onStart() {
         Log.i(TAG, "Registering Ranging service");
         publishBinderService(Context.RANGING_SERVICE, mRangingImpl);
+        mRangingInjector.getSensorFusionAlgorithmRegistry().discoverSensorFusionServices();
     }
 }

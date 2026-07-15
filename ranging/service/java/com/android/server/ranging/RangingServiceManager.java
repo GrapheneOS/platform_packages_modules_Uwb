@@ -31,8 +31,8 @@ import android.ranging.IRangingCapabilitiesCallback;
 import android.ranging.MotionState;
 import android.ranging.RangingConfig;
 import android.ranging.RangingData;
-import android.ranging.RangingManager;
 import android.ranging.RangingDevice;
+import android.ranging.RangingManager;
 import android.ranging.RangingPreference;
 import android.ranging.RangingSession.Callback;
 import android.ranging.SessionConfig;
@@ -44,6 +44,7 @@ import android.ranging.oob.OobResponderRangingConfig;
 import android.ranging.raw.RawDtTagRangingConfig;
 import android.ranging.raw.RawInitiatorRangingConfig;
 import android.ranging.raw.RawResponderRangingConfig;
+import android.ranging.sensorfusion.Odometry;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -51,7 +52,6 @@ import androidx.annotation.NonNull;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
 import com.android.server.ranging.common.StateMachine;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
-import com.android.server.ranging.session.BaseRangingSession;
 import com.android.server.ranging.session.OobInitiatorRangingSession;
 import com.android.server.ranging.session.OobResponderRangingSession;
 import com.android.server.ranging.session.RangingSession;
@@ -85,7 +85,8 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
         TASK_REMOVE_DEVICE(4),
         TASK_RECONFIGURE_INTERVAL(5),
         TASK_UPDATE_RANGING_ROUNDS(6),
-        TASK_INJECT_DATA(7);
+        TASK_INJECT_DATA(7),
+        TASK_ADD_ODOMETRY(8);
 
         private final int mVal;
 
@@ -221,6 +222,16 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
             return;
         }
         mRangingTaskManager.enqueueTask(RangingTask.TASK_STOP_RANGING, session);
+    }
+
+    public void addOdometry(SessionHandle handle, Odometry odometry) {
+        if (!mSessions.containsKey(handle)) {
+            Log.e(TAG, "Failed to add odometry. Ranging session not found");
+            return;
+        }
+        mRangingTaskManager.enqueueTask(
+                RangingTask.TASK_ADD_ODOMETRY,
+                new RangingTaskManager.AddOdometryArgs(mSessions.get(handle), odometry));
     }
 
     /**
@@ -421,6 +432,14 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
             }
         }
 
+        public void onSensorFusionFailed(int reason) {
+            try {
+                mRangingCallbacks.onSensorFusionFailed(mSessionHandle, reason);
+            } catch (RemoteException e) {
+                Log.e(TAG, "onSensorFusionFailed callback failed: " + e);
+            }
+        }
+
         public void onDlTdoaResults(@NonNull RangingDevice peer,
                 @NonNull DlTdoaMeasurement measurement) {
             boolean permissionGranted = true;
@@ -573,6 +592,10 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
                     InjectDataArgs args = (InjectDataArgs) msg.obj;
                     args.session.injectDataForTesting(args.device, args.data);
                 }
+                case TASK_ADD_ODOMETRY -> {
+                    AddOdometryArgs args = (AddOdometryArgs) msg.obj;
+                    args.session.addOdometry(args.odometry);
+                }
             }
         }
 
@@ -583,13 +606,13 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
         ) {
         }
 
+        public record AddOdometryArgs(RangingSession session, Odometry odometry) {}
+
         public record StartRangingArgs(
                 AttributionSource attributionSource,
                 SessionHandle handle,
                 RangingPreference preference,
-                IRangingCallbacks callbacks
-        ) {
-        }
+                IRangingCallbacks callbacks) {}
 
         public void handleStartRanging(StartRangingArgs args) {
             SessionConfig sessionConfig = args.preference().getSessionConfig();

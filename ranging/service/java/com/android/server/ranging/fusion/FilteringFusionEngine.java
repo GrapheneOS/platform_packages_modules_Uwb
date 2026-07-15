@@ -34,6 +34,8 @@ import com.android.uwb.fusion.primers.AoaPrimer;
 import com.android.uwb.fusion.primers.BackAzimuthPrimer;
 import com.android.uwb.fusion.primers.FovPrimer;
 
+import com.google.common.util.concurrent.FluentFuture;
+
 import java.util.EnumMap;
 import java.util.Optional;
 import java.util.Set;
@@ -119,8 +121,8 @@ public class FilteringFusionEngine extends FusionEngine {
     }
 
     @Override
-    public void start(@NonNull Callback callback) {
-        super.start(callback);
+    public FluentFuture<Void> start(@NonNull Callback callback) {
+        return super.start(callback);
     }
 
     @Override

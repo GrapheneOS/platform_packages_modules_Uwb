@@ -648,6 +648,7 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
     @Override
     protected void reportPeerMotion(
             @NonNull RangingDevice peer, @NonNull MotionState motion) {
+        super.reportPeerMotion(peer, motion);
         mSessionListener.onMotionReceived(peer, motion);
     }
 

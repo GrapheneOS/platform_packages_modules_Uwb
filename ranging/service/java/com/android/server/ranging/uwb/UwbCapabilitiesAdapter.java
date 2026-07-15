@@ -61,7 +61,8 @@ public class UwbCapabilitiesAdapter extends CapabilitiesAdapter {
      */
     public static boolean isUwb4abSupported(Context context, RangingInjector injector) {
         return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_UWB)
-                && injector.isRangingTechnologyEnabled(RangingTechnology.UWB_4AB_NB_MMS);
+                && injector.isRangingTechnologyEnabled(RangingTechnology.UWB_4AB_NB_MMS)
+                && UwbServiceImpl.isUwb4abSupported(context);
     }
 
     public UwbCapabilitiesAdapter(

@@ -20,6 +20,7 @@ import android.ranging.RangingConfig;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.raw.RawResponderRangingConfig;
+import android.ranging.sensorfusion.Odometry;
 
 import androidx.annotation.NonNull;
 
@@ -43,6 +44,8 @@ public interface RangingSession extends AutoCloseable {
     void appForegroundStateUpdated(boolean appInForeground);
 
     void injectDataForTesting(RangingDevice device, List<RangingData> dataList);
+
+    void addOdometry(@NonNull Odometry odometry);
 
     @Override
     void close();

@@ -26,11 +26,11 @@ package android.ranging {
   }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public final class SensorFusionParams implements android.os.Parcelable {
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @Nullable public String getSensorFusionEnabledByServiceName();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @Nullable public android.content.ComponentName getSensorFusionEnabledByServiceName();
   }
 
   @FlaggedApi("com.android.ranging.flags.ranging_stack_enabled") public static final class SensorFusionParams.Builder {
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public android.ranging.SensorFusionParams.Builder setSensorFusionEnabledByServiceName(@Nullable String);
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public android.ranging.SensorFusionParams.Builder setSensorFusionEnabledByServiceName(@Nullable android.content.ComponentName);
   }
 
 }

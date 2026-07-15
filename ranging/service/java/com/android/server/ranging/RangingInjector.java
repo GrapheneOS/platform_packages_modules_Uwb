@@ -53,6 +53,7 @@ import com.android.server.ranging.common.NoOpRangingAdapter;
 import com.android.server.ranging.cs.CsAdapter;
 import com.android.server.ranging.cs.CsCapabilitiesAdapter;
 import com.android.server.ranging.cs.CsConfigSelector;
+import com.android.server.ranging.fusion.SensorFusionAlgorithmRegistry;
 import com.android.server.ranging.location.LocationAdapter;
 import com.android.server.ranging.location.LocationCapabilitiesAdapter;
 import com.android.server.ranging.location.LocationConfigSelector;
@@ -80,6 +81,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
 
 public class RangingInjector {
 
@@ -110,6 +112,7 @@ public class RangingInjector {
 
     private final Handler mAlarmHandler;
     private final DeviceConfigFacade mDeviceConfigFacade;
+    private final SensorFusionAlgorithmRegistry mSensorFusionAlgorithmRegistry;
 
     public RangingInjector(@NonNull Context context) {
         HandlerThread rangingHandlerThread = new HandlerThread("RangingServiceHandler");
@@ -126,6 +129,8 @@ public class RangingInjector {
         mAppOpsManager = context.getSystemService(AppOpsManager.class);
         mAlarmHandler = new Handler(mLooper);
         mDeviceConfigFacade = new DeviceConfigFacade(new Handler(mLooper), mContext);
+        mSensorFusionAlgorithmRegistry =
+                new SensorFusionAlgorithmRegistry(mContext, Executors.newSingleThreadExecutor());
     }
 
     /**
@@ -162,6 +167,10 @@ public class RangingInjector {
 
     public OobController getOobController() {
         return mOobController;
+    }
+
+    public SensorFusionAlgorithmRegistry getSensorFusionAlgorithmRegistry() {
+        return mSensorFusionAlgorithmRegistry;
     }
 
     public Handler getAlarmHandler() {

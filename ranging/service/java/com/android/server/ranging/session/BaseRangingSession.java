@@ -30,6 +30,7 @@ import android.ranging.RangingDevice;
 import android.ranging.SessionConfig;
 import android.ranging.SessionHandle;
 import android.ranging.raw.RawResponderRangingConfig;
+import android.ranging.sensorfusion.Odometry;
 import android.util.Log;
 
 import androidx.annotation.GuardedBy;
@@ -54,6 +55,7 @@ import com.google.common.util.concurrent.ListeningExecutorService;
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
 import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -218,10 +220,22 @@ public class BaseRangingSession {
         }
     }
 
+    @GuardedBy("this")
     private Peer createPeer(RangingDevice device) {
-        return new Peer(device, getPeerInfo(device), mSessionHandle, mSessionConfig,
-                new FusionEngineListener(device), mEventFactory, mAdapterExecutor,
-                mInjector);
+        Set<RangingTechnology> activeTechnologies = new HashSet<>();
+        for (TechnologyConfig config : mAdapters.keySet()) {
+            activeTechnologies.add(config.getTechnology());
+        }
+        return new Peer(
+                device,
+                getPeerInfo(device),
+                mSessionHandle,
+                mSessionConfig,
+                new FusionEngineListener(device),
+                mEventFactory,
+                mAdapterExecutor,
+                mInjector,
+                activeTechnologies);
     }
 
     public synchronized void removePeer(RangingDevice device) {
@@ -281,9 +295,15 @@ public class BaseRangingSession {
         }
     }
 
+    public synchronized void addOdometry(Odometry odometry) {
+        for (Peer peer : mPeers.values()) {
+            peer.addOdometry(odometry);
+        }
+    }
+
     /**
-     * Starts a timer to detect if the app that started the UWB session is in the background
-     * for longer than NON_PRIVILEGED_BG_APP_TIMEOUT_MS.
+     * Starts a timer to detect if the app that started the UWB session is in the background for
+     * longer than NON_PRIVILEGED_BG_APP_TIMEOUT_MS.
      */
     private void startNonPrivilegedBgAppTimerIfNotSet() {
         // Start a timer when the non-privileged app goes into the background.
@@ -318,7 +338,6 @@ public class BaseRangingSession {
      * @param reason When we receive the
      * {@link RangingAdapter.Callback#onStopped(ImmutableSet, int)} callback for each of these
      * adapters, override the reason code provided in the callback with this one.
-     * @return true if there are currently any active adapters in the session.
      */
     protected synchronized void stop(@InternalReason int reason) {
         Log.v(TAG, "Stop ranging, stopping all adapters");
@@ -399,9 +418,12 @@ public class BaseRangingSession {
         mSessionListener.onResults(peer, data);
     }
 
-    protected void reportPeerMotion(
+    protected synchronized void reportPeerMotion(
             @NonNull RangingDevice peer, @NonNull MotionState motion) {
-        Log.w(TAG, "reportPeerMotion is not implemented. Skip.");
+        Peer p = mPeers.get(peer);
+        if (p != null) {
+            p.updatePeerMotionState(motion);
+        }
     }
 
     protected void reportLocalLocationChanged(
@@ -534,7 +556,8 @@ public class BaseRangingSession {
         }
 
         @Override
-        public void onLocalLocationUpdate(@NonNull RangingDevice peer, @NonNull LocationUpdate update) {
+        public void onLocalLocationUpdate(
+                @NonNull RangingDevice peer, @NonNull LocationUpdate update) {
             synchronized (BaseRangingSession.this) {
                 if (mStateMachine.getState() != State.STOPPING
                         && mStateMachine.getState() != State.STOPPED) {
@@ -566,11 +589,15 @@ public class BaseRangingSession {
         public void onData(@NonNull RangingData data) {
             synchronized (BaseRangingSession.this) {
                 if (mStateMachine.getState() != State.STOPPING
-                        && mStateMachine.getState() != State.STOPPED
-                ) {
+                        && mStateMachine.getState() != State.STOPPED) {
                     onResults(mPeer, data);
                 }
             }
+        }
+
+        @Override
+        public void onSensorFusionFailed(int reason) {
+            mSessionListener.onSensorFusionFailed(reason);
         }
     }
 
