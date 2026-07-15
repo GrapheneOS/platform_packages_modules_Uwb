@@ -17,7 +17,9 @@
 package com.android.server.ranging;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -28,15 +30,20 @@ import android.app.ActivityManager;
 import android.content.AttributionSource;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.test.TestLooper;
 import android.ranging.DlTdoaMeasurement;
 import android.ranging.IRangingCallbacks;
+import android.ranging.RangingConfig;
 import android.ranging.RangingData;
 import android.ranging.RangingDevice;
 import android.ranging.RangingManager;
+import android.ranging.RangingPreference;
 import android.ranging.SessionHandle;
+import android.ranging.oob.OobHandle;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.server.ranging.oob.OobController;
 import com.android.server.ranging.telemetry.SessionTelemetryLogger;
 import com.android.server.ranging.telemetry.TelemetryManager;
 
@@ -45,6 +52,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -225,5 +233,70 @@ public class RangingServiceManagerTest {
 
         verify(mMockInjector, never()).finishRangingPermissionForDataDelivery(any());
         verify(mMockInjector, never()).finishLocationPermissionForDataDelivery(any());
+    }
+
+    @Test
+    public void testOobCallbacks_postToLooper() throws Exception {
+        TestLooper testLooper = new TestLooper();
+        RangingServiceManager rangingServiceManager =
+                new RangingServiceManager(
+                        mMockInjector, mock(ActivityManager.class), testLooper.getLooper());
+        OobHandle oobHandle = mock(OobHandle.class);
+        byte[] data = new byte[] {0x01, 0x02};
+        OobController mockOobController = mock(OobController.class);
+        when(mMockInjector.getOobController()).thenReturn(mockOobController);
+
+        rangingServiceManager.oobDataReceived(oobHandle, data);
+        rangingServiceManager.deviceOobDisconnected(oobHandle);
+        rangingServiceManager.deviceOobReconnected(oobHandle);
+        rangingServiceManager.deviceOobClosed(oobHandle);
+
+        // Verify that none of the OOB methods are called synchronously on the calling thread.
+        verify(mockOobController, never()).handleOobDataReceived(any(), any());
+        verify(mockOobController, never()).handleOobDeviceDisconnected(any());
+        verify(mockOobController, never()).handleOobDeviceReconnected(any());
+        verify(mockOobController, never()).handleOobClosed(any());
+
+        // Dispatch messages in the looper.
+        testLooper.dispatchAll();
+
+        // Verify that all OOB methods are called after looper dispatch.
+        verify(mockOobController, times(1)).handleOobDataReceived(eq(oobHandle), eq(data));
+        verify(mockOobController, times(1)).handleOobDeviceDisconnected(eq(oobHandle));
+        verify(mockOobController, times(1)).handleOobDeviceReconnected(eq(oobHandle));
+        verify(mockOobController, times(1)).handleOobClosed(eq(oobHandle));
+    }
+
+    @Test
+    public void testStartRangingAndOobDataReceived_executesInOrderOnLooper() throws Exception {
+        TestLooper testLooper = new TestLooper();
+        RangingServiceManager rangingServiceManager =
+                new RangingServiceManager(
+                        mMockInjector, mock(ActivityManager.class), testLooper.getLooper());
+        OobHandle oobHandle = mock(OobHandle.class);
+        byte[] data = new byte[] {0x01, 0x02};
+        OobController mockOobController = mock(OobController.class);
+        when(mMockInjector.getOobController()).thenReturn(mockOobController);
+
+        RangingPreference preference = mock(RangingPreference.class);
+        RangingConfig config = mock(RangingConfig.class);
+        when(config.getRangingSessionType()).thenReturn(RangingConfig.RANGING_SESSION_OOB);
+        when(preference.getRangingParams()).thenReturn(config);
+
+        rangingServiceManager.startRanging(
+                mAttributionSource, mSessionHandle, preference, mMockCallbacks);
+        rangingServiceManager.oobDataReceived(oobHandle, data);
+
+        // Neither task should have executed yet on the calling thread.
+        verify(mMockTelemetryManager, never()).registerLogger(any(), anyInt(), anyInt(), any());
+        verify(mockOobController, never()).handleOobDataReceived(any(), any());
+
+        // Dispatch all looper messages in exact FIFO order.
+        testLooper.dispatchAll();
+
+        // Verify that startRanging began processing before handleOobDataReceived executed.
+        InOrder inOrder = inOrder(mMockTelemetryManager, mockOobController);
+        inOrder.verify(mMockTelemetryManager).registerLogger(any(), anyInt(), anyInt(), any());
+        inOrder.verify(mockOobController).handleOobDataReceived(eq(oobHandle), eq(data));
     }
 }
