@@ -34,6 +34,11 @@ filegroup {
         ":service-uwb-shared-with-ranging-srcs",
         ":ranging-oob-packets",
     ],
+    visibility: [
+        "//packages/modules/Uwb:__subpackages__",
+        // To help detect shell commands -> API calls in xTS tests.
+        "//cts/tools/shell-api-extractor",
+    ],
 }
 
 // pre-jarjar version of service-ranging that builds against pre-jarjar version of framework-uwb
