@@ -43,12 +43,32 @@ public final class Odometry implements Parcelable {
     /** The odometry provider is initializing and poses are not yet available. */
     public static final int STATE_INITIALIZING = 1;
 
-    /** The odometry provider encountered an error and cannot provide poses. */
+    /** The odometry provider failed and no user action is likely to resolve the issue. */
     public static final int STATE_FAILED = 2;
+
+    /** The odometry provider failed because the sensor is no longer available. */
+    public static final int STATE_FAILED_SENSOR_UNAVAILABLE = 3;
+
+    /** The odometry provider failed due to excessive motion. */
+    public static final int STATE_FAILED_EXCESSIVE_MOTION = 4;
+
+    /** The odometry provider failed due to insufficient features in the sensor input. */
+    public static final int STATE_FAILED_INSUFFICIENT_FEATURES = 5;
+
+    /** The odometry provider failed due to insufficient light. */
+    public static final int STATE_FAILED_INSUFFICIENT_LIGHT = 6;
 
     @Hide
     @Retention(RetentionPolicy.SOURCE)
-    @IntDef({STATE_OK, STATE_INITIALIZING, STATE_FAILED})
+    @IntDef({
+        STATE_OK,
+        STATE_INITIALIZING,
+        STATE_FAILED,
+        STATE_FAILED_SENSOR_UNAVAILABLE,
+        STATE_FAILED_EXCESSIVE_MOTION,
+        STATE_FAILED_INSUFFICIENT_FEATURES,
+        STATE_FAILED_INSUFFICIENT_LIGHT
+    })
     @Target(ElementType.TYPE_USE)
     public @interface State {}
 
