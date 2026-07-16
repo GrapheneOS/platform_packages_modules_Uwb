@@ -73,7 +73,6 @@ import com.android.server.ranging.wifipd.WifiPdAdapter;
 import com.android.server.ranging.wifipd.WifiPdCapabilitiesAdapter;
 import com.android.server.ranging.wifipd.WifiPdConfigSelector;
 
-import com.google.common.collect.ImmutableMap;
 import com.google.common.util.concurrent.ListeningExecutorService;
 
 import java.lang.reflect.InvocationTargetException;
@@ -89,15 +88,6 @@ public class RangingInjector {
 
     private static final int APP_INFO_FLAGS_SYSTEM_APP =
             ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP;
-
-    private static final ImmutableMap<DeviceType, Integer> DEVICE_TYPE_POWER_RANK =
-            ImmutableMap.of(
-                    DeviceType.Tablet, 0,
-                    DeviceType.Phone, 1,
-                    DeviceType.Wearable, 2,
-                    DeviceType.Hearable, 3,
-                    DeviceType.Tag, 4,
-                    DeviceType.Unknown, 5);
 
     private final Context mContext;
     private final RangingServiceManager mRangingServiceManager;
@@ -583,6 +573,11 @@ public class RangingInjector {
     }
 
     public int getDeviceTypePowerRank(DeviceType deviceType) {
-        return DEVICE_TYPE_POWER_RANK.get(deviceType);
+        if (deviceType == DeviceType.Tablet) return 0;
+        if (deviceType == DeviceType.Phone) return 1;
+        if (deviceType == DeviceType.Wearable) return 2;
+        if (deviceType == DeviceType.Hearable) return 3;
+        if (deviceType == DeviceType.Tag) return 4;
+        return 5;
     }
 }

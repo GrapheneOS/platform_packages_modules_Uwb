@@ -450,6 +450,9 @@ impl NotificationManagerAndroid {
             Ok(_) => Ok(JObject::null()),
             Err(e) => {
                 error!("UCI JNI: callback {name} failed!");
+                if let JNIError::JavaException = e {
+                    let _ = self.env.exception_clear();
+                }
                 Err(e)
             }
         }

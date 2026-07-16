@@ -158,8 +158,14 @@ public class Peer implements AutoCloseable {
 
     private FusionEngine createSimpleFusionEngine(SessionConfig config) {
         if (config.getSensorFusionParams().isSensorFusionEnabled()) {
-            FusionEngine.DataFuser dataFuser =
-                    new DataFusers.PreferentialDataFuser(RangingTechnology.UWB);
+            FusionEngine.DataFuser dataFuser;
+            if (mInfo.getSupportedTransitioning() == TechnologyTransitioning.MakeBeforeBreak) {
+                Log.i(TAG, "Using passthrough data fuser");
+                dataFuser = new DataFusers.PassthroughDataFuser();
+            } else {
+                Log.i(TAG, "Using UWB-preferential data fuser");
+                dataFuser = new DataFusers.PreferentialDataFuser(RangingTechnology.UWB);
+            }
             return new FilteringFusionEngine(dataFuser, config.isAngleOfArrivalNeeded(), mInjector);
         } else {
             return new NoOpFusionEngine();

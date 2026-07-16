@@ -590,6 +590,10 @@ package android.ranging.sensorfusion {
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.sensorfusion.Odometry> CREATOR;
     field public static final int STATE_FAILED = 2; // 0x2
+    field public static final int STATE_FAILED_EXCESSIVE_MOTION = 4; // 0x4
+    field public static final int STATE_FAILED_INSUFFICIENT_FEATURES = 5; // 0x5
+    field public static final int STATE_FAILED_INSUFFICIENT_LIGHT = 6; // 0x6
+    field public static final int STATE_FAILED_SENSOR_UNAVAILABLE = 3; // 0x3
     field public static final int STATE_INITIALIZING = 1; // 0x1
     field public static final int STATE_OK = 0; // 0x0
   }
