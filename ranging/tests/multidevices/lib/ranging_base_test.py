@@ -13,6 +13,8 @@
 #  limitations under the License.
 """Ranging base test."""
 
+import logging
+import os
 import re
 
 from lib import utils
@@ -28,6 +30,7 @@ class RangingBaseTest(base_test.BaseTestClass):
   """Base class for Uwb tests."""
 
   def _min_number_of_devices(self) -> int:
+
     return 2
 
   def setup_class(self):
@@ -59,6 +62,17 @@ class RangingBaseTest(base_test.BaseTestClass):
     super().teardown_class()
 
   def on_fail(self, record):
+    skip_bug_report = os.environ.get("SKIP_BUG_REPORT", "0").lower() in (
+        "1",
+        "true",
+    )
+    enable_log_upload = os.environ.get(
+        "ENABLE_ATEST_LOG_UPLOADING", "1"
+    ).lower() not in ("0", "false")
+    if skip_bug_report or not enable_log_upload:
+      logging.info("Skipping bug report generation on failure.")
+      return
+
     test_name = record.test_name
     # Single device test
     for count, ad in enumerate(self.android_devices):
