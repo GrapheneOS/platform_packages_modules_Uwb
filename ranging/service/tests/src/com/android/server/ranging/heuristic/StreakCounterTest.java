@@ -120,10 +120,35 @@ public class StreakCounterTest {
         return captor.getValue();
     }
 
+    private long captureScheduledAlarmTime() {
+        ArgumentCaptor<Long> timeCaptor = ArgumentCaptor.forClass(Long.class);
+        verify(mMockAlarmManager, atLeastOnce())
+                .setExact(
+                        anyInt(),
+                        timeCaptor.capture(),
+                        nullable(String.class),
+                        any(),
+                        any(Handler.class));
+        return timeCaptor.getValue();
+    }
+
     @Test
-    public void onData_startsIntervalListener() {
-        mStreakCounter.onData(mMockRangingData);
-        verifyIntervalListenerStarted();
+    public void onData_startsIntervalListenerWithBuffer() {
+        // Explicitly configure the ranging interval to avoid relying on setup method defaults
+        TechnologyConfig mockConfig = mock(TechnologyConfig.class, Answers.RETURNS_DEEP_STUBS);
+        when(mockConfig.getTechnology().getValue()).thenReturn(RangingManager.UWB);
+        when(mockConfig.getRangingInterval()).thenReturn(Duration.ofMillis(1000));
+        StreakCounter streakCounter = new StreakCounter(mockConfig, mExecutor, mMockInjector);
+
+        long startTime = android.os.SystemClock.elapsedRealtime();
+        streakCounter.onData(mMockRangingData);
+
+        long capturedTime = captureScheduledAlarmTime();
+        long expectedDelayMillis = 1050; // 1000ms + 5% buffer
+        long diff = capturedTime - startTime;
+
+        Assert.assertTrue("Alarm time should include 5% buffer. Diff: " + diff,
+                diff >= expectedDelayMillis && diff <= expectedDelayMillis + 1000);
     }
 
     @Test
