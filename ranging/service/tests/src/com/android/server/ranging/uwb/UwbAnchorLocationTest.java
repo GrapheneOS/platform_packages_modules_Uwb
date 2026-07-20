@@ -17,7 +17,8 @@
 package com.android.server.ranging.uwb;
 
 import static com.google.common.truth.Truth.assertThat;
-import static org.junit.Assert.assertThrows;
+
+import static org.junit.Assert.assertTrue;
 
 import androidx.test.filters.SmallTest;
 import androidx.test.runner.AndroidJUnit4;
@@ -491,12 +492,14 @@ public class UwbAnchorLocationTest {
         assertThat(location.getCoordinateType()).isEqualTo(
                 UwbAnchorLocation.COORDINATE_WGS84_WITH_FLOOR_ELEVATION);
         assertThat(location.getWgs84Location()).isNotNull();
+        assertThat(location.getRelativeLocation()).isNull();
+        assertThat(location.getZElementExtension()).isNull();
         assertThat(location.getFloorElevation()).isNotNull();
 
         double tolerance = 0.0001;
         assertThat(location.getWgs84Location().getLatitude()).isWithin(tolerance).of(48.8584);
         assertThat(location.getWgs84Location().getLongitude()).isWithin(tolerance).of(2.2945);
-        assertThrows(IllegalStateException.class, () -> location.getWgs84Location().getAltitude());
+        assertTrue(Double.isNaN(location.getWgs84Location().getAltitude()));
         assertThat(location.getWgs84Location().hasAltitude()).isFalse();
         assertThat(location.getFloorElevation().getFloorNumber()).isEqualTo(-9);
         assertThat(location.getFloorElevation().getHeightAboveFloor()).isEqualTo(120);
@@ -521,12 +524,14 @@ public class UwbAnchorLocationTest {
         assertThat(location.getCoordinateType()).isEqualTo(
                 UwbAnchorLocation.COORDINATE_WGS84_WITH_FLOOR_ELEVATION);
         assertThat(location.getWgs84Location()).isNotNull();
+        assertThat(location.getRelativeLocation()).isNull();
+        assertThat(location.getZElementExtension()).isNull();
         assertThat(location.getFloorElevation()).isNotNull();
 
         double tolerance = 0.0001;
         assertThat(location.getWgs84Location().getLatitude()).isWithin(tolerance).of(37.4084);
         assertThat(location.getWgs84Location().getLongitude()).isWithin(tolerance).of(-121.9272);
-        assertThrows(IllegalStateException.class, () -> location.getWgs84Location().getAltitude());
+        assertTrue(Double.isNaN(location.getWgs84Location().getAltitude()));
         assertThat(location.getWgs84Location().hasAltitude()).isFalse();
         assertThat(location.getFloorElevation().getFloorNumber()).isEqualTo(20);
         assertThat(location.getFloorElevation().getHeightAboveFloor()).isEqualTo(200);
@@ -550,12 +555,14 @@ public class UwbAnchorLocationTest {
 
         assertThat(location.getCoordinateType()).isEqualTo(
                 UwbAnchorLocation.COORDINATE_RELATIVE_WITH_FLOOR_ELEVATION);
+        assertThat(location.getWgs84Location()).isNull();
         assertThat(location.getRelativeLocation()).isNotNull();
+        assertThat(location.getZElementExtension()).isNull();
         assertThat(location.getFloorElevation()).isNotNull();
 
         assertThat(location.getRelativeLocation().getX()).isEqualTo(2000);
         assertThat(location.getRelativeLocation().getY()).isEqualTo(3000);
-        assertThrows(IllegalStateException.class, () -> location.getRelativeLocation().getZ());
+        assertThat(location.getRelativeLocation().getZ()).isEqualTo(Integer.MAX_VALUE);
         assertThat(location.getRelativeLocation().hasZ()).isFalse();
         assertThat(location.getFloorElevation().getFloorNumber()).isEqualTo(5);
         assertThat(location.getFloorElevation().getHeightAboveFloor()).isEqualTo(120);
@@ -579,12 +586,14 @@ public class UwbAnchorLocationTest {
 
         assertThat(location.getCoordinateType()).isEqualTo(
                 UwbAnchorLocation.COORDINATE_RELATIVE_WITH_FLOOR_ELEVATION);
+        assertThat(location.getWgs84Location()).isNull();
         assertThat(location.getRelativeLocation()).isNotNull();
+        assertThat(location.getZElementExtension()).isNull();
         assertThat(location.getFloorElevation()).isNotNull();
 
         assertThat(location.getRelativeLocation().getX()).isEqualTo(830);
         assertThat(location.getRelativeLocation().getY()).isEqualTo(5010);
-        assertThrows(IllegalStateException.class, () -> location.getRelativeLocation().getZ());
+        assertThat(location.getRelativeLocation().getZ()).isEqualTo(Integer.MAX_VALUE);
         assertThat(location.getRelativeLocation().hasZ()).isFalse();
         assertThat(location.getFloorElevation().getFloorNumber()).isEqualTo(9);
         assertThat(location.getFloorElevation().getHeightAboveFloor()).isEqualTo(40);
