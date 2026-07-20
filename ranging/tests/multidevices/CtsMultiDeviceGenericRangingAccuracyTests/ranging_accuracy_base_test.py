@@ -1,6 +1,8 @@
 """Mobly base test for ranging tests."""
 
 import datetime
+import logging
+import os
 import time
 import uuid
 
@@ -111,6 +113,17 @@ class RangingBaseTestClass(base_test.BaseTestClass):
     )
 
   def on_fail(self, record: records.TestResultRecord) -> None:
+    skip_bug_report = os.environ.get("SKIP_BUG_REPORT", "0").lower() in (
+        "1",
+        "true",
+    )
+    enable_log_upload = os.environ.get(
+        "ENABLE_ATEST_LOG_UPLOADING", "1"
+    ).lower() not in ("0", "false")
+    if skip_bug_report or not enable_log_upload:
+      logging.info("Skipping bug report generation on failure.")
+      return
+
     android_device.take_bug_reports(
         self.ads, destination=self.current_test_info.output_path
     )
