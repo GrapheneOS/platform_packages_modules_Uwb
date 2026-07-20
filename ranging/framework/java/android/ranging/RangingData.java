@@ -157,6 +157,9 @@ public final class RangingData implements Parcelable {
     /**
      * Returns the RSSI (Received Signal Strength Indicator) value.
      *
+     * <p>Note: For {@link RangingTechnology#CS}, this returns the <b>Reflector RSSI</b> measured
+     * by the remote device. For other technologies, this returns the locally measured RSSI.
+     *
      * @return The RSSI value as an integer.
      * @throws IllegalStateException if rssi is not set.
      */
