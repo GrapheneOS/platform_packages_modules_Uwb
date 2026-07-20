@@ -345,14 +345,14 @@ public final class UwbAnchorLocation {
         }
 
         /**
-         * Returns the altitude in meters.
+         * Returns the altitude in kilometers.
          *
          * <p>The unit is kilometer and the resolution of this value is about 0.476 mm.
-         * <p>Throws IllegalStateException if the value is not available.
+         * <p>Returns Double.NaN if the value is not available.
          */
         public double getAltitude() {
-            if (!mHasAltitude) {
-                throw new IllegalStateException("Altitude is not available.");
+            if (mAltitude == null) {
+                return Double.NaN;
             }
             return mAltitude.getDoubleValue();
         }
@@ -508,12 +508,9 @@ public final class UwbAnchorLocation {
         /**
          * Returns the Z coordinate in millimeters.
          *
-         * <p>Throws IllegalStateException if the value is not available.
+         * <p>Returns Integer.MAX_VALUE if the value is not available.
          */
         public int getZ() {
-            if (!mHasZ) {
-                throw new IllegalStateException("Z is not available.");
-            }
             return mZ;
         }
 
