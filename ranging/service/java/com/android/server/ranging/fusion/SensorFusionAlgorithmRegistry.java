@@ -59,7 +59,8 @@ public class SensorFusionAlgorithmRegistry {
             ComponentName componentName,
             SensorFusionCapabilities capabilities,
             ISensorFusionService service,
-            boolean isDefault) {}
+            boolean isDefault,
+            boolean isTest) {}
 
     private final Context mContext;
     private final Executor mExecutor;
@@ -160,6 +161,7 @@ public class SensorFusionAlgorithmRegistry {
 
                             for (AlgorithmMetadata algo : algorithms) {
                                 if (algo != null
+                                        && !algo.isTest
                                         && meetsCapabilities(
                                                 algo.capabilities,
                                                 capabilities,
@@ -221,9 +223,18 @@ public class SensorFusionAlgorithmRegistry {
             return;
         }
 
-        boolean isDefault =
+        boolean isDefault = info.serviceInfo.metaData != null &&
                 info.serviceInfo.metaData.getBoolean(
                         DEFAULT_SENSOR_FUSION_SERVICE_META_DATA, false);
+
+        boolean isTestApp = (info.serviceInfo.applicationInfo != null) &&
+                ((info.serviceInfo.applicationInfo.flags
+                        & android.content.pm.ApplicationInfo.FLAG_TEST_ONLY) != 0);
+        if (!isTestApp) {
+            isTestApp = info.serviceInfo.packageName.contains("test");
+        }
+
+        final boolean isTest = isTestApp;
 
         SettableFuture<AlgorithmMetadata> future = SettableFuture.create();
         mAlgorithms.put(componentName, FluentFuture.from(future));
@@ -245,7 +256,11 @@ public class SensorFusionAlgorithmRegistry {
                             SensorFusionCapabilities capabilities = fusionService.getCapabilities();
                             future.set(
                                     new AlgorithmMetadata(
-                                            componentName, capabilities, fusionService, isDefault));
+                                            componentName,
+                                            capabilities,
+                                            fusionService,
+                                            isDefault,
+                                            isTest));
                         } catch (RemoteException e) {
                             Log.e(
                                     TAG,
