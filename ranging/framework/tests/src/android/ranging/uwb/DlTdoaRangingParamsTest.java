@@ -186,6 +186,20 @@ public class DlTdoaRangingParamsTest {
     }
 
     @Test
+    public void testCreateFromFiraConfigPacket_configId0() {
+        byte[] config = {
+                // Profile ID (0x02), UWB Config ID (0x00) -> Channel 9, Slot 2400, Ranging 250
+                (byte) 0xDD, (byte) 0x0C, (byte) 0x5A, (byte) 0x18, (byte) 0xFF,
+                (byte) 0x58, (byte) 0x02, (byte) 0x00,
+                (byte) 0x9F, (byte) 0x04, (byte) 0x67, (byte) 0x45, (byte) 0x23, (byte) 0x01,
+        };
+        DlTdoaRangingParams params = DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+        assertThat(params.getComplexChannel().getChannel()).isEqualTo(9);
+        assertThat(params.getSlotDuration()).isEqualTo(UwbRangingParams.DURATION_2_MS);
+        assertThat(params.getRangingIntervalMillis()).isEqualTo(250);
+    }
+
+    @Test
     public void testCreateFromFiraConfigPacket_configId1() {
         byte[] config = {
                 // Profile ID (0x02), UWB Config ID (0x01) -> Channel 9, Slot 1200, Ranging 200
@@ -214,11 +228,53 @@ public class DlTdoaRangingParamsTest {
     }
 
     @Test
+    public void testCreateFromFiraConfigPacket_configId3() {
+        byte[] config = {
+                // Profile ID (0x02), UWB Config ID (0x03) -> Channel 9, Slot 1200, Ranging 200
+                (byte) 0xDD, (byte) 0x0C, (byte) 0x5A, (byte) 0x18, (byte) 0xFF,
+                (byte) 0x58, (byte) 0x02, (byte) 0x03,
+                (byte) 0x9F, (byte) 0x04, (byte) 0x67, (byte) 0x45, (byte) 0x23, (byte) 0x01,
+        };
+        DlTdoaRangingParams params = DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+        assertThat(params.getComplexChannel().getChannel()).isEqualTo(9);
+        assertThat(params.getSlotDuration()).isEqualTo(UwbRangingParams.DURATION_1_MS);
+        assertThat(params.getRangingIntervalMillis()).isEqualTo(200);
+    }
+
+    @Test
     public void testCreateFromFiraConfigPacket_configId4() {
         byte[] config = {
-                // Profile ID (0x02), UWB Config ID (0x04) -> Channel 5, Slot 1200, Ranging 100
+                // Profile ID (0x02), UWB Config ID (0x04) -> Channel 5, Slot 1200, Ranging 200
                 (byte) 0xDD, (byte) 0x0C, (byte) 0x5A, (byte) 0x18, (byte) 0xFF,
                 (byte) 0x58, (byte) 0x02, (byte) 0x04,
+                (byte) 0x9F, (byte) 0x04, (byte) 0x67, (byte) 0x45, (byte) 0x23, (byte) 0x01,
+        };
+        DlTdoaRangingParams params = DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+        assertThat(params.getComplexChannel().getChannel()).isEqualTo(5);
+        assertThat(params.getSlotDuration()).isEqualTo(UwbRangingParams.DURATION_1_MS);
+        assertThat(params.getRangingIntervalMillis()).isEqualTo(200);
+    }
+
+    @Test
+    public void testCreateFromFiraConfigPacket_configId5() {
+        byte[] config = {
+                // Profile ID (0x02), UWB Config ID (0x05) -> Channel 9, Slot 1200, Ranging 100
+                (byte) 0xDD, (byte) 0x0C, (byte) 0x5A, (byte) 0x18, (byte) 0xFF,
+                (byte) 0x58, (byte) 0x02, (byte) 0x05,
+                (byte) 0x9F, (byte) 0x04, (byte) 0x67, (byte) 0x45, (byte) 0x23, (byte) 0x01,
+        };
+        DlTdoaRangingParams params = DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+        assertThat(params.getComplexChannel().getChannel()).isEqualTo(9);
+        assertThat(params.getSlotDuration()).isEqualTo(UwbRangingParams.DURATION_1_MS);
+        assertThat(params.getRangingIntervalMillis()).isEqualTo(100);
+    }
+
+    @Test
+    public void testCreateFromFiraConfigPacket_configId6() {
+        byte[] config = {
+                // Profile ID (0x02), UWB Config ID (0x06) -> Channel 5, Slot 1200, Ranging 100
+                (byte) 0xDD, (byte) 0x0C, (byte) 0x5A, (byte) 0x18, (byte) 0xFF,
+                (byte) 0x58, (byte) 0x02, (byte) 0x06,
                 (byte) 0x9F, (byte) 0x04, (byte) 0x67, (byte) 0x45, (byte) 0x23, (byte) 0x01,
         };
         DlTdoaRangingParams params = DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
@@ -237,6 +293,20 @@ public class DlTdoaRangingParamsTest {
         };
         DlTdoaRangingParams params = DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
         assertThat(params.getComplexChannel().getChannel()).isEqualTo(9);
+        assertThat(params.getSlotDuration()).isEqualTo(UwbRangingParams.DURATION_1_MS);
+        assertThat(params.getRangingIntervalMillis()).isEqualTo(100);
+    }
+
+    @Test
+    public void testCreateFromFiraConfigPacket_configId8() {
+        byte[] config = {
+                // Profile ID (0x02), UWB Config ID (0x08) -> Channel 5, Slot 1200, Ranging 100
+                (byte) 0xDD, (byte) 0x0C, (byte) 0x5A, (byte) 0x18, (byte) 0xFF,
+                (byte) 0x58, (byte) 0x02, (byte) 0x08,
+                (byte) 0x9F, (byte) 0x04, (byte) 0x67, (byte) 0x45, (byte) 0x23, (byte) 0x01,
+        };
+        DlTdoaRangingParams params = DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+        assertThat(params.getComplexChannel().getChannel()).isEqualTo(5);
         assertThat(params.getSlotDuration()).isEqualTo(UwbRangingParams.DURATION_1_MS);
         assertThat(params.getRangingIntervalMillis()).isEqualTo(100);
     }
