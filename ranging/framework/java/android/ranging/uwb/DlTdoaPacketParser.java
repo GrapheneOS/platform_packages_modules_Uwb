@@ -247,33 +247,22 @@ public final class DlTdoaPacketParser {
 
                 int configId = payload[subElementDataOffset + 1] & 0xFF;
                 data.configId = configId;
-                switch (configId) {
-                    case 0 -> {
-                        data.channelNumber = (short) DEFAULT_DLTDOA_CHANNEL_9;
-                        data.slotDuration = SLOT_DURATION_2MS_RSTU;
-                        data.rangingDuration = (long) DEFAULT_DLTDOA_RANGING_INTERVAL_250_MS;
-                    }
-                    case 1 -> {
-                        data.channelNumber = (short) DEFAULT_DLTDOA_CHANNEL_9;
-                        data.slotDuration = SLOT_DURATION_1MS_RSTU;
-                        data.rangingDuration = (long) DLTDOA_RANGING_INTERVAL_200_MS;
-                    }
-                    case 2 -> {
-                        data.channelNumber = (short) DLTDOA_CHANNEL_5;
-                        data.slotDuration = SLOT_DURATION_1MS_RSTU;
-                        data.rangingDuration = (long) DLTDOA_RANGING_INTERVAL_200_MS;
-                    }
-                    case 3, 5, 7 -> {
-                        data.channelNumber = (short) DEFAULT_DLTDOA_CHANNEL_9;
-                        data.slotDuration = SLOT_DURATION_1MS_RSTU;
-                        data.rangingDuration = (long) DLTDOA_RANGING_INTERVAL_100_MS;
-                    }
-                    case 4, 6, 8 -> {
-                        data.channelNumber = (short) DLTDOA_CHANNEL_5;
-                        data.slotDuration = SLOT_DURATION_1MS_RSTU;
-                        data.rangingDuration = (long) DLTDOA_RANGING_INTERVAL_100_MS;
-                    }
-                }
+                data.channelNumber = switch (configId) {
+                    case 0, 1, 3, 5, 7 -> (short) DEFAULT_DLTDOA_CHANNEL_9;
+                    case 2, 4, 6, 8 -> (short) DLTDOA_CHANNEL_5;
+                    default -> throw new IllegalArgumentException("Invalid config ID.");
+                };
+                data.slotDuration = switch (configId) {
+                    case 0 -> SLOT_DURATION_2MS_RSTU;
+                    case 1, 2, 3, 4, 5, 6, 7, 8 -> SLOT_DURATION_1MS_RSTU;
+                    default -> throw new IllegalArgumentException("Invalid config ID.");
+                };
+                data.rangingDuration = switch (configId) {
+                    case 0 -> (long) DEFAULT_DLTDOA_RANGING_INTERVAL_250_MS;
+                    case 1, 2, 3, 4 -> (long) DLTDOA_RANGING_INTERVAL_200_MS;
+                    case 5, 6, 7, 8 -> (long) DLTDOA_RANGING_INTERVAL_100_MS;
+                    default -> throw new IllegalArgumentException("Invalid config ID.");
+                };
 
                 int tagOffset = subElementDataOffset + FIRA_OOB_UWB_CONFIGURATION_HEADER_LENGTH;
                 int subElementEnd = subElementDataOffset + length;
