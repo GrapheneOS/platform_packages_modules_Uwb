@@ -129,6 +129,9 @@ public class BleRssiCapabilitiesAdapter extends CapabilitiesProvider.Capabilitie
     }
 
     public boolean isAvailable() {
+        if (mBluetoothManager == null || mBluetoothManager.getAdapter() == null) {
+            return false;
+        }
         return mBluetoothManager.getAdapter().getState() == BluetoothAdapter.STATE_ON;
     }
 
