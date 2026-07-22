@@ -20,6 +20,7 @@ import android.os.PersistableBundle;
 import android.uwb.RangingReport;
 
 import com.google.uwb.support.base.RequiredParam;
+import com.google.uwb.support.fira.FiraParams;
 import com.google.uwb.support.fira.FiraParams.StatusCode;
 
 import java.util.ArrayList;
@@ -201,7 +202,8 @@ public class RadarData extends RadarParams {
 
         /** Build {@link RadarData} */
         public RadarData build() {
-            if (mRadarDataType.get() == RadarParams.RADAR_DATA_TYPE_RADAR_SWEEP_SAMPLES
+            if (mStatusCode.get() == FiraParams.STATUS_CODE_OK
+                    && mRadarDataType.get() == RadarParams.RADAR_DATA_TYPE_RADAR_SWEEP_SAMPLES
                     && mSweepData.size() == 0) {
                 throw new IllegalArgumentException("No radar sweep data");
             }
