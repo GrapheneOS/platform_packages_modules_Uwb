@@ -875,7 +875,7 @@ fn parse_hybrid_controller_config_phase_list(
         let start_slot_index = u16::from_le_bytes(byte_array[(i + 4)..(i + 6)].try_into().unwrap());
         let end_slot_index = u16::from_le_bytes(byte_array[(i + 6)..(i + 8)].try_into().unwrap());
         let control = byte_array[i + 8];
-        const MAC_ADDRESS_BIT_MASK: u8 = 0x03;
+        const MAC_ADDRESS_BIT_MASK: u8 = 0x01;
 
         match MacAddressIndicator::try_from(control & MAC_ADDRESS_BIT_MASK)
             .map_err(|_| Error::BadParameters)?
@@ -908,19 +908,8 @@ fn parse_hybrid_controller_config_phase_list(
                 i += PHASE_LIST_EXTENDED_ADDRESS_SIZE;
                 controller_phase_list.push(phase_list);
             }
-            MacAddressIndicator::RpaAddress => {
-                let mut rpa_address = [0; 3];
-                const PHASE_LIST_RPA_ADDRESS_SIZE: usize = 12;
-                rpa_address.copy_from_slice(&byte_array[(i + 9)..(i + 12)]);
-                let phase_list = ControllerPhaseList {
-                    session_token,
-                    start_slot_index,
-                    end_slot_index,
-                    control,
-                    mac_address: rpa_address.to_vec(),
-                };
-                i += PHASE_LIST_RPA_ADDRESS_SIZE;
-                controller_phase_list.push(phase_list);
+            _ => {
+                return Err(Error::BadParameters);
             }
         };
     }
@@ -2314,7 +2303,7 @@ mod tests {
             0x1, 0x0, 0x0, 0x0, // session token
             0x1, 0x0, // start slot index
             0x2, 0x0, // end slot index
-            0x0, //control
+            0x0, // control: short mac address, contention free period
             0x1, 0x2, // mac address
         ];
         let mut phase_list =
@@ -2335,7 +2324,7 @@ mod tests {
             0x1, 0x0, 0x0, 0x0, // session token
             0x1, 0x0, // start slot index
             0x2, 0x0, // end slot index
-            0x1, //control
+            0x1, // control: extended mac address, contention free period
             0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, // mac address
         ];
         phase_list =
@@ -2347,6 +2336,48 @@ mod tests {
                 start_slot_index: 1,
                 end_slot_index: 2,
                 control: 1,
+                mac_address: [0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8].to_vec()
+            }],
+            phase_list
+        );
+
+        raw_controller_config_phase_list = vec![
+            0x1, 0x0, 0x0, 0x0, // session token
+            0x1, 0x0, // start slot index
+            0x2, 0x0, // end slot index
+            0x2, // control: short mac address, contention access period
+            0x1, 0x2, // mac address
+        ];
+        phase_list =
+            parse_hybrid_controller_config_phase_list(1, &raw_controller_config_phase_list)
+                .unwrap();
+        assert_eq!(
+            vec![uwb_uci_packets::ControllerPhaseList {
+                session_token: 1,
+                start_slot_index: 1,
+                end_slot_index: 2,
+                control: 2,
+                mac_address: [0x1, 0x2].to_vec()
+            }],
+            phase_list
+        );
+
+        raw_controller_config_phase_list = vec![
+            0x1, 0x0, 0x0, 0x0, // session token
+            0x1, 0x0, // start slot index
+            0x2, 0x0, // end slot index
+            0x3, // control: extended mac address, contention access period
+            0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, // mac address
+        ];
+        phase_list =
+            parse_hybrid_controller_config_phase_list(1, &raw_controller_config_phase_list)
+                .unwrap();
+        assert_eq!(
+            vec![uwb_uci_packets::ControllerPhaseList {
+                session_token: 1,
+                start_slot_index: 1,
+                end_slot_index: 2,
+                control: 3,
                 mac_address: [0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8].to_vec()
             }],
             phase_list
