@@ -161,6 +161,7 @@ public class DeviceConfigFacadeTest {
                 .thenReturn(false);
         when(mResources.getBoolean(R.bool.timesync_accuracy_verified))
                 .thenReturn(true);
+        when(mResources.getInteger(R.integer.ccc_min_uwb_initiation_time_ms)).thenReturn(300);
 
         when(mContext.getResources()).thenReturn(mResources);
 
@@ -243,6 +244,7 @@ public class DeviceConfigFacadeTest {
         assertEquals(false, mDeviceConfigFacade.isHwIdleTurnOffEnabled());
         assertEquals(false, mDeviceConfigFacade.isFusedCountryCodeProviderEnabled());
         assertEquals(true, mDeviceConfigFacade.isTimesyncAccuracyVerified());
+        assertEquals(300, mDeviceConfigFacade.getCccMinUwbInitiationTimeMs());
     }
 
     /**
@@ -382,6 +384,11 @@ public class DeviceConfigFacadeTest {
         assertEquals(true, mDeviceConfigFacade.isHwIdleTurnOffEnabled());
         assertEquals(true, mDeviceConfigFacade.isFusedCountryCodeProviderEnabled());
 
+        when(DeviceConfig.getInt(anyString(), eq("ccc_min_uwb_initiation_time_ms"), anyInt()))
+                .thenReturn(500);
+        mOnPropertiesChangedListenerCaptor.getValue().onPropertiesChanged(null);
+        assertEquals(500, mDeviceConfigFacade.getCccMinUwbInitiationTimeMs());
+
         when(DeviceConfig.getBoolean(anyString(), eq("timesync_accuracy_verified"),
                 anyBoolean())).thenReturn(false);
         mOnPropertiesChangedListenerCaptor.getValue().onPropertiesChanged(null);
@@ -505,5 +512,6 @@ public class DeviceConfigFacadeTest {
         assertEquals(0, mDeviceConfigFacade.getMccMncOemOverrideList().length);
         assertEquals(false, mDeviceConfigFacade.isRandomHopmodekeySupported());
         assertEquals(false, mDeviceConfigFacade.isFiraSupportedExtensionForCCC());
+        assertEquals(0, mDeviceConfigFacade.getCccMinUwbInitiationTimeMs());
     }
 }
