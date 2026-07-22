@@ -214,6 +214,47 @@ public class BleRssiCapabilitiesAdapterTest {
     }
 
     @Test
+    public void testIsSupported_true() {
+        when(mMockPackageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE))
+                .thenReturn(true);
+        when(mMockRangingInjector.isRangingTechnologyEnabled(RangingTechnology.RSSI))
+                .thenReturn(true);
+        assertTrue(BleRssiCapabilitiesAdapter.isSupported(mMockContext, mMockRangingInjector));
+    }
+
+    @Test
+    public void testIsSupported_false_noBleFeature() {
+        when(mMockPackageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE))
+                .thenReturn(false);
+        when(mMockRangingInjector.isRangingTechnologyEnabled(RangingTechnology.RSSI))
+                .thenReturn(true);
+        assertFalse(BleRssiCapabilitiesAdapter.isSupported(mMockContext, mMockRangingInjector));
+    }
+
+    @Test
+    public void testIsSupported_false_rssiDisabled() {
+        when(mMockPackageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE))
+                .thenReturn(true);
+        when(mMockRangingInjector.isRangingTechnologyEnabled(RangingTechnology.RSSI))
+                .thenReturn(false);
+        assertFalse(BleRssiCapabilitiesAdapter.isSupported(mMockContext, mMockRangingInjector));
+    }
+
+    @Test
+    public void testIsAvailable_nullManager() {
+        when(mMockContext.getSystemService(BluetoothManager.class)).thenReturn(null);
+        BleRssiCapabilitiesAdapter adapter =
+                new BleRssiCapabilitiesAdapter(mMockContext, mMockListener, mMockRangingInjector);
+        assertFalse(adapter.isAvailable());
+    }
+
+    @Test
+    public void testIsAvailable_nullAdapter() {
+        when(mMockBluetoothManager.getAdapter()).thenReturn(null);
+        assertFalse(mAdapter.isAvailable());
+    }
+
+    @Test
     public void testShutdown_unregistersReceiver() {
         mAdapter.shutdown();
         verify(mMockContext).unregisterReceiver(any());
