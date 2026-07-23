@@ -74,7 +74,9 @@ import android.net.wifi.WifiManager;
 import android.net.wifi.aware.WifiAwareManager;
 import android.net.wifi.rtt.WifiRttManager;
 import android.os.Build;
+import android.os.Process;
 import android.os.SystemClock;
+import android.os.UserHandle;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.ranging.DataNotificationConfig;
@@ -93,7 +95,6 @@ import android.ranging.ble.cs.BleCsRangingParams;
 import android.ranging.ble.rssi.BleRssiRangingParams;
 import android.ranging.location.LocationRangingParams;
 import android.ranging.oob.DeviceHandle;
-import java.util.concurrent.ThreadLocalRandom;
 import android.ranging.oob.OobInitiatorRangingConfig;
 import android.ranging.oob.OobResponderRangingConfig;
 import android.ranging.oob.TransportHandle;
@@ -148,6 +149,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -2788,10 +2790,17 @@ public class RangingManagerTest {
     private void setupMockLocation(LocationManager locationManager) {
         AppOpsManager appOpsManager = mContext.getSystemService(AppOpsManager.class);
         assertNotNull("AppOpsManager should not be null", appOpsManager);
-        appOpsManager.setMode(AppOpsManager.OPSTR_MOCK_LOCATION,
-                android.os.Process.myUid(), mContext.getPackageName(), AppOpsManager.MODE_ALLOWED);
-        appOpsManager.setMode(AppOpsManager.OPSTR_MOCK_LOCATION,
-                2000, "com.android.shell", AppOpsManager.MODE_ALLOWED);
+        appOpsManager.setMode(
+                AppOpsManager.OPSTR_MOCK_LOCATION,
+                Process.myUid(),
+                mContext.getPackageName(),
+                AppOpsManager.MODE_ALLOWED);
+        int shellUid = mContext.getUser().getUid(Process.SHELL_UID);
+        appOpsManager.setMode(
+                AppOpsManager.OPSTR_MOCK_LOCATION,
+                shellUid,
+                "com.android.shell",
+                AppOpsManager.MODE_ALLOWED);
         locationManager.addTestProvider(
                 LocationManager.FUSED_PROVIDER,
                 false, // requiresNetwork

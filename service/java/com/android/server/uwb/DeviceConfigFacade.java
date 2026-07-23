@@ -93,6 +93,8 @@ public class DeviceConfigFacade {
     private boolean mCccRangingStoppedParamsSendEnabled;
     // Flag to enable the UWB Initiation time as an absolute time, for a CCC ranging session.
     private boolean mCccAbsoluteUwbInitiationTimeEnabled;
+    // Minimum UWB initiation time in ms defined by device OEM.
+    private int mCccMinUwbInitiationTimeMs;
     // Flag to enable usage of location APIs for country code determination
     private boolean mLocationUseForCountryCodeEnabled;
     // Flag to disable UWB until first toggle
@@ -296,6 +298,12 @@ public class DeviceConfigFacade {
                     "ccc_absolute_uwb_initiation_time_enabled",
                     mContext.getResources().getBoolean(
                             R.bool.ccc_absolute_uwb_initiation_time_enabled)
+            );
+
+            mCccMinUwbInitiationTimeMs = DeviceConfig.getInt(
+                    DeviceConfig.NAMESPACE_UWB,
+                    "ccc_min_uwb_initiation_time_ms",
+                    mContext.getResources().getInteger(R.integer.ccc_min_uwb_initiation_time_ms)
             );
 
             mLocationUseForCountryCodeEnabled = DeviceConfig.getBoolean(
@@ -889,6 +897,10 @@ public class DeviceConfigFacade {
         return mIsDlTdoaRangingIndexesUpdateSupported;
     }
 
+    public int getCccMinUwbInitiationTimeMs() {
+        return mCccMinUwbInitiationTimeMs;
+    }
+
     @Override
     public String toString() {
         return "DeviceConfigFacade{"
@@ -926,6 +938,7 @@ public class DeviceConfigFacade {
                 + ", mRangingErrorStreakTimerEnabled=" + mRangingErrorStreakTimerEnabled
                 + ", mCccRangingStoppedParamsSendEnabled=" + mCccRangingStoppedParamsSendEnabled
                 + ", mCccAbsoluteUwbInitiationTimeEnabled=" + mCccAbsoluteUwbInitiationTimeEnabled
+                + ", mCccMinUwbInitiationTimeMs=" + mCccMinUwbInitiationTimeMs
                 + ", mLocationUseForCountryCodeEnabled=" + mLocationUseForCountryCodeEnabled
                 + ", mUwbDisabledUntilFirstToggle=" + mUwbDisabledUntilFirstToggle
                 + ", mCccSupportedSyncCodesLittleEndian=" + mCccSupportedSyncCodesLittleEndian
