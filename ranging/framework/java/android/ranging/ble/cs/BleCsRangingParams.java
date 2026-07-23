@@ -291,7 +291,6 @@ public final class BleCsRangingParams implements Parcelable {
         return 0;
     }
 
-    @Hide
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -301,7 +300,6 @@ public final class BleCsRangingParams implements Parcelable {
                 && Objects.equals(mPeerBluetoothAddress, that.mPeerBluetoothAddress);
     }
 
-    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mPeerBluetoothAddress, mRangingUpdateRate, mSightType, mLocationType,

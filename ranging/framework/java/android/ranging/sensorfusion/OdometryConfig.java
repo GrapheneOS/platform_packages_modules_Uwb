@@ -17,7 +17,6 @@
 package android.ranging.sensorfusion;
 
 import android.annotation.FlaggedApi;
-import android.annotation.Hide;
 import android.annotation.SystemApi;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -99,13 +98,11 @@ public final class OdometryConfig implements Parcelable {
         return "OdometryConfig{" + "pollingRateHz=" + mPollingRateHz + '}';
     }
 
-    @Hide
     @Override
     public int describeContents() {
         return 0;
     }
 
-    @Hide
     @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {
         dest.writeInt(mPollingRateHz);

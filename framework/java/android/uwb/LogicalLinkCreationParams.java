@@ -299,7 +299,6 @@ public final class LogicalLinkCreationParams implements Parcelable {
         return mMaxSduSizeValue;
     }
 
-    @Hide
     @Override
     public boolean equals(@Nullable Object obj) {
         if (this == obj) {
@@ -315,7 +314,6 @@ public final class LogicalLinkCreationParams implements Parcelable {
         return false;
     }
 
-    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mLinkLayerModeSelector, Arrays.hashCode(mDestinationAddress),
@@ -327,7 +325,6 @@ public final class LogicalLinkCreationParams implements Parcelable {
         return 0;
     }
 
-    @Hide
     @Override
     public String toString() {
         return "LogicalLinkCreationParams{"

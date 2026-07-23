@@ -392,7 +392,6 @@ public final class WifiPdRangingCapabilities
         }
     }
 
-    @Hide
     @Override
     public String toString() {
         return "WifiPdRangingCapabilities{" +

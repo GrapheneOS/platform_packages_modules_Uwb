@@ -300,7 +300,6 @@ public final class SessionConfig implements Parcelable {
                 + "}";
     }
 
-    @Hide
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -312,7 +311,6 @@ public final class SessionConfig implements Parcelable {
                 && Objects.equals(mDataNotificationConfig, that.mDataNotificationConfig);
     }
 
-    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mFusionParams, mDataNotificationConfig, mIsAngleOfArrivalNeeded,

@@ -207,7 +207,6 @@ public final class DataNotificationConfig implements Parcelable {
                 + " }";
     }
 
-    @Hide
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -217,7 +216,6 @@ public final class DataNotificationConfig implements Parcelable {
                 && mProximityFarCm == that.mProximityFarCm;
     }
 
-    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mNotificationConfigType, mProximityNearCm, mProximityFarCm);
