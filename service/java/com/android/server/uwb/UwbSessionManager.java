@@ -4115,23 +4115,38 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
                 initiationTimeMs = ((AliroStartRangingParams) params).getInitiationTimeMs();
             }
 
+            long cccMinUwbInitiationTimeMs =
+                    mUwbInjector.getDeviceConfigFacade().getCccMinUwbInitiationTimeMs();
+
             GenericSpecificationParams specParams =
                     mUwbInjector.getUwbServiceCore().getCachedSpecificationParams(mChipId);
-            if (specParams != null) {
-                if ((params instanceof CccOpenRangingParams)
-                        || (params instanceof CccStartRangingParams)) {
+            if ((params instanceof CccOpenRangingParams)
+                    || (params instanceof CccStartRangingParams)) {
+                minUwbInitiationTimeMs = cccMinUwbInitiationTimeMs;
+                if (specParams != null) {
                     CccSpecificationParams cccSpecParams = specParams.getCccSpecificationParams();
                     if (cccSpecParams != null) {
-                        minUwbInitiationTimeMs = cccSpecParams.getMinUwbInitiationTimeMs();
+                        minUwbInitiationTimeMs =
+                                Math.max(
+                                        minUwbInitiationTimeMs,
+                                        cccSpecParams.getMinUwbInitiationTimeMs());
                     }
-                } else if ((params instanceof AliroOpenRangingParams)
-                        || (params instanceof AliroStartRangingParams)) {
-                    AliroSpecificationParams aliroSpecParams =
-                            specParams.getAliroSpecificationParams();
-                    // For Aliro, TimeSync is optional so we only apply the
-                    // minimum if `initiationTimeMs` was non-zero.
-                    if (aliroSpecParams != null && initiationTimeMs != 0) {
-                        minUwbInitiationTimeMs = aliroSpecParams.getMinUwbInitiationTimeMs();
+                }
+            } else if ((params instanceof AliroOpenRangingParams)
+                    || (params instanceof AliroStartRangingParams)) {
+                // For Aliro, TimeSync is optional so we only apply the
+                // minimum if `initiationTimeMs` was non-zero.
+                if (initiationTimeMs != 0) {
+                    minUwbInitiationTimeMs = cccMinUwbInitiationTimeMs;
+                    if (specParams != null) {
+                        AliroSpecificationParams aliroSpecParams =
+                                specParams.getAliroSpecificationParams();
+                        if (aliroSpecParams != null) {
+                            minUwbInitiationTimeMs =
+                                    Math.max(
+                                            minUwbInitiationTimeMs,
+                                            aliroSpecParams.getMinUwbInitiationTimeMs());
+                        }
                     }
                 }
             }

@@ -183,6 +183,9 @@
     configured for the CCC ranging session. -->
     <bool name = "ccc_absolute_uwb_initiation_time_enabled">false</bool>
 
+    <!-- Minimum UWB initiation time in milliseconds defined by device OEM. -->
+    <integer name="ccc_min_uwb_initiation_time_ms">0</integer>
+
     <!-- Whether to use location APIs in the algorithm to determine country code or not.
     If disabled, will use other sources (telephony, wifi, etc) to determine device location for
     UWB regulatory purposes.
