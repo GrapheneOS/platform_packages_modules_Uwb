@@ -480,7 +480,6 @@ public final class UwbRangingParams implements Parcelable {
                 + " }";
     }
 
-    @Hide
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -495,7 +494,6 @@ public final class UwbRangingParams implements Parcelable {
                 && Objects.equals(mUwb4abRangingParams, that.mUwb4abRangingParams);
     }
 
-    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mSessionId, mSubSessionId, mConfigId, mDeviceAddress,

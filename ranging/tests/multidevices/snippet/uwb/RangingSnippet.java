@@ -99,28 +99,54 @@ public class RangingSnippet implements Snippet {
     }
 
     private void adoptShellPermission() {
-        UiAutomation uia = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        uia.adoptShellPermissionIdentity();
-        if (Build.VERSION.SDK_INT < 37) {
-            try {
-                Class<?> cls = Class.forName("android.app.UiAutomation");
-                Method destroyMethod = cls.getDeclaredMethod("destroy");
-                destroyMethod.invoke(uia);
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("Failed to cleanup ui automation", e);
+        try {
+            UiAutomation uia = InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation(UiAutomation.FLAG_DONT_USE_ACCESSIBILITY);
+            if (uia != null) {
+                uia.adoptShellPermissionIdentity();
+                if (android.os.Build.VERSION.SDK_INT < 37) {
+                    // On SDK < 37, destroying the UiAutomation instance releases the global
+                    // accessibility connection while retaining the adopted Shell identity.
+                    try {
+                        Class<?> cls = Class.forName("android.app.UiAutomation");
+                        Method destroyMethod = cls.getDeclaredMethod("destroy");
+                        destroyMethod.invoke(uia);
+                    } catch (Throwable t) {
+                        Log.e(TAG, "Failed to destroy ui automation in adoptShellPermission", t);
+                    }
+                }
             }
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed to adopt shell permission in adoptShellPermission", t);
+            throw new RuntimeException(t);
         }
     }
 
-    private void dropShellPermission() throws Throwable {
-        UiAutomation uia = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        uia.dropShellPermissionIdentity();
+    private void dropShellPermission() {
         try {
-            Class<?> cls = Class.forName("android.app.UiAutomation");
-            Method destroyMethod = cls.getDeclaredMethod("destroy");
-            destroyMethod.invoke(uia);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Failed to cleanup ui automation", e);
+            UiAutomation uia = InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation(UiAutomation.FLAG_DONT_USE_ACCESSIBILITY);
+            if (uia != null) {
+                try {
+                    uia.dropShellPermissionIdentity();
+                } catch (Throwable t) {
+                    Log.e(TAG, "Failed to drop shell permission identity", t);
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 37) {
+                    // On SDK 37+, destroying the UiAutomation instance releases both the
+                    // global connection AND the adopted Shell identity, allowing the next
+                    // instrumentation to safely adopt it.
+                    try {
+                        Class<?> cls = Class.forName("android.app.UiAutomation");
+                        Method destroyMethod = cls.getDeclaredMethod("destroy");
+                        destroyMethod.invoke(uia);
+                    } catch (Throwable t) {
+                        Log.e(TAG, "Failed to destroy ui automation in dropShellPermission", t);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed to get UiAutomation in dropShellPermission", t);
         }
     }
 
@@ -524,14 +550,16 @@ public class RangingSnippet implements Snippet {
                 new RangingPreferenceConverter(new OobTransportFactory(callbackId, sessionInfo))
                         .deserialize(j, RangingPreference.class);
 
-        session.start(preference);
+        runWithShellPermission(() -> {
+            session.start(preference);
+        });
     }
 
     @AsyncRpc(description = "Stop a ranging session")
     public void stopRanging(String unused, String sessionHandle) {
         RangingSessionInfo sessionInfo = mSessions.get(sessionHandle);
         if (sessionInfo != null) {
-            sessionInfo.getSession().stop();
+            runWithShellPermission(() -> sessionInfo.getSession().stop());
             mSessions.remove(sessionHandle);
         }
     }
@@ -539,7 +567,7 @@ public class RangingSnippet implements Snippet {
     @Rpc(description = "Stop all active ranging sessions.")
     public void stopAllActiveRanging() {
         for (RangingSessionInfo sessionInfo : mSessions.values()) {
-            sessionInfo.getSession().stop();
+            runWithShellPermission(() -> sessionInfo.getSession().stop());
         }
         mSessions.clear();
     }
@@ -554,7 +582,10 @@ public class RangingSnippet implements Snippet {
         RangingPreferenceConverter converter = new RangingPreferenceConverter(transportFactory);
         RawResponderRangingConfig config = converter.getRawResponderRangingConfig(j);
         Log.d(TAG, "adding new device");
-        sessionInfo.getSession().addDeviceToRangingSession(config);
+        if (sessionInfo != null) {
+            runWithShellPermission(
+                    () -> sessionInfo.getSession().addDeviceToRangingSession(config));
+        }
     }
 
     @AsyncRpc(description = " Remove a responder device to ranging session")
@@ -566,7 +597,10 @@ public class RangingSnippet implements Snippet {
         RangingPreferenceConverter converter = new RangingPreferenceConverter(transportFactory);
         RangingDevice device = converter.getRangingDevice(j);
         Log.d(TAG, "remove device from session");
-        sessionInfo.getSession().removeDeviceFromRangingSession(device);
+        if (sessionInfo != null) {
+            runWithShellPermission(
+                    () -> sessionInfo.getSession().removeDeviceFromRangingSession(device));
+        }
 
     }
 
@@ -590,7 +624,9 @@ public class RangingSnippet implements Snippet {
         Log.d(TAG, "updateForegroundStateForTesting: appInForeground - " + appInForeground);
         RangingSessionInfo sessionInfo = mSessions.get(sessionHandle);
         if (sessionInfo != null) {
-            sessionInfo.getSession().updateForegroundStateForTesting(appInForeground);
+            runWithShellPermission(
+                    () -> sessionInfo.getSession()
+                            .updateForegroundStateForTesting(appInForeground));
         }
     }
 
@@ -779,9 +815,9 @@ public class RangingSnippet implements Snippet {
         Log.i(TAG, message);
     }
 
-    public void runWithShellPermission(Runnable action) throws Throwable {
-        adoptShellPermission();
+    public void runWithShellPermission(Runnable action) {
         try {
+            adoptShellPermission();
             action.run();
         } finally {
             dropShellPermission();
@@ -789,8 +825,8 @@ public class RangingSnippet implements Snippet {
     }
 
     public <T> T runWithShellPermission(ThrowingSupplier<T> action) throws Throwable {
-        adoptShellPermission();
         try {
+            adoptShellPermission();
             return action.get();
         } finally {
             dropShellPermission();

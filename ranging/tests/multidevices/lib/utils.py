@@ -164,12 +164,14 @@ def reset_wifi_state(
     ad: android device object.
   """
   ad.ranging.setWifiEnabled(False)
-  asserts.assert_true(_is_technology_state(ad, RangingTechnology.WIFI_RTT, False, timeout_s=60),
+  if ad.ranging.isTechnologySupported(RangingTechnology.WIFI_RTT):
+    asserts.assert_true(_is_technology_state(ad, RangingTechnology.WIFI_RTT, False, timeout_s=60),
                         "Wifi RTT is not disabled while resetting")
 
   ad.ranging.setWifiEnabled(True)
-  asserts.assert_true(_is_technology_state(ad, RangingTechnology.WIFI_RTT, True, timeout_s=60),
-                      "Wifi RTT is not enabled in ranging API")
+  if ad.ranging.isTechnologySupported(RangingTechnology.WIFI_RTT):
+    asserts.assert_true(_is_technology_state(ad, RangingTechnology.WIFI_RTT, True, timeout_s=60),
+                        "Wifi RTT is not enabled in ranging API")
 
 def set_wifi_state_and_verify(
     ad: android_device.AndroidDevice,
@@ -186,8 +188,11 @@ def set_wifi_state_and_verify(
   time.sleep(1)
   asserts.assert_equal(ad.ranging.isWifiEnabled(), state, 'Wifi state change failed')
   # Check for WIFI RTT availability
-  asserts.assert_true(_is_technology_state(ad, RangingTechnology.WIFI_RTT, state, timeout_s=60),
-                      "Wifi RTT is not %s in ranging API" % failure_msg)
+  if ad.ranging.isTechnologySupported(RangingTechnology.WIFI_RTT):
+    asserts.assert_true(_is_technology_state(ad, RangingTechnology.WIFI_RTT, state, timeout_s=60),
+                        "Wifi RTT is not %s in ranging API" % failure_msg)
+  else:
+    ad.log.warning(f"{ad} Wifi RTT is not supported on the device.")
 
 
 def set_screen_rotation_landscape(

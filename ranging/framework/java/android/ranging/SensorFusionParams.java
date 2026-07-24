@@ -17,7 +17,6 @@
 package android.ranging;
 
 import android.annotation.FlaggedApi;
-import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -243,7 +242,6 @@ public final class SensorFusionParams implements Parcelable {
         }
     }
 
-    @Hide
     @Override
     public String toString() {
         return "SensorFusionParams{ "
@@ -258,7 +256,6 @@ public final class SensorFusionParams implements Parcelable {
                 + " }";
     }
 
-    @Hide
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -272,7 +269,6 @@ public final class SensorFusionParams implements Parcelable {
                 && Objects.equals(mOdometryProvider, that.mOdometryProvider);
     }
 
-    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(

@@ -325,7 +325,6 @@ public final class UwbRangingCapabilities implements Parcelable, TechnologyCapab
         return mUwb4abCapabilities;
     }
 
-    @Hide
     @Override
     public int describeContents() {
         return 0;

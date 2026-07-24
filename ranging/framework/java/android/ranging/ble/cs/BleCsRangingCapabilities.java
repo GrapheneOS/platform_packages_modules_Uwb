@@ -113,7 +113,6 @@ public final class BleCsRangingCapabilities implements Parcelable, TechnologyCap
         return RangingManager.BLE_CS;
     }
 
-    @Hide
     @Override
     public int describeContents() {
         return 0;

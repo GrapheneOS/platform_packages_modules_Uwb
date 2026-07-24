@@ -282,7 +282,6 @@ public final class RangingMeasurement implements Parcelable {
         return mRangingMeasurementMetadata;
     }
 
-    @Hide
     @Override
     public boolean equals(@Nullable Object obj) {
         if (this == obj) {
@@ -313,7 +312,6 @@ public final class RangingMeasurement implements Parcelable {
         return false;
     }
 
-    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mRemoteDeviceAddress, mStatus, mElapsedRealtimeNanos,
@@ -380,7 +378,6 @@ public final class RangingMeasurement implements Parcelable {
                 }
             };
 
-    @Hide
     @Override
     public String toString() {
         return "RangingMeasurement["

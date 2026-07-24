@@ -17,7 +17,6 @@
 package android.uwb;
 
 import android.annotation.FloatRange;
-import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -77,7 +76,6 @@ public final class DistanceMeasurement implements Parcelable {
         return mConfidenceLevel;
     }
 
-    @Hide
     @Override
     public boolean equals(@Nullable Object obj) {
         if (this == obj) {
@@ -93,7 +91,6 @@ public final class DistanceMeasurement implements Parcelable {
         return false;
     }
 
-    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mMeters, mErrorMeters, mConfidenceLevel);
@@ -128,7 +125,6 @@ public final class DistanceMeasurement implements Parcelable {
                 }
     };
 
-    @Hide
     @Override
     public String toString() {
         return "DistanceMeasurement["

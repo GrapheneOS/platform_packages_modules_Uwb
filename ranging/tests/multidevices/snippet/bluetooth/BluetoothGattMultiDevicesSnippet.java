@@ -235,8 +235,8 @@ public class BluetoothGattMultiDevicesSnippet implements Snippet {
     }
 
     private void runWithShellPermission(Runnable action) throws Throwable {
-        Utils.adoptShellPermission();
         try {
+            Utils.adoptShellPermission();
             action.run();
         } finally {
             Utils.dropShellPermission();
@@ -244,8 +244,8 @@ public class BluetoothGattMultiDevicesSnippet implements Snippet {
     }
 
     private <T> T runWithShellPermission(ThrowingSupplier<T> action) throws Throwable {
-        Utils.adoptShellPermission();
         try {
+            Utils.adoptShellPermission();
             return action.get();
         } finally {
             Utils.dropShellPermission();

@@ -1287,9 +1287,8 @@ public class UwbManagerSnippet implements Snippet {
     @Rpc(description = "Start FIRA UWB ranging")
     public void startFiraRangingSession(String key) throws Throwable {
         RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
-        // Hold on to the shell permission until the session is stopped to get the ranging reports.
-        adoptShellPermission();
-        rangingSessionCallback.rangingSession.start(new PersistableBundle());
+        runWithShellPermission(() ->
+                rangingSessionCallback.rangingSession.start(new PersistableBundle()));
     }
 
     /** Start CCC UWB ranging. */
@@ -1297,9 +1296,8 @@ public class UwbManagerSnippet implements Snippet {
     public void startCccRangingSession(String key, JSONObject config) throws Throwable {
         RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
         CccRangingStartedParams params = generateCccRangingStartedParams(config);
-        // Hold on to the shell permission until the session is stopped to get the ranging reports.
-        adoptShellPermission();
-        rangingSessionCallback.rangingSession.start(params.toBundle());
+        runWithShellPermission(() ->
+                rangingSessionCallback.rangingSession.start(params.toBundle()));
     }
 
     /** Reconfigures FIRA UWB ranging session. */
@@ -1307,9 +1305,8 @@ public class UwbManagerSnippet implements Snippet {
     public void reconfigureFiraRangingSession(String key, JSONObject config) throws Throwable {
         RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
         FiraRangingReconfigureParams params = generateFiraRangingReconfigureParams(config);
-        // Hold on to the shell permission until the session is stopped to get the ranging reports.
-        adoptShellPermission();
-        rangingSessionCallback.rangingSession.reconfigure(params.toBundle());
+        runWithShellPermission(() ->
+                rangingSessionCallback.rangingSession.reconfigure(params.toBundle()));
     }
 
     /** Reconfigures FIRA UWB ranging session to add controlee. */
@@ -1317,9 +1314,8 @@ public class UwbManagerSnippet implements Snippet {
     public void addControleeFiraRangingSession(String key, JSONObject config) throws Throwable {
         RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
         FiraControleeParams params = generateFiraControleeParams(config);
-        // Hold on to the shell permission until the session is stopped to get the ranging reports.
-        adoptShellPermission();
-        rangingSessionCallback.rangingSession.addControlee(params.toBundle());
+        runWithShellPermission(() ->
+                rangingSessionCallback.rangingSession.addControlee(params.toBundle()));
     }
 
     /** Reconfigures FIRA UWB ranging session to remove controlee. */
@@ -1328,9 +1324,8 @@ public class UwbManagerSnippet implements Snippet {
             throws Throwable {
         RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
         FiraControleeParams params = generateFiraControleeParams(config);
-        // Hold on to the shell permission until the session is stopped to get the ranging reports.
-        adoptShellPermission();
-        rangingSessionCallback.rangingSession.removeControlee(params.toBundle());
+        runWithShellPermission(() ->
+                rangingSessionCallback.rangingSession.removeControlee(params.toBundle()));
     }
 
     /** Reconfigures DL TDoA ranging rounds. */
@@ -1339,9 +1334,9 @@ public class UwbManagerSnippet implements Snippet {
             throws Throwable {
         RangingSessionCallback rangingSessionCallback = sRangingSessionCallbackMap.get(key);
         DlTDoARangingRoundsUpdate params = generateDlTDoARangingRoundsUpdate(config);
-        // Hold on to the shell permission until the session is stopped to get the ranging reports.
-        adoptShellPermission();
-        rangingSessionCallback.rangingSession.updateRangingRoundsDtTag(params.toBundle());
+        runWithShellPermission(() ->
+                rangingSessionCallback.rangingSession.updateRangingRoundsDtTag(
+                        params.toBundle()));
     }
 
     /**
@@ -1674,28 +1669,56 @@ public class UwbManagerSnippet implements Snippet {
     public void shutdown() {}
 
     private void adoptShellPermission() {
-        UiAutomation uia = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        uia.adoptShellPermissionIdentity();
-        if (Build.VERSION.SDK_INT < 37) {
-            try {
-                Class<?> cls = Class.forName("android.app.UiAutomation");
-                Method destroyMethod = cls.getDeclaredMethod("destroy");
-                destroyMethod.invoke(uia);
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("Failed to cleaup Ui Automation", e);
+        try {
+            UiAutomation uia = InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation(UiAutomation.FLAG_DONT_USE_ACCESSIBILITY);
+            if (uia != null) {
+                uia.adoptShellPermissionIdentity();
+                if (android.os.Build.VERSION.SDK_INT < 37) {
+                    // On SDK < 37, destroying the UiAutomation instance releases the global
+                    // accessibility connection while retaining the adopted Shell identity.
+                    try {
+                        Class<?> cls = Class.forName("android.app.UiAutomation");
+                        Method destroyMethod = cls.getDeclaredMethod("destroy");
+                        destroyMethod.invoke(uia);
+                    } catch (Throwable t) {
+                        android.util.Log.e(
+                                TAG, "Failed to destroy ui automation in adoptShellPermission", t);
+                    }
+                }
             }
+        } catch (Throwable t) {
+            android.util.Log.e(TAG, "Failed to adopt shell permission in adoptShellPermission", t);
+            throw new RuntimeException(t);
         }
     }
 
     private void dropShellPermission() {
-        UiAutomation uia = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        uia.dropShellPermissionIdentity();
         try {
-            Class<?> cls = Class.forName("android.app.UiAutomation");
-            Method destroyMethod = cls.getDeclaredMethod("destroy");
-            destroyMethod.invoke(uia);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Failed to cleaup Ui Automation", e);
+            UiAutomation uia = InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation(UiAutomation.FLAG_DONT_USE_ACCESSIBILITY);
+            if (uia != null) {
+                try {
+                    uia.dropShellPermissionIdentity();
+                } catch (Throwable t) {
+                    android.util.Log.e(TAG, "Failed to drop shell permission identity", t);
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 37) {
+                    // On SDK 37+, destroying the UiAutomation instance releases both the
+                    // global connection AND the adopted Shell identity, allowing the next
+                    // instrumentation to safely adopt it.
+                    try {
+                        Class<?> cls = Class.forName("android.app.UiAutomation");
+                        Method destroyMethod = cls.getDeclaredMethod("destroy");
+                        destroyMethod.invoke(uia);
+                    } catch (Throwable t) {
+                        android.util.Log.e(
+                                TAG, "Failed to destroy ui automation in dropShellPermission", t);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            android.util.Log.e(TAG, "Failed to get UiAutomation in dropShellPermission", t);
         }
     }
 
@@ -1721,8 +1744,8 @@ public class UwbManagerSnippet implements Snippet {
     }
 
     public void runWithShellPermission(Runnable action) throws Throwable {
-        adoptShellPermission();
         try {
+            adoptShellPermission();
             action.run();
         } finally {
             dropShellPermission();
@@ -1730,8 +1753,8 @@ public class UwbManagerSnippet implements Snippet {
     }
 
     public <T> T runWithShellPermission(ThrowingSupplier<T> action) throws Throwable {
-        adoptShellPermission();
         try {
+            adoptShellPermission();
             return action.get();
         } finally {
             dropShellPermission();

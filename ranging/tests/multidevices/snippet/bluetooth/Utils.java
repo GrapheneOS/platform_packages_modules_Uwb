@@ -40,34 +40,54 @@ public class Utils {
     private Utils() {}
 
     public static void adoptShellPermission() {
-        UiAutomation uia = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        uia.adoptShellPermissionIdentity();
-        // Need to drop the UI Automation to allow other snippets to get access
-        // to global UI automation.
-        // Using reflection here since the method is not public.
-        if (android.os.Build.VERSION.SDK_INT < 37) {
-            try {
-                Class<?> cls = Class.forName("android.app.UiAutomation");
-                Method destroyMethod = cls.getDeclaredMethod("destroy");
-                destroyMethod.invoke(uia);
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("Failed to cleaup Ui Automation", e);
+        try {
+            UiAutomation uia = InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation(UiAutomation.FLAG_DONT_USE_ACCESSIBILITY);
+            if (uia != null) {
+                uia.adoptShellPermissionIdentity();
+                if (android.os.Build.VERSION.SDK_INT < 37) {
+                    // On SDK < 37, destroying the UiAutomation instance releases the global
+                    // accessibility connection while retaining the adopted Shell identity.
+                    try {
+                        Class<?> cls = Class.forName("android.app.UiAutomation");
+                        Method destroyMethod = cls.getDeclaredMethod("destroy");
+                        destroyMethod.invoke(uia);
+                    } catch (Throwable t) {
+                        Log.e(TAG, "Failed to destroy ui automation in adoptShellPermission", t);
+                    }
+                }
             }
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed to adopt shell permission in adoptShellPermission", t);
+            throw new RuntimeException(t);
         }
     }
 
     public static void dropShellPermission() {
-        UiAutomation uia = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        uia.dropShellPermissionIdentity();
-        // Need to drop the UI Automation to allow other snippets to get access
-        // to global UI automation.
-        // Using reflection here since the method is not public.
         try {
-            Class<?> cls = Class.forName("android.app.UiAutomation");
-            Method destroyMethod = cls.getDeclaredMethod("destroy");
-            destroyMethod.invoke(uia);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Failed to cleaup Ui Automation", e);
+            UiAutomation uia = InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation(UiAutomation.FLAG_DONT_USE_ACCESSIBILITY);
+            if (uia != null) {
+                try {
+                    uia.dropShellPermissionIdentity();
+                } catch (Throwable t) {
+                    Log.e(TAG, "Failed to drop shell permission identity", t);
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 37) {
+                    // On SDK 37+, destroying the UiAutomation instance releases both the
+                    // global connection AND the adopted Shell identity, allowing the next
+                    // instrumentation to safely adopt it.
+                    try {
+                        Class<?> cls = Class.forName("android.app.UiAutomation");
+                        Method destroyMethod = cls.getDeclaredMethod("destroy");
+                        destroyMethod.invoke(uia);
+                    } catch (Throwable t) {
+                        Log.e(TAG, "Failed to destroy ui automation in dropShellPermission", t);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed to get UiAutomation in dropShellPermission", t);
         }
     }
 
@@ -134,7 +154,8 @@ public class Utils {
         return btDevice.getAddress();
     }
 
-    public static JSONArray convertBtDevicesToJson(List<BluetoothDevice> btDevices) throws JSONException {
+    public static JSONArray convertBtDevicesToJson(List<BluetoothDevice> btDevices)
+            throws JSONException {
         if (btDevices == null) return null;
         JSONArray jsonArray = new JSONArray();
         for (BluetoothDevice device: btDevices) {
