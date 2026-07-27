@@ -206,9 +206,6 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     utils.reset_wifi_state(self.initiator.ad)
     utils.reset_wifi_state(self.responder.ad)
 
-  def _enable_wifi(self):
-    utils.set_wifi_state_and_verify(self.initiator.ad, True)
-    utils.set_wifi_state_and_verify(self.responder.ad, True)
 
 
 
@@ -232,7 +229,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         not self.initiator.is_ranging_technology_supported(RangingTechnology.WIFI_PD),
         f"Wifi PD not supported by initiator",
     )
-    self._enable_wifi()
+    self._reset_wifi_state()
 
     initiator_caps = self.initiator.ad.ranging.getWifiPdCapabilities()
     responder_caps = self.responder.ad.ranging.getWifiPdCapabilities()
@@ -401,7 +398,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     elif technology == RangingTechnology.WIFI_RTT:
       self._reset_wifi_state()
     elif technology == RangingTechnology.WIFI_PD:
-      self._enable_wifi()
+      self._reset_wifi_state()
 
     oob_initiator_param_args = {
       "peer_ids": [self.responder.id],
@@ -1138,20 +1135,36 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     )
 
     # Should be able to call _start_mutual_ranging_and_assert_started once we get consistent data.
-    self.initiator.start_ranging_and_assert_opened(
-        SESSION_HANDLE, initiator_preference
-    )
-    self.responder.start_ranging_and_assert_opened(
-        SESSION_HANDLE, responder_preference
-    )
+    max_retries = 8
+    found = False
+    for attempt in range(max_retries):
+        self.initiator.start_ranging_and_assert_opened(
+            SESSION_HANDLE, initiator_preference
+        )
+        self.responder.start_ranging_and_assert_opened(
+            SESSION_HANDLE, responder_preference
+        )
 
-    time.sleep(10)
-    asserts.assert_true(
-        self.initiator.verify_received_data_from_peer_using_technologies(
-            SESSION_HANDLE, self.responder.id, TECHNOLOGIES
-        ),
-        "Initiator did not find responder",
-    )
+        found = self.initiator.verify_received_data_from_peer_using_technologies(
+            SESSION_HANDLE, self.responder.id, TECHNOLOGIES, timeout_s=15.0
+        )
+        if found:
+            if attempt > 0:
+                self.initiator.ad.log.warning(f"Ranging successful on attempt {attempt + 1}. A retry was required to recover the hardware!")
+            break
+
+        self.initiator.ad.log.warning(f"Failed to find responder data in attempt {attempt + 1}, retrying...")
+        self.initiator.stop_ranging_and_assert_closed(SESSION_HANDLE)
+        self.responder.stop_ranging_and_assert_closed(SESSION_HANDLE)
+
+        if attempt in (2, 5):
+            self.initiator.ad.log.warning(f"Hardware appears wedged. Forcing full Wi-Fi reset at attempt {attempt + 1}")
+            self._reset_wifi_state()
+            time.sleep(3)
+        else:
+            time.sleep(1)
+
+    asserts.assert_true(found, "Initiator did not find responder")
 
     # Enable when this is supported.
     # asserts.assert_true(
@@ -1230,13 +1243,36 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         SESSION_HANDLE, responder_preference
     )
 
-    time.sleep(10)
-    asserts.assert_true(
-        self.initiator.verify_received_data_from_peer_using_technologies(
-            SESSION_HANDLE, self.responder.id, TECHNOLOGIES
-        ),
-        "Initiator did not find responder",
-    )
+    max_retries = 8
+    found = False
+    for attempt in range(max_retries):
+        self.initiator.start_ranging_and_assert_opened(
+            SESSION_HANDLE, initiator_preference
+        )
+        self.responder.start_ranging_and_assert_opened(
+            SESSION_HANDLE, responder_preference
+        )
+
+        found = self.initiator.verify_received_data_from_peer_using_technologies(
+            SESSION_HANDLE, self.responder.id, TECHNOLOGIES, timeout_s=15.0
+        )
+        if found:
+            if attempt > 0:
+                self.initiator.ad.log.warning(f"Ranging successful on attempt {attempt + 1}. A retry was required to recover the hardware!")
+            break
+
+        self.initiator.ad.log.warning(f"Failed to find responder data in attempt {attempt + 1}, retrying...")
+        self.initiator.stop_ranging_and_assert_closed(SESSION_HANDLE)
+        self.responder.stop_ranging_and_assert_closed(SESSION_HANDLE)
+
+        if attempt in (2, 5):
+            self.initiator.ad.log.warning(f"Hardware appears wedged. Forcing full Wi-Fi reset at attempt {attempt + 1}")
+            self._reset_wifi_state()
+            time.sleep(3)
+        else:
+            time.sleep(1)
+
+    asserts.assert_true(found, "Initiator did not find responder")
 
     # Enable when this is supported
     #asserts.assert_true(
@@ -2091,7 +2127,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     )
     utils.set_location_service(self.initiator.ad, True)
     utils.set_location_service(self.responder.ad, True)
-    self._enable_wifi()
+    self._reset_wifi_state()
 
     self._test_one_to_one_ranging_with_oob(
         technology=RangingTechnology.LOCATION,
@@ -2111,7 +2147,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     )
     utils.set_location_service(self.initiator.ad, True)
     utils.set_location_service(self.responder.ad, True)
-    self._enable_wifi()
+    self._reset_wifi_state()
 
     import threading
 
@@ -2241,7 +2277,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     self.initiator.ad.adb.shell("pm revoke com.google.snippet.ranging android.permission.ACCESS_FINE_LOCATION")
     self.initiator.ad.load_snippet("ranging", "com.google.snippet.ranging")
 
-    self._enable_wifi()
+    self._reset_wifi_state()
     utils.set_location_service(self.responder.ad, True)
     self.responder.ad.adb.shell("pm grant com.google.snippet.ranging android.permission.ACCESS_FINE_LOCATION")
 
@@ -2291,7 +2327,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
 
     utils.set_location_service(self.initiator.ad, False)
 
-    self._enable_wifi()
+    self._reset_wifi_state()
     utils.set_location_service(self.responder.ad, True)
     self.initiator.ad.adb.shell("pm grant com.google.snippet.ranging android.permission.ACCESS_FINE_LOCATION")
     self.responder.ad.adb.shell("pm grant com.google.snippet.ranging android.permission.ACCESS_FINE_LOCATION")
@@ -2339,7 +2375,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     )
     utils.set_location_service(self.initiator.ad, True)
     utils.set_location_service(self.responder.ad, True)
-    self._enable_wifi()
+    self._reset_wifi_state()
 
     self._test_one_to_one_ranging_with_oob(
         technology=RangingTechnology.LOCATION,

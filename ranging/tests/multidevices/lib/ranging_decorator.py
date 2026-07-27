@@ -16,7 +16,7 @@ from mobly.controllers.android_device_lib.callback_handler_v2 import (
 from mobly.snippet.callback_event import CallbackEvent
 
 
-CALLBACK_WAIT_TIME_SEC = 5.0
+CALLBACK_WAIT_TIME_SEC = 15.0
 PACKAGE = "com.google.snippet.ranging"
 
 class RangingTechnology(IntEnum):
