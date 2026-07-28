@@ -37,6 +37,8 @@ class RangingBaseTest(base_test.BaseTestClass):
         android_device, min_number=self._min_number_of_devices()
     )
     for ad in self.android_devices:
+      ad.adb.shell("settings put global hidden_api_policy 1")
+      ad.adb.shell("am compat enable ALLOW_TEST_API_ACCESS com.google.snippet.ranging")
       ad.load_snippet("ranging", "com.google.snippet.ranging")
       ad.load_snippet("uwb", "com.google.snippet.uwb")
       ad.load_snippet("bluetooth", "com.google.snippet.bluetooth")

@@ -18,7 +18,7 @@
     package="com.google.snippet.ranging">
 
 
-    <application  android:label="CtsRangingSnippetApp">
+    <application android:label="CtsRangingSnippetApp" android:debuggable="true">
         <!-- Add any classes that implement the Snippet interface as meta-data, whose
              value is a comma-separated string, each section being the package path
              of a snippet class -->
