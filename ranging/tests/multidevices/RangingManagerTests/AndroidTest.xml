@@ -44,6 +44,10 @@
         <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
             <option name="run-command" value="input keyevent KEYCODE_WAKEUP" />
             <option name="run-command" value="wm dismiss-keyguard" />
+            <option name="run-command" value="settings put global hidden_api_policy 1" />
+            <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS com.google.snippet.ranging" />
+            <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS com.google.snippet.ranging" />
+            <option name="teardown-command" value="settings delete global hidden_api_policy" />
         </target_preparer>
         <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
             <option name="throw-if-cmd-fail" value="true" />
@@ -69,6 +73,10 @@
         <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
             <option name="run-command" value="input keyevent KEYCODE_WAKEUP" />
             <option name="run-command" value="wm dismiss-keyguard" />
+            <option name="run-command" value="settings put global hidden_api_policy 1" />
+            <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS com.google.snippet.ranging" />
+            <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS com.google.snippet.ranging" />
+            <option name="teardown-command" value="settings delete global hidden_api_policy" />
         </target_preparer>
         <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
             <option name="throw-if-cmd-fail" value="true" />
