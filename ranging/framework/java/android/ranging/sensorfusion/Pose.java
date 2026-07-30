@@ -34,7 +34,7 @@ import java.util.Objects;
  * <p>Mirrors <a href="https://developers.google.com/ar/reference/java/com/google/ar/core/Pose">
  * ARCore's Pose</a>
  */
-@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
 public final class Pose implements Parcelable {
     private final float[] mTranslation;
     private final float[] mRotation;

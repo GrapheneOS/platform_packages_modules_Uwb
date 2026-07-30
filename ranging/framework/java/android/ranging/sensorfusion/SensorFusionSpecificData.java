@@ -41,7 +41,7 @@ import java.util.Objects;
  * <p>Precise estimates are produced when the session is configured for sensor fusion and may be
  * transiently available.
  */
-@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
 public final class SensorFusionSpecificData implements Parcelable {
 
     /** Estimate backed by both odometry data and range data. */
@@ -243,7 +243,7 @@ public final class SensorFusionSpecificData implements Parcelable {
 
     /** Builder for {@link SensorFusionSpecificData}. */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
     public static final class Builder {
         private @EstimateKind Integer mEstimateKind = null;
         private @DegradingReason int mDegradingReason = DEGRADING_REASON_NONE;

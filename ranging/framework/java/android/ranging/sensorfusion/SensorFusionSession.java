@@ -34,7 +34,7 @@ import com.android.ranging.flags.Flags;
  * XR</a> to use this feature.
  */
 @SystemApi
-@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
 public interface SensorFusionSession extends AutoCloseable {
 
     /** Starts the sensor fusion session. */

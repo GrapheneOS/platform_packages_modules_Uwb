@@ -140,7 +140,7 @@ public final class RangingMeasurement implements Parcelable {
      *
      * @return True if an error value was record as part of this measurement, false if it was not.
      */
-    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
     public boolean hasError() {
         return !Double.isNaN(mError);
     }
@@ -156,7 +156,7 @@ public final class RangingMeasurement implements Parcelable {
      *
      * @return The error, or NaN if it was not set.
      */
-    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
     public double getError() {
         return mError;
     }

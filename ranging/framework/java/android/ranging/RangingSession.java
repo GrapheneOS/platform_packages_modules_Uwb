@@ -678,14 +678,14 @@ public final class RangingSession implements AutoCloseable {
                 value = {
                     FUSION_FAILED_ALGO_NOT_AVAILABLE,
                 })
-        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
         @interface FusionFailedReason {}
 
         /**
          * A sensor fusion algorithm that has the configured {@link SensorFusionParams.Capabilities}
          * is not available on this device.
          */
-        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
         int FUSION_FAILED_ALGO_NOT_AVAILABLE = 0;
 
         /**
@@ -694,7 +694,7 @@ public final class RangingSession implements AutoCloseable {
          *
          * <p>This will only be called when the session is configured for sensor fusion.
          */
-        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
         default void onSensorFusionFailed(@FusionFailedReason int reason) {}
 
         /**

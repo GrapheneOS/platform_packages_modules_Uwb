@@ -34,7 +34,7 @@ import java.util.Set;
 
 /** Capabilities of an OEM-provided {@link SensorFusionService}. */
 @SystemApi
-@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
 public final class SensorFusionCapabilities implements Parcelable {
     private final Set<@RangingTechnology Integer> mSupportedTechnologies;
     private final boolean mPeerMotionSupported;
@@ -100,7 +100,7 @@ public final class SensorFusionCapabilities implements Parcelable {
 
     /** Builder for {@link SensorFusionCapabilities}. */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
     public static final class Builder {
         private Set<@RangingTechnology Integer> mSupportedTechnologies = Set.of();
         private boolean mPeerMotionSupported = false;
