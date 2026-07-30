@@ -201,6 +201,7 @@ public final class RangingServiceManager implements ActivityManager.OnUidImporta
     public void reconfigureInterval(SessionHandle handle, int intervalSkipCount) {
         if (!mSessions.containsKey(handle)) {
             Log.e(TAG, "Failed to reconfigure ranging interval. Ranging session not found");
+            return;
         }
         mRangingTaskManager.enqueueTask(RangingTask.TASK_RECONFIGURE_INTERVAL,
                 mSessions.get(handle), intervalSkipCount);
