@@ -22,6 +22,7 @@ import static android.ranging.RangingCapabilities.NOT_SUPPORTED;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -43,6 +44,7 @@ import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.modules.utils.build.SdkLevel;
 import com.android.ranging.flags.Flags;
 import com.android.server.ranging.CapabilitiesProvider;
 import com.android.server.ranging.RangingInjector;
@@ -74,6 +76,7 @@ public class WifiPdCapabilitiesAdapterTest {
     @Before
     public void setUp() {
         MockitoAnnotations.initMocks(this);
+        assumeTrue(SdkLevel.isAtLeastC());
         when(mContext.getPackageManager()).thenReturn(mPackageManager);
     }
 
