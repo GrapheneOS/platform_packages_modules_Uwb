@@ -347,7 +347,7 @@ public final class RangingData implements Parcelable {
 
     /** Builder class for creating instances of {@link RangingData}. */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
     public static final class Builder {
         private int mRangingTechnology = Integer.MIN_VALUE;
         private RangingMeasurement mDistance = null;

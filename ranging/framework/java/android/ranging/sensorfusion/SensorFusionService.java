@@ -84,7 +84,7 @@ import java.util.concurrent.Executors;
  * </ol>
  */
 @SystemApi
-@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
 public abstract class SensorFusionService extends Service {
     private static final String TAG = "SensorFusionService";
 
@@ -119,7 +119,6 @@ public abstract class SensorFusionService extends Service {
      * this.
      */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
     public static final String PERMISSION_BIND_SENSOR_FUSION_SERVICE =
             "android.permission.BIND_SENSOR_FUSION_SERVICE";
 
