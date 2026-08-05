@@ -38,6 +38,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Represents the capabilities and availability of various ranging technologies.
@@ -302,10 +303,39 @@ public final class RangingCapabilities implements Parcelable {
                 + mRttRangingCapabilities
                 + ", mCsCapabilities="
                 + mCsCapabilities
+                + ", mRttStationRangingCapabilities="
+                + mRttStationRangingCapabilities
                 + ", mWifiPdRangingCapabilities="
                 + mWifiPdRangingCapabilities
                 + ", mAvailabilities="
                 + mAvailabilities
                 + " }";
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof RangingCapabilities that)) return false;
+        return Objects.equals(mUwbCapabilities, that.mUwbCapabilities)
+                && Objects.equals(
+                        mRttRangingCapabilities, that.mRttRangingCapabilities)
+                && Objects.equals(mCsCapabilities, that.mCsCapabilities)
+                && Objects.equals(
+                        mRttStationRangingCapabilities,
+                        that.mRttStationRangingCapabilities)
+                && Objects.equals(
+                        mWifiPdRangingCapabilities, that.mWifiPdRangingCapabilities)
+                && Objects.equals(mAvailabilities, that.mAvailabilities);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(
+                mUwbCapabilities,
+                mRttRangingCapabilities,
+                mCsCapabilities,
+                mRttStationRangingCapabilities,
+                mWifiPdRangingCapabilities,
+                mAvailabilities);
     }
 }

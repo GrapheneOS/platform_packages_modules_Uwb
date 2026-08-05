@@ -34,6 +34,7 @@ import java.lang.annotation.Target;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -88,8 +89,13 @@ public final class BleCsRangingCapabilities implements Parcelable, TechnologyCap
      * being leaked to user apps.
      */
     private BleCsRangingCapabilities(Parcel in) {
-        mSupportedSecurityLevels = new ArrayList<>();
-        in.readList(mSupportedSecurityLevels, Integer.class.getClassLoader(), Integer.class);
+        List<Integer> supportedSecurityLevels = new ArrayList<>();
+        in.readList(
+                supportedSecurityLevels,
+                Integer.class.getClassLoader(),
+                Integer.class);
+        mSupportedSecurityLevels =
+                supportedSecurityLevels.stream().distinct().sorted().toList();
     }
 
     @NonNull
@@ -131,21 +137,24 @@ public final class BleCsRangingCapabilities implements Parcelable, TechnologyCap
      */
     @Hide
     public static final class Builder {
-        private List<Integer> mSupportedSecurityLevels;
+        private List<Integer> mSupportedSecurityLevels = new ArrayList<>();
 
         /**
          * Set supported security levels to the capabilities.
          *
          * @param supportedSecurityLevels the supported security levels {@link SecurityLevel}.
          * @return this {@link Builder} instance for chaining calls.
+         * @throws NullPointerException if supportedSecurityLevels is null.
          * TODO(b/361634062): Make this a set in the API to match CS API.
          */
         @NonNull
-        public Builder setSupportedSecurityLevels(List<Integer> supportedSecurityLevels) {
-            this.mSupportedSecurityLevels = supportedSecurityLevels;
+        public Builder setSupportedSecurityLevels(
+                @NonNull List<Integer> supportedSecurityLevels) {
+            Objects.requireNonNull(supportedSecurityLevels);
+            this.mSupportedSecurityLevels =
+                    supportedSecurityLevels.stream().distinct().sorted().toList();
             return this;
         }
-
 
         /**
          * Builds and returns a {@link BleCsRangingCapabilities} instance.
@@ -164,5 +173,17 @@ public final class BleCsRangingCapabilities implements Parcelable, TechnologyCap
                 + "mSupportedSecurityLevels="
                 + mSupportedSecurityLevels
                 + " }";
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof BleCsRangingCapabilities that)) return false;
+        return Objects.equals(mSupportedSecurityLevels, that.mSupportedSecurityLevels);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(mSupportedSecurityLevels);
     }
 }

@@ -23,6 +23,7 @@ import android.os.Parcel;
 import android.os.Parcelable;
 import android.ranging.RangingCapabilities.TechnologyCapabilities;
 import android.ranging.RangingManager;
+import java.util.Objects;
 
 import com.android.ranging.flags.Flags;
 
@@ -120,9 +121,21 @@ public final class RttStationRangingCapabilities implements Parcelable, Technolo
         return "RttStationRangingCapabilities{ "
                 + "mNumSupportedBands="
                 + mNumSupportedBands
-                + "mSupportedSecurity="
+                + ", mSupportedSecurity="
                 + mSupportedSecurity
                 + " }";
     }
 
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof RttStationRangingCapabilities that)) return false;
+        return mNumSupportedBands == that.mNumSupportedBands
+                && mSupportedSecurity == that.mSupportedSecurity;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(mNumSupportedBands, mSupportedSecurity);
+    }
 }

@@ -25,6 +25,7 @@ import android.os.Parcel;
 import android.os.Parcelable;
 import android.ranging.RangingCapabilities.TechnologyCapabilities;
 import android.ranging.RangingManager;
+import java.util.Objects;
 
 import com.android.ranging.flags.Flags;
 
@@ -157,6 +158,27 @@ public final class RttRangingCapabilities implements Parcelable, TechnologyCapab
         return "RttRangingCapabilities{ "
                 + "mHasPeriodicRangingHwFeature="
                 + mHasPeriodicRangingHardwareFeature
+                + ", mMaxSupportedBandwidth="
+                + mMaxSupportedBandwidth
+                + ", mMaxSupportedRxChain="
+                + mMaxSupportedRxChain
                 + " }";
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof RttRangingCapabilities that)) return false;
+        return mHasPeriodicRangingHardwareFeature == that.mHasPeriodicRangingHardwareFeature
+                && mMaxSupportedBandwidth == that.mMaxSupportedBandwidth
+                && mMaxSupportedRxChain == that.mMaxSupportedRxChain;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(
+                mHasPeriodicRangingHardwareFeature,
+                mMaxSupportedBandwidth,
+                mMaxSupportedRxChain);
     }
 }

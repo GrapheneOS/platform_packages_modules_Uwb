@@ -29,6 +29,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /** Represents the 15.4ab Narrow-Band Assisted (NBA) ranging capabilities. */
 @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
@@ -109,11 +110,27 @@ public final class Uwb4abCapabilities implements Parcelable {
     }
 
     private Uwb4abCapabilities(Parcel in) {
-        mSupported4abNbMmsRangingModes = new ArrayList<>();
-        in.readList(mSupported4abNbMmsRangingModes, Integer.class.getClassLoader(), Integer.class);
-        mSupported4abNbMmsPhyParameterSets = new ArrayList<>();
+        List<Integer> supported4abNbMmsRangingModes = new ArrayList<>();
         in.readList(
-                mSupported4abNbMmsPhyParameterSets, Integer.class.getClassLoader(), Integer.class);
+                supported4abNbMmsRangingModes,
+                Integer.class.getClassLoader(),
+                Integer.class);
+        mSupported4abNbMmsRangingModes =
+                supported4abNbMmsRangingModes.stream()
+                        .distinct()
+                        .sorted()
+                        .toList();
+
+        List<Integer> supported4abNbMmsPhyParameterSets = new ArrayList<>();
+        in.readList(
+                supported4abNbMmsPhyParameterSets,
+                Integer.class.getClassLoader(),
+                Integer.class);
+        mSupported4abNbMmsPhyParameterSets =
+                supported4abNbMmsPhyParameterSets.stream()
+                        .distinct()
+                        .sorted()
+                        .toList();
     }
 
     @NonNull
@@ -173,6 +190,23 @@ public final class Uwb4abCapabilities implements Parcelable {
                 + " }";
     }
 
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Uwb4abCapabilities that)) return false;
+        return Objects.equals(
+                mSupported4abNbMmsRangingModes, that.mSupported4abNbMmsRangingModes)
+                && Objects.equals(
+                        mSupported4abNbMmsPhyParameterSets,
+                        that.mSupported4abNbMmsPhyParameterSets);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(
+                mSupported4abNbMmsRangingModes, mSupported4abNbMmsPhyParameterSets);
+    }
+
     /** Builder class for {@link Uwb4abCapabilities}. */
     public static final class Builder {
         private List<Integer> mSupported4abNbMmsRangingModes = new ArrayList<>();
@@ -182,11 +216,18 @@ public final class Uwb4abCapabilities implements Parcelable {
          * Sets the list of supported 15.4abNbMms ranging modes.
          *
          * @param supported4abNbMmsRangingModes list of supported ranging modes.
+         * @throws NullPointerException if supported4abNbMmsRangingModes is null.
          */
         @NonNull
         public Builder setSupported4abNbMmsRangingModes(
-                @NonNull @Uwb4abNbMmsRangingMode List<Integer> supported4abNbMmsRangingModes) {
-            this.mSupported4abNbMmsRangingModes = supported4abNbMmsRangingModes;
+                @NonNull @Uwb4abNbMmsRangingMode
+                        List<Integer> supported4abNbMmsRangingModes) {
+            Objects.requireNonNull(supported4abNbMmsRangingModes);
+            this.mSupported4abNbMmsRangingModes =
+                    supported4abNbMmsRangingModes.stream()
+                            .distinct()
+                            .sorted()
+                            .toList();
             return this;
         }
 
@@ -194,12 +235,18 @@ public final class Uwb4abCapabilities implements Parcelable {
          * Sets the list of supported 15.4abNbMms PHY parameter sets.
          *
          * @param supported4abNbMmsPhyParameterSets list of supported PHY parameter sets.
+         * @throws NullPointerException if supported4abNbMmsPhyParameterSets is null.
          */
         @NonNull
         public Builder setSupported4abNbMmsPhyParameterSets(
                 @NonNull @Uwb4abNbMmsPhyParameterSet
                         List<Integer> supported4abNbMmsPhyParameterSets) {
-            this.mSupported4abNbMmsPhyParameterSets = supported4abNbMmsPhyParameterSets;
+            Objects.requireNonNull(supported4abNbMmsPhyParameterSets);
+            this.mSupported4abNbMmsPhyParameterSets =
+                    supported4abNbMmsPhyParameterSets.stream()
+                            .distinct()
+                            .sorted()
+                            .toList();
             return this;
         }
 

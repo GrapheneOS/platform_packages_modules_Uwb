@@ -97,23 +97,35 @@ public final class WifiPdRangingCapabilities
         mIs80211azNtbSupported = builder.mIs80211azNtbSupported;
         mMaxChannelWidth = builder.mMaxChannelWidth;
         mMaxPreamble = builder.mMaxPreamble;
-        mSupportedDiscoveryChannelFrequenciesMhz = builder.mSupportedDiscoveryChannelFrequenciesMhz;
-        m80211mcMinRangingIntervalMillis = builder.m80211mcMinRangingIntervalMillis;
-        m80211azNtbMinRangingIntervalMillis = builder.m80211azNtbMinRangingIntervalMillis;
+        mSupportedDiscoveryChannelFrequenciesMhz =
+                builder.mSupportedDiscoveryChannelFrequenciesMhz;
+        m80211mcMinRangingIntervalMillis =
+                builder.m80211mcMinRangingIntervalMillis;
+        m80211azNtbMinRangingIntervalMillis =
+                builder.m80211azNtbMinRangingIntervalMillis;
     }
 
     private WifiPdRangingCapabilities(Parcel in) {
-        mSupportedPasnModes = new ArrayList<>();
-        in.readList(mSupportedPasnModes, Integer.class.getClassLoader(), Integer.class);
+        List<Integer> supportedPasnModes = new ArrayList<>();
+        in.readList(
+                supportedPasnModes,
+                Integer.class.getClassLoader(),
+                Integer.class);
+        mSupportedPasnModes =
+                supportedPasnModes.stream().distinct().sorted().toList();
         mProximityDetectionMacAddress = in.readParcelable(
                 MacAddress.class.getClassLoader(), MacAddress.class);
         mIs80211mcSupported = in.readBoolean();
         mIs80211azNtbSupported = in.readBoolean();
         mMaxChannelWidth = in.readInt();
         mMaxPreamble = in.readInt();
-        mSupportedDiscoveryChannelFrequenciesMhz = new ArrayList<>();
-        in.readList(mSupportedDiscoveryChannelFrequenciesMhz, Integer.class.getClassLoader(),
+        List<Integer> supportedDiscoveryChannelFrequenciesMhz = new ArrayList<>();
+        in.readList(
+                supportedDiscoveryChannelFrequenciesMhz,
+                Integer.class.getClassLoader(),
                 Integer.class);
+        mSupportedDiscoveryChannelFrequenciesMhz =
+                supportedDiscoveryChannelFrequenciesMhz.stream().distinct().sorted().toList();
         m80211mcMinRangingIntervalMillis = in.readInt();
         m80211azNtbMinRangingIntervalMillis = in.readInt();
     }
@@ -269,11 +281,14 @@ public final class WifiPdRangingCapabilities
          *
          * @param supportedPasnModes a set of supported {@link PasnMode}.
          * @return the builder to facilitate chaining.
+         * @throws NullPointerException if supportedPasnModes is null.
          */
         @NonNull
         public Builder setSupportedPasnModes(
                 @NonNull @PasnMode Set<Integer> supportedPasnModes) {
-            mSupportedPasnModes = new ArrayList<>(supportedPasnModes);
+            Objects.requireNonNull(supportedPasnModes);
+            this.mSupportedPasnModes =
+                    supportedPasnModes.stream().sorted().toList();
             return this;
         }
 
@@ -348,11 +363,15 @@ public final class WifiPdRangingCapabilities
          *
          * @param supportedDiscoveryChannels a set of supported discovery channels.
          * @return the builder to facilitate chaining.
+         * @throws NullPointerException if supportedDiscoveryChannels is null.
          */
         @NonNull
         public Builder setSupportedDiscoveryChannelFrequenciesMhz(
-                @IntRange(from = 2400, to = 7125) Set<Integer> supportedDiscoveryChannels) {
-            mSupportedDiscoveryChannelFrequenciesMhz = new ArrayList<>(supportedDiscoveryChannels);
+                @IntRange(from = 2400, to = 7125)
+                        Set<Integer> supportedDiscoveryChannels) {
+            Objects.requireNonNull(supportedDiscoveryChannels);
+            this.mSupportedDiscoveryChannelFrequenciesMhz =
+                    supportedDiscoveryChannels.stream().sorted().toList();
             return this;
         }
 
@@ -407,5 +426,38 @@ public final class WifiPdRangingCapabilities
                 ", m80211mcMinRangingIntervalMillis=" + m80211mcMinRangingIntervalMillis +
                 ", m80211azNtbMinRangingIntervalMillis=" + m80211azNtbMinRangingIntervalMillis +
                 '}';
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof WifiPdRangingCapabilities that)) return false;
+        return mIs80211mcSupported == that.mIs80211mcSupported
+                && mIs80211azNtbSupported == that.mIs80211azNtbSupported
+                && mMaxChannelWidth == that.mMaxChannelWidth
+                && mMaxPreamble == that.mMaxPreamble
+                && m80211mcMinRangingIntervalMillis == that.m80211mcMinRangingIntervalMillis
+                && m80211azNtbMinRangingIntervalMillis == that.m80211azNtbMinRangingIntervalMillis
+                && Objects.equals(mSupportedPasnModes, that.mSupportedPasnModes)
+                && Objects.equals(
+                        mProximityDetectionMacAddress,
+                        that.mProximityDetectionMacAddress)
+                && Objects.equals(
+                        mSupportedDiscoveryChannelFrequenciesMhz,
+                        that.mSupportedDiscoveryChannelFrequenciesMhz);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(
+                mIs80211mcSupported,
+                mIs80211azNtbSupported,
+                mMaxChannelWidth,
+                mMaxPreamble,
+                m80211mcMinRangingIntervalMillis,
+                m80211azNtbMinRangingIntervalMillis,
+                mSupportedPasnModes,
+                mProximityDetectionMacAddress,
+                mSupportedDiscoveryChannelFrequenciesMhz);
     }
 }
