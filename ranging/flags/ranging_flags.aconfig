@@ -55,3 +55,11 @@ flag {
     description: "This flags controls Fused Location Provider ranging technology integration"
     bug: "514772985"
 }
+
+flag {
+    name: "ranging_stack_updates_27_q_2"
+    is_exported: true
+    namespace: "uwb"
+    description: "This flags controls updates to ranging stack for 27Q2"
+    bug: "540925309"
+}

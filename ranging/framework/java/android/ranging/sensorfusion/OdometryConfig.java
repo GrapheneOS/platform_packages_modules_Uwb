@@ -32,7 +32,7 @@ import java.util.Objects;
  * A configuration for odometry polling requested by a {@link SensorFusionService} to the ranging
  * stack
  */
-@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
 public final class OdometryConfig implements Parcelable {
 
     private final int mPollingRateHz;

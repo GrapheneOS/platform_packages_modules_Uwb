@@ -184,7 +184,9 @@ public class Utils {
             Log.i(TAG, "onReceive: " + intent.getAction());
             if (intent.getAction().equals(BluetoothDevice.ACTION_BOND_STATE_CHANGED)) {
                 int bondState = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, 0);
-                BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                BluetoothDevice device =
+                        intent.getParcelableExtra(
+                                BluetoothDevice.EXTRA_DEVICE, BluetoothDevice.class);
                 Log.i(TAG, "onReceive: bondState=" + bondState);
                 if (device.equals(mRemoteAddress)
                         && bondState == mWaitForBondState

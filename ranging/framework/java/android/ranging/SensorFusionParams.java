@@ -78,7 +78,7 @@ public final class SensorFusionParams implements Parcelable {
      *
      * @return the required capabilities, or {@code null} if not specified.
      */
-    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
     @Nullable
     public Capabilities getSensorFusionEnabledWithCapabilities() {
         return mSensorFusionEnabledWithCapabilities;
@@ -89,7 +89,7 @@ public final class SensorFusionParams implements Parcelable {
      *
      * @return the service name, or {@code null} if not specified.
      */
-    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
     @SystemApi
     @Nullable
     public ComponentName getSensorFusionEnabledByServiceName() {
@@ -101,7 +101,7 @@ public final class SensorFusionParams implements Parcelable {
      *
      * @return the {@link OdometryProvider}, or {@code null} if not specified.
      */
-    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
     @Nullable
     public OdometryProvider getOdometryProvider() {
         return mOdometryProvider;
@@ -190,7 +190,7 @@ public final class SensorFusionParams implements Parcelable {
          * @param capabilities required
          * @return this builder
          */
-        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
         @NonNull
         public Builder setSensorFusionEnabledWithCapabilities(@Nullable Capabilities capabilities) {
             mSensorFusionEnabledWithCapabilities = capabilities;
@@ -220,7 +220,7 @@ public final class SensorFusionParams implements Parcelable {
          * @param serviceName of the service to use.
          * @return this builder
          */
-        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
         @SystemApi
         @NonNull
         public Builder setSensorFusionEnabledByServiceName(@Nullable ComponentName serviceName) {
@@ -234,7 +234,7 @@ public final class SensorFusionParams implements Parcelable {
          * @param odometryProvider the {@link OdometryProvider}.
          * @return this Builder instance.
          */
-        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+        @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
         @NonNull
         public Builder setOdometryProvider(@Nullable OdometryProvider odometryProvider) {
             mOdometryProvider = odometryProvider;
@@ -279,7 +279,7 @@ public final class SensorFusionParams implements Parcelable {
     }
 
     /** Sensor fusion algorithm capabilities required for a particular use-case. */
-    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
     public static final class Capabilities implements Parcelable {
         private final boolean mPeerMotionSupported;
         private final Set<Integer> mAoaEstimationSupportedTechnologies;

@@ -31,7 +31,7 @@ import com.android.ranging.flags.Flags;
  *
  * <p>For now, only ARCore-based odometry is supported.
  */
-@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
 public interface OdometryProvider {
 
     /** Callback on which the ranging stack will receive odometry from the client. */

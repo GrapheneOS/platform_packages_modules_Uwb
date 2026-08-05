@@ -34,7 +34,7 @@ import java.lang.annotation.Target;
 import java.util.Objects;
 
 /** Odometry provided to an advanced sensor fusion algorithm. */
-@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+@FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_27_Q_2)
 public final class Odometry implements Parcelable {
 
     /** The odometry provider is functioning normally and providing valid poses. */
