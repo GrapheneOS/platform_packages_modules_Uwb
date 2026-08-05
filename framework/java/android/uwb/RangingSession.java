@@ -195,10 +195,8 @@ public final class RangingSession implements AutoCloseable {
          */
         int REASON_SYSTEM_REGULATION = 15;
 
-        /**
-         * Indicates session was stopped due to inband signal.
-         */
-        @FlaggedApi("com.android.uwb.flags.reason_inband_session_stop")
+        /** Indicates session was stopped due to inband signal. */
+        @FlaggedApi(Flags.FLAG_REASON_INBAND_SESSION_STOP)
         int REASON_INBAND_SESSION_STOP = 16;
 
         @Hide
@@ -479,7 +477,7 @@ public final class RangingSession implements AutoCloseable {
          *
          * @param parameters protocol specific parameters for set data transfer phase config success
          */
-        @FlaggedApi("com.android.uwb.flags.data_transfer_phase_config")
+        @FlaggedApi(Flags.FLAG_DATA_TRANSFER_PHASE_CONFIG)
         default void onDataTransferPhaseConfigured(@NonNull PersistableBundle parameters) {}
 
         /**
@@ -487,9 +485,9 @@ public final class RangingSession implements AutoCloseable {
          *
          * @param parameters protocol specific parameters for set data transfer phase config failure
          */
-        @FlaggedApi("com.android.uwb.flags.data_transfer_phase_config")
-        default void onDataTransferPhaseConfigFailed(@Reason int reason,
-                @NonNull PersistableBundle parameters) {}
+        @FlaggedApi(Flags.FLAG_DATA_TRANSFER_PHASE_CONFIG)
+        default void onDataTransferPhaseConfigFailed(
+                @Reason int reason, @NonNull PersistableBundle parameters) {}
 
         /**
          * Called when the controller dynamically updates the device role of a controlee during a
@@ -537,35 +535,32 @@ public final class RangingSession implements AutoCloseable {
          *
          * @param parameters protocol specific parameters sent for HUS session configuration
          */
-        @FlaggedApi("com.android.uwb.flags.hybrid_session_support")
-        default void onHybridSessionControllerConfigured(
-                @NonNull PersistableBundle parameters) {}
+        @FlaggedApi(Flags.FLAG_HYBRID_SESSION_SUPPORT)
+        default void onHybridSessionControllerConfigured(@NonNull PersistableBundle parameters) {}
 
         /**
          * Invoked when hybrid session controller configuration fails.
          *
          * @param parameters protocol specific parameters for configuration failure
          */
-        @FlaggedApi("com.android.uwb.flags.hybrid_session_support")
+        @FlaggedApi(Flags.FLAG_HYBRID_SESSION_SUPPORT)
         default void onHybridSessionControllerConfigurationFailed(
-                @RangingChangeReason int reason, @NonNull PersistableBundle parameters) {
-        }
+                @RangingChangeReason int reason, @NonNull PersistableBundle parameters) {}
 
         /**
          * Invoked when hybrid session controlee is successfully configured.
          *
          * @param parameters protocol specific parameters sent for HUS session configuration
          */
-        @FlaggedApi("com.android.uwb.flags.hybrid_session_support")
-        default void onHybridSessionControleeConfigured(
-                @NonNull PersistableBundle parameters) {}
+        @FlaggedApi(Flags.FLAG_HYBRID_SESSION_SUPPORT)
+        default void onHybridSessionControleeConfigured(@NonNull PersistableBundle parameters) {}
 
         /**
-         *Invoked when hybrid session controlee configuration fails.
+         * Invoked when hybrid session controlee configuration fails.
          *
          * @param parameters protocol specific parameters for configuration failure
          */
-        @FlaggedApi("com.android.uwb.flags.hybrid_session_support")
+        @FlaggedApi(Flags.FLAG_HYBRID_SESSION_SUPPORT)
         default void onHybridSessionControleeConfigurationFailed(
                 @RangingChangeReason int reason, @NonNull PersistableBundle parameters) {}
 
@@ -978,20 +973,19 @@ public final class RangingSession implements AutoCloseable {
 
     /**
      * Set data transfer phase configuration during ranging as well as dedicated data transfer.
+     *
      * <p>This is only functional on a FIRA 2.0 compliant device.
      *
-     * <p>On successfully sending the data transfer phase config,
-     * {@link RangingSession.Callback#onDataTransferPhaseConfigured(PersistableBundle)} is
-     * invoked.
+     * <p>On successfully sending the data transfer phase config, {@link
+     * RangingSession.Callback#onDataTransferPhaseConfigured(PersistableBundle)} is invoked.
      *
-     * <p>On failure to send the data transfer phase config,
-     * {@link RangingSession.Callback#onDataTransferPhaseConfigFailed(PersistableBundle)} is
-     * invoked.
+     * <p>On failure to send the data transfer phase config, {@link
+     * RangingSession.Callback#onDataTransferPhaseConfigFailed(PersistableBundle)} is invoked.
      *
      * @param params Protocol specific data transfer phase configuration parameters
      */
     @RequiresPermission(Manifest.permission.UWB_PRIVILEGED)
-    @FlaggedApi("com.android.uwb.flags.data_transfer_phase_config")
+    @FlaggedApi(Flags.FLAG_DATA_TRANSFER_PHASE_CONFIG)
     public void setDataTransferPhaseConfig(@NonNull PersistableBundle params) {
         if (!isOpen()) {
             throw new IllegalStateException();
@@ -1077,19 +1071,18 @@ public final class RangingSession implements AutoCloseable {
     /**
      * Sets the Hybrid UWB Session Controller Configuration.
      *
-     * <p>On successfully setting the hybrid controller configuration,
-     * {@link RangingSession.Callback#onHybridSessionControllerConfigured(PersistableBundle)}
-     * is invoked.
+     * <p>On successfully setting the hybrid controller configuration, {@link
+     * RangingSession.Callback#onHybridSessionControllerConfigured(PersistableBundle)} is invoked.
      *
-     * <p>On failing to set the hybrid controller configuration,
-     * {@link RangingSession.Callback#onHybridSessionControllerConfigurationFailed(int,
-     * PersistableBundle)} is invoked.
+     * <p>On failing to set the hybrid controller configuration, {@link
+     * RangingSession.Callback#onHybridSessionControllerConfigurationFailed(int, PersistableBundle)}
+     * is invoked.
      *
      * @param params protocol specific parameters to configure the hybrid session controller
      * @throws RemoteException if a remote error occurred
      */
     @RequiresPermission(Manifest.permission.UWB_PRIVILEGED)
-    @FlaggedApi("com.android.uwb.flags.hybrid_session_support")
+    @FlaggedApi(Flags.FLAG_HYBRID_SESSION_SUPPORT)
     public void setHybridSessionControllerConfiguration(@NonNull PersistableBundle params) {
         if (!isOpen()) {
             throw new IllegalStateException("Ranging session is not open");
@@ -1106,19 +1099,18 @@ public final class RangingSession implements AutoCloseable {
     /**
      * Sets the Hybrid UWB Session Controlee Configuration.
      *
-     * <p>On successfully setting the hybrid Controlee configuration,
-     * {@link RangingSession.Callback#onHybridSessionControleeConfigured(PersistableBundle)}
-     * is invoked.
+     * <p>On successfully setting the hybrid Controlee configuration, {@link
+     * RangingSession.Callback#onHybridSessionControleeConfigured(PersistableBundle)} is invoked.
      *
-     * <p>On failing to set the hybrid Controlee configuration,
-     * {@link RangingSession.Callback#onHybridSessionControleeConfigurationFailed(int,
-     * PersistableBundle)} is invoked.
+     * <p>On failing to set the hybrid Controlee configuration, {@link
+     * RangingSession.Callback#onHybridSessionControleeConfigurationFailed(int, PersistableBundle)}
+     * is invoked.
      *
      * @param params protocol specific parameters to configure the hybrid session Controlee
      * @throws RemoteException if a remote error occurred
      */
     @RequiresPermission(Manifest.permission.UWB_PRIVILEGED)
-    @FlaggedApi("com.android.uwb.flags.hybrid_session_support")
+    @FlaggedApi(Flags.FLAG_HYBRID_SESSION_SUPPORT)
     public void setHybridSessionControleeConfiguration(@NonNull PersistableBundle params) {
         if (!isOpen()) {
             throw new IllegalStateException("Ranging session is not open");

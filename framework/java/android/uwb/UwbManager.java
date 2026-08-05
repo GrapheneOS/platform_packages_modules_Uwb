@@ -153,10 +153,10 @@ public final class UwbManager {
 
         /**
          * The state when UWB is enabled by user but the hardware is not enabled since no clients
-         * have requested for it.
-         * Only sent if the device supports {@link #isUwbHwIdleTurnOffEnabled()} feature.
+         * have requested for it. Only sent if the device supports {@link
+         * #isUwbHwIdleTurnOffEnabled()} feature.
          */
-        @FlaggedApi("com.android.uwb.flags.hw_state")
+        @FlaggedApi(Flags.FLAG_HW_STATE)
         int STATE_ENABLED_HW_IDLE = 3;
 
         /**
@@ -646,7 +646,7 @@ public final class UwbManager {
      */
     @NonNull
     @RequiresPermission(permission.UWB_PRIVILEGED)
-    @FlaggedApi("com.android.uwb.flags.query_timestamp_micros")
+    @FlaggedApi(Flags.FLAG_QUERY_TIMESTAMP_MICROS)
     public long queryUwbsTimestampMicros() {
         try {
             return mUwbAdapter.queryUwbsTimestampMicros();
@@ -852,19 +852,16 @@ public final class UwbManager {
      * This feature is only turned on non-phone form factor devices which needs to keep the UWB
      * hardware turned to avoid battery drain.
      *
-     * <p>
-     * If the device supports automatically turning off UWB hardware, the state of UWB hardware
+     * <p>If the device supports automatically turning off UWB hardware, the state of UWB hardware
      * is controlled by:
-     * <li> UWB user toggle state or Airplane mode state, AND </li>
-     * <li> Whether any clients are actively enabling UWB </li>
-     * </p>
+     * <li>UWB user toggle state or Airplane mode state, AND
+     * <li>Whether any clients are actively enabling UWB
      *
      * @return true if enabled, false otherwise.
-     *
      * @see #isUwbHwEnableRequested()
      * @see #requestUwbHwEnable(boolean)
      */
-    @FlaggedApi("com.android.uwb.flags.hw_state")
+    @FlaggedApi(Flags.FLAG_HW_STATE)
     @RequiresPermission(permission.UWB_PRIVILEGED)
     public boolean isUwbHwIdleTurnOffEnabled() {
         try {
@@ -875,23 +872,20 @@ public final class UwbManager {
     }
 
     /**
-     * Whether this client has requested for UWB hardware to be enabled or disabled.
-     * Only supported on devices which supports hw idle turn off (indicated by
-     * {@link #isUwbHwIdleTurnOffEnabled()})
+     * Whether this client has requested for UWB hardware to be enabled or disabled. Only supported
+     * on devices which supports hw idle turn off (indicated by {@link
+     * #isUwbHwIdleTurnOffEnabled()})
      *
-     * <p>
-     * This does not indicate the global state of UWB, this only indicates whether this app
+     * <p>This does not indicate the global state of UWB, this only indicates whether this app
      * (identified by {@link Context#getAttributionSource()}) has requested for UWB hardware to be
      * enabled or disabled.
-     * </p>
      *
      * @return true if enabled, false otherwise.
      * @throws IllegalStateException if the device does not support this feature
-     *
      * @see #isUwbHwIdleTurnOffEnabled()
      * @see #requestUwbHwEnable(boolean)
      */
-    @FlaggedApi("com.android.uwb.flags.hw_state")
+    @FlaggedApi(Flags.FLAG_HW_STATE)
     @RequiresPermission(permission.UWB_PRIVILEGED)
     public boolean isUwbHwEnableRequested() {
         try {
@@ -902,25 +896,20 @@ public final class UwbManager {
     }
 
     /**
-     * This client has requested for UWB hardware to be enabled or disabled.
-     * Only supported on devices which supports hw idle turn off (indicated by
-     * {@link #isUwbHwIdleTurnOffEnabled()})
+     * This client has requested for UWB hardware to be enabled or disabled. Only supported on
+     * devices which supports hw idle turn off (indicated by {@link #isUwbHwIdleTurnOffEnabled()})
      *
-     * <p>
-     * This does not indicate the global state of UWB, this only indicates whether this app
+     * <p>This does not indicate the global state of UWB, this only indicates whether this app
      * (identified by {@link Context#getAttributionSource()}) has requested for UWB hardware to be
-     * enabled or disabled.
-     * If UWB is enabled by the user and has at least 1 privileged client requesting UWB toggle on,
-     * then UWB hardware is enabled, else the UWB hardware is disabled.
-     * </p>
+     * enabled or disabled. If UWB is enabled by the user and has at least 1 privileged client
+     * requesting UWB toggle on, then UWB hardware is enabled, else the UWB hardware is disabled.
      *
      * @param enabled value representing intent to disable or enable UWB.
      * @throws IllegalStateException if the device does not support this feature
-     *
      * @see #isUwbHwIdleTurnOffEnabled()
      * @see #isUwbHwEnableRequested() ()
      */
-    @FlaggedApi("com.android.uwb.flags.hw_state")
+    @FlaggedApi(Flags.FLAG_HW_STATE)
     @RequiresPermission(permission.UWB_PRIVILEGED)
     public void requestUwbHwEnabled(boolean enabled) {
         try {
