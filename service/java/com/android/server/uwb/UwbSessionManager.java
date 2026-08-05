@@ -2540,8 +2540,19 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
                 Log.i(TAG, "Failed to initialize session - status : " + status);
                 mSessionNotificationManager.onRangingOpenFailed(uwbSession, status);
                 uwbSession.setOperationType(SESSION_ON_DEINIT);
-                mNativeUwbManager.deInitSession(uwbSession.getSessionId(), uwbSession.getChipId());
+
+                // UNCONDITIONALLY remove session from mSessionTable FIRST,
+                // so subsequent iterations do NOT hit "Duplicated session"
+                // if NativeUwbManager.deInitSession deadlocks or hangs!
                 removeSession(uwbSession);
+
+                try {
+                    mNativeUwbManager.deInitSession(
+                            uwbSession.getSessionId(),
+                            uwbSession.getChipId());
+                } catch (Exception e) {
+                    Log.e(TAG, "Exception during deInitSession on open failure", e);
+                }
             }
             Log.i(TAG, "sessionInit() : finish - sessionId : " + uwbSession.getSessionId());
             Trace.endSection();
