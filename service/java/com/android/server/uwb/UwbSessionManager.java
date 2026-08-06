@@ -1266,6 +1266,9 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
                 .filter(uwbSession -> uwbSession.getAttributionSource().equals(attributionSource))
                 .collect(Collectors.toList());
         for (UwbSession session : sessionsToClose) {
+            if (session.getSessionState() == UwbUciConstants.UWB_SESSION_STATE_ACTIVE) {
+                stopRanging(session.getSessionHandle());
+            }
             deInitSession(session.getSessionHandle());
         }
     }

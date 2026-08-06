@@ -639,18 +639,21 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
         Log.i(TAG, "Channel usage status updated: " + getChannelUsageState()
                 + ", previous: " + mLastChannelUsageList);
         mLastChannelUsageList = getChannelUsageState();
+        List<IChannelUsageCallback> callbacksToNotify = new ArrayList<>();
         synchronized (mChannelUsageCbList) {
             if (mChannelUsageCbList.getRegisteredCallbackCount() > 0) {
                 final int count = mChannelUsageCbList.beginBroadcast();
                 for (int i = 0; i < count; i++) {
-                    try {
-                        mChannelUsageCbList.getBroadcastItem(i)
-                                .onChannelUsageUpdated(mLastChannelUsageList);
-                    } catch (RemoteException e) {
-                        Log.e(TAG, "onChannelUsageUpdated failed");
-                    }
+                    callbacksToNotify.add(mChannelUsageCbList.getBroadcastItem(i));
                 }
                 mChannelUsageCbList.finishBroadcast();
+            }
+        }
+        for (IChannelUsageCallback callback : callbacksToNotify) {
+            try {
+                callback.onChannelUsageUpdated(mLastChannelUsageList);
+            } catch (RemoteException e) {
+                Log.e(TAG, "onChannelUsageUpdated failed");
             }
         }
     }
@@ -1419,6 +1422,8 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
                     mUwbWakeLock.acquire();
                 }
                 mSessionManager.deInitAllSession();
+                mChannelSessionCounter.replaceAll((k, v) -> 0);
+                updateChannelStateIfNeeded();
                 if (!mNativeUwbManager.doDeinitialize()) {
                     Log.w(TAG, "Error disabling UWB");
                     mUwbMetrics.logUwbStateChangeEvent(false, false, false);
