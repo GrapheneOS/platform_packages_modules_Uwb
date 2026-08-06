@@ -2638,6 +2638,10 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     event = self.initiator.verify_timesync_callback_received("onTimesyncEvent", timeout=5)
     self.initiator.log.info("Received first timesync event: %s" % event.data)
 
+    # 500ms delay provides a safe buffer for initial LL control procedures
+    # to complete while keeping the test fast.
+    time.sleep(0.5)
+
     self.responder.log.info("Responder setting preferred PHY...")
     # PHY_LE_2M = 2, PHY_OPTION_NO_PREFERRED = 0
     self.responder.ad.bluetooth.serverSetPreferredPhy(2, 2, 0)
