@@ -103,6 +103,7 @@ class DlTdoaMeasurementTests(RangingBaseTest):
   def setup_class(self):
     super().setup_class()
     self.tag = RangingDecorator(self.android_devices[0])
+    utils.set_location_service(self.tag.ad, new_state=True)
 
     utils.set_airplane_mode(self.tag.ad, state=False)
     time.sleep(1)
@@ -124,10 +125,6 @@ class DlTdoaMeasurementTests(RangingBaseTest):
       utils.set_snippet_foreground_state(self.tag.ad, isForeground=True)
     utils.set_screen_state(self.tag.ad, on=True)
 
-    # ACCESS_FINE_LOCATION permission and location service are required for
-    # DL-TDoA ranging to work.
-    utils.set_location_service(self.tag.ad, new_state=True)
-
   def teardown_test(self):
     super().teardown_test()
     mobly_utils.concurrent_exec(
@@ -141,7 +138,7 @@ class DlTdoaMeasurementTests(RangingBaseTest):
         raise_on_exception=True,
     )
 
-    utils.set_location_service(self.tag.ad, new_state=False)
+    # utils.set_location_service(self.tag.ad, new_state=False)
 
   def _validate_dl_tdoa_event_data(self, event_data: dict[str, typing.Any]):
     """Validates the DL-TDoA event data."""

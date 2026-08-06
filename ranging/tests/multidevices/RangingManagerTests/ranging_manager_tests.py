@@ -111,6 +111,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     self.initiator, self.responder = self.devices
 
     for device in self.devices:
+      utils.set_location_service(device.ad, True)
       utils.set_airplane_mode(device.ad, state=False)
       time.sleep(1)
       if device.is_ranging_technology_supported(RangingTechnology.UWB):
