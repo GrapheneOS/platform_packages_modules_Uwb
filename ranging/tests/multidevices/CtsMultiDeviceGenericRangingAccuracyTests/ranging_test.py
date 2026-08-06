@@ -74,6 +74,8 @@ class CtsMultiDeviceGenericRangingAccuracyTests(
         ranging_utils.log_uwb_distance_within_tolerance.
     """
     technology = ranging_params.RangingTechnology.UWB
+    self.initiator.mbs.utilityDropShellPermission()
+    self.responder.mbs.utilityDropShellPermission()
     ranging_utils.skip_if_any_device_is_wear([self.initiator, self.responder])
     ranging_utils.skip_if_technology_not_supported(
         [self.initiator, self.responder], technology
@@ -251,6 +253,8 @@ class CtsMultiDeviceGenericRangingAccuracyTests(
     """
 
     technology = ranging_params.RangingTechnology.WIFI_RTT
+    self.initiator.mbs.utilityDropShellPermission()
+    self.responder.mbs.utilityDropShellPermission()
     ranging_utils.skip_if_any_device_is_wear([self.initiator, self.responder])
     ranging_utils.skip_if_technology_not_supported(
         [self.initiator, self.responder], technology
@@ -343,6 +347,8 @@ class CtsMultiDeviceGenericRangingAccuracyTests(
       """
 
       technology = ranging_params.RangingTechnology.WIFI_PD
+      self.initiator.mbs.utilityDropShellPermission()
+      self.responder.mbs.utilityDropShellPermission()
       ranging_utils.skip_if_any_device_is_wear([self.initiator, self.responder])
       ranging_utils.skip_if_technology_not_supported(
           [self.initiator, self.responder], technology
