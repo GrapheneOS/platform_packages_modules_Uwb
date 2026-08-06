@@ -1076,4 +1076,243 @@ public class DlTdoaRangingParamsTest {
         // Should only contain round 5 from packet 1, round 6 from packet 2 should be filtered out
         assertThat(params.getRangingRoundIndexes()).isEqualTo(new byte[]{(byte) 0x05});
     }
+
+    @Test
+    public void testCreateFromFiraConfigPacket_funWifiExample() {
+        byte[] config = {
+                // WiFi Specific Header: ID (0xDD), Length (38), OUI (0x5A, 0x18, 0xFF)
+                (byte) 0xDD, (byte) 0x26, (byte) 0x5A, (byte) 0x18, (byte) 0xFF,
+                // UWB Config Sub-Element: Type 5, Length 33 (15 + 18)
+                (byte) 0x5F, (byte) 0x12,
+                // Profile ID (0x02), UWB Config ID (0x00)
+                (byte) 0x02, (byte) 0x00,
+                // DEVICE_MAC_ADDRESS (Tag 6, Len 2, Value [0xAC, 0x60])
+                (byte) 0x06, (byte) 0x02, (byte) 0xAC, (byte) 0x60,
+                // INITIATOR_DT_ANCHOR_ROUND_INDEX (Tag 0x52, Len 1, Value 0x02)
+                (byte) 0x52, (byte) 0x01, (byte) 0x02,
+                // VENDOR_ID (Tag 0x27, Len 2, Value [0x08, 0x07])
+                (byte) 0x27, (byte) 0x02, (byte) 0x08, (byte) 0x07,
+                // STATIC_STS_IV (Tag 0x28, Len 6, Value [0x06, 0x05, 0x04, 0x03, 0x02, 0x01])
+                (byte) 0x28, (byte) 0x06, (byte) 0x06, (byte) 0x05,
+                (byte) 0x04, (byte) 0x03, (byte) 0x02, (byte) 0x01,
+                // SESSION_ID (Tag 0x9F, Len 4, Value 0x01234567)
+                (byte) 0x9F, (byte) 0x04, (byte) 0x67, (byte) 0x45, (byte) 0x23, (byte) 0x01,
+                // RANGING_DURATION (Tag 0x09, Len 4, Value 1000)
+                (byte) 0x09, (byte) 0x04, (byte) 0xE8, (byte) 0x03, (byte) 0x00, (byte) 0x00,
+        };
+
+        DlTdoaRangingParams params = DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+
+        assertThat(params).isNotNull();
+        assertThat(params.getSessionId()).isEqualTo(0x01234567);
+        assertThat(params.getDeviceAddress())
+                .isEqualTo(UwbAddress.fromBytes(new byte[]{(byte) 0xAC, (byte) 0x60}));
+        assertThat(params.getSessionKeyInfo())
+                .isEqualTo(new byte[]{
+                        (byte) 0x08, (byte) 0x07, (byte) 0x06, (byte) 0x05,
+                        (byte) 0x04, (byte) 0x03, (byte) 0x02, (byte) 0x01});
+        assertThat(params.getComplexChannel()).isEqualTo(
+                new UwbComplexChannel.Builder()
+                        .setChannel(UwbConstants.DEFAULT_DLTDOA_CHANNEL_9)
+                        .setPreambleIndex(UwbConstants.DEFAULT_DLTDOA_PREAMBLE_INDEX_10)
+                        .build());
+        assertThat(params.getRangingIntervalMillis()).isEqualTo(1000);
+        assertThat(params.getSlotDuration())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SLOT_DURATION_2_MS);
+        assertThat(params.getSlotsPerRangingRound())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SLOTS_PER_RANGING_ROUND_10);
+        assertThat(params.getRangingRoundIndexes()).isEqualTo(new byte[]{(byte) 0x02});
+        assertThat(params.getMeasurementVersion())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_MEASUREMENT_VERSION_1);
+    }
+
+    @Test
+    public void testCreateFromFiraConfigPacket_funBleCpExample() {
+        byte[] config = {
+                // BLE Specific Header: Length 23, Type 0x16 (Service Data), UUID 0xFFF3
+                (byte) 0x17, (byte) 0x16, (byte) 0xF3, (byte) 0xFF,
+                // FiRa Advertisement Fragmentation Indication Sub-Element (with no fragmentation)
+                (byte) 0xF0,
+                // UWB Config Sub-Element: Type 5, Length 17 (15 + 2)
+                (byte) 0x5F, (byte) 0x02,
+                // Profile ID (0x02), UWB Config ID (0x00)
+                (byte) 0x02, (byte) 0x00,
+                // INITIATOR_DT_ANCHOR_ROUND_INDEX (Tag 0x52, Len 1, Value 0x02)
+                (byte) 0x52, (byte) 0x01, (byte) 0x02,
+                // SESSION_ID (Tag 0x9F, Len 4, Value 0x01234567)
+                (byte) 0x9F, (byte) 0x04, (byte) 0x67, (byte) 0x45, (byte) 0x23, (byte) 0x01,
+                // RANGING_DURATION (Tag 0x09, Len 4, Value 512)
+                (byte) 0x09, (byte) 0x04, (byte) 0x00, (byte) 0x02, (byte) 0x00, (byte) 0x00,
+        };
+
+        DlTdoaRangingParams params = DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+
+        assertThat(params).isNotNull();
+        assertThat(params.getSessionId()).isEqualTo(0x01234567);
+        assertThat(params.getDeviceAddress()).isNotEqualTo(UwbConstants.SHORT_BROADCAST_ADDRESS);
+        assertThat(params.getSessionKeyInfo())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SESSION_KEY_INFO);
+        assertThat(params.getComplexChannel()).isEqualTo(
+                new UwbComplexChannel.Builder()
+                        .setChannel(UwbConstants.DEFAULT_DLTDOA_CHANNEL_9)
+                        .setPreambleIndex(UwbConstants.DEFAULT_DLTDOA_PREAMBLE_INDEX_10)
+                        .build());
+        assertThat(params.getRangingIntervalMillis()).isEqualTo(512);
+        assertThat(params.getSlotDuration())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SLOT_DURATION_2_MS);
+        assertThat(params.getSlotsPerRangingRound())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SLOTS_PER_RANGING_ROUND_10);
+        assertThat(params.getRangingRoundIndexes()).isEqualTo(new byte[]{(byte) 0x02});
+        assertThat(params.getMeasurementVersion())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_MEASUREMENT_VERSION_1);
+    }
+
+    @Test
+    public void testCreateFromFiraConfigPacket_funBleCsExample() {
+        byte[] config = {
+                // BLE Specific Header: Length 23, Type 0x16 (Service Data), UUID 0xFFF4
+                (byte) 0x17, (byte) 0x16, (byte) 0xF4, (byte) 0xFF,
+                // FiRa Advertisement Fragmentation Indication Sub-Element (with no fragmentation)
+                (byte) 0xF0,
+                // UWB Config Sub-Element: Type 5, Length 17 (15 + 2)
+                (byte) 0x5F, (byte) 0x02,
+                // Profile ID (0x02), UWB Config ID (0x00)
+                (byte) 0x02, (byte) 0x00,
+                // INITIATOR_DT_ANCHOR_ROUND_INDEX (Tag 0x52, Len 1, Value 0x02)
+                (byte) 0x52, (byte) 0x01, (byte) 0x02,
+                // SESSION_ID (Tag 0x9F, Len 4, Value 0x01234567)
+                (byte) 0x9F, (byte) 0x04, (byte) 0x67, (byte) 0x45, (byte) 0x23, (byte) 0x01,
+                // RANGING_DURATION (Tag 0x09, Len 4, Value 512)
+                (byte) 0x09, (byte) 0x04, (byte) 0x00, (byte) 0x02, (byte) 0x00, (byte) 0x00,
+        };
+
+        DlTdoaRangingParams params = DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+
+        assertThat(params).isNotNull();
+        assertThat(params.getSessionId()).isEqualTo(0x01234567);
+        assertThat(params.getDeviceAddress()).isNotEqualTo(UwbConstants.SHORT_BROADCAST_ADDRESS);
+        assertThat(params.getSessionKeyInfo())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SESSION_KEY_INFO);
+        assertThat(params.getComplexChannel()).isEqualTo(
+                new UwbComplexChannel.Builder()
+                        .setChannel(UwbConstants.DEFAULT_DLTDOA_CHANNEL_9)
+                        .setPreambleIndex(UwbConstants.DEFAULT_DLTDOA_PREAMBLE_INDEX_10)
+                        .build());
+        assertThat(params.getRangingIntervalMillis()).isEqualTo(512);
+        assertThat(params.getSlotDuration())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SLOT_DURATION_2_MS);
+        assertThat(params.getSlotsPerRangingRound())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SLOTS_PER_RANGING_ROUND_10);
+        assertThat(params.getRangingRoundIndexes()).isEqualTo(new byte[]{(byte) 0x02});
+        assertThat(params.getMeasurementVersion())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_MEASUREMENT_VERSION_1);
+    }
+
+    @Test
+    public void testCreateFromFiraConfigPacket_minimalWifiConfigPacket() {
+        byte[] config = {
+                // WiFi Specific Header: ID (0xDD), Length (9), OUI (0x5A, 0x18, 0xFF)
+                (byte) 0xDD, (byte) 0x09, (byte) 0x5A, (byte) 0x18, (byte) 0xFF,
+                // UWB Config Sub-Element: Type 5, Length 5 (0x05)
+                (byte) 0x55,
+                // Profile ID (0x02), UWB Config ID (0x00)
+                (byte) 0x02, (byte) 0x00,
+                // INITIATOR_DT_ANCHOR_ROUND_INDEX (Tag 0x52, Len 1, Value 0x02)
+                (byte) 0x52, (byte) 0x01, (byte) 0x02,
+        };
+
+        DlTdoaRangingParams params = DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+
+        assertThat(params.getSessionId()).isEqualTo(UwbConstants.DEFAULT_DLTDOA_SESSION_ID);
+        assertThat(params.getDeviceAddress()).isNotEqualTo(UwbConstants.SHORT_BROADCAST_ADDRESS);
+        assertThat(params.getSessionKeyInfo())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SESSION_KEY_INFO);
+        assertThat(params.getComplexChannel()).isEqualTo(
+                new UwbComplexChannel.Builder()
+                        .setChannel(UwbConstants.DEFAULT_DLTDOA_CHANNEL_9)
+                        .setPreambleIndex(UwbConstants.DEFAULT_DLTDOA_PREAMBLE_INDEX_10)
+                        .build());
+        assertThat(params.getRangingIntervalMillis())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_RANGING_INTERVAL_250_MS);
+        assertThat(params.getSlotDuration())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SLOT_DURATION_2_MS);
+        assertThat(params.getSlotsPerRangingRound())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SLOTS_PER_RANGING_ROUND_10);
+        assertThat(params.getRangingRoundIndexes())
+                .isEqualTo(new byte[]{(byte) 0x02});
+        assertThat(params.getMeasurementVersion())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_MEASUREMENT_VERSION_1);
+    }
+
+    @Test
+    public void testCreateFromFiraConfigPacket_minimalBleCpConfigPacket() {
+        byte[] config = {
+                // BLE Specific Header: Length 9, Type 0x16 (Service Data), UUID 0xFFF3
+                (byte) 0x09, (byte) 0x16, (byte) 0xF3, (byte) 0xFF,
+                // UWB Config Sub-Element: Type 5, Length 5 (0x05)
+                (byte) 0x55,
+                // Profile ID (0x02), UWB Config ID (0x00)
+                (byte) 0x02, (byte) 0x00,
+                // INITIATOR_DT_ANCHOR_ROUND_INDEX (Tag 0x52, Len 1, Value 0x02)
+                (byte) 0x52, (byte) 0x01, (byte) 0x02,
+        };
+
+        DlTdoaRangingParams params = DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+
+        assertThat(params.getSessionId()).isEqualTo(UwbConstants.DEFAULT_DLTDOA_SESSION_ID);
+        assertThat(params.getDeviceAddress()).isNotEqualTo(UwbConstants.SHORT_BROADCAST_ADDRESS);
+        assertThat(params.getSessionKeyInfo())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SESSION_KEY_INFO);
+        assertThat(params.getComplexChannel()).isEqualTo(
+                new UwbComplexChannel.Builder()
+                        .setChannel(UwbConstants.DEFAULT_DLTDOA_CHANNEL_9)
+                        .setPreambleIndex(UwbConstants.DEFAULT_DLTDOA_PREAMBLE_INDEX_10)
+                        .build());
+        assertThat(params.getRangingIntervalMillis())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_RANGING_INTERVAL_250_MS);
+        assertThat(params.getSlotDuration())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SLOT_DURATION_2_MS);
+        assertThat(params.getSlotsPerRangingRound())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SLOTS_PER_RANGING_ROUND_10);
+        assertThat(params.getRangingRoundIndexes())
+                .isEqualTo(new byte[]{(byte) 0x02});
+        assertThat(params.getMeasurementVersion())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_MEASUREMENT_VERSION_1);
+    }
+
+    @Test
+    public void testCreateFromFiraConfigPacket_minimalBleCsConfigPacket() {
+        byte[] config = {
+                // BLE Specific Header: Length 9, Type 0x16 (Service Data), UUID 0xFFF4
+                (byte) 0x09, (byte) 0x16, (byte) 0xF4, (byte) 0xFF,
+                // UWB Config Sub-Element: Type 5, Length 5 (0x05)
+                (byte) 0x55,
+                // Profile ID (0x02), UWB Config ID (0x00)
+                (byte) 0x02, (byte) 0x00,
+                // INITIATOR_DT_ANCHOR_ROUND_INDEX (Tag 0x52, Len 1, Value 0x02)
+                (byte) 0x52, (byte) 0x01, (byte) 0x02,
+        };
+
+        DlTdoaRangingParams params = DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+
+        assertThat(params.getSessionId()).isEqualTo(UwbConstants.DEFAULT_DLTDOA_SESSION_ID);
+        assertThat(params.getDeviceAddress()).isNotEqualTo(UwbConstants.SHORT_BROADCAST_ADDRESS);
+        assertThat(params.getSessionKeyInfo())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SESSION_KEY_INFO);
+        assertThat(params.getComplexChannel()).isEqualTo(
+                new UwbComplexChannel.Builder()
+                        .setChannel(UwbConstants.DEFAULT_DLTDOA_CHANNEL_9)
+                        .setPreambleIndex(UwbConstants.DEFAULT_DLTDOA_PREAMBLE_INDEX_10)
+                        .build());
+        assertThat(params.getRangingIntervalMillis())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_RANGING_INTERVAL_250_MS);
+        assertThat(params.getSlotDuration())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SLOT_DURATION_2_MS);
+        assertThat(params.getSlotsPerRangingRound())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_SLOTS_PER_RANGING_ROUND_10);
+        assertThat(params.getRangingRoundIndexes())
+                .isEqualTo(new byte[]{(byte) 0x02});
+        assertThat(params.getMeasurementVersion())
+                .isEqualTo(UwbConstants.DEFAULT_DLTDOA_MEASUREMENT_VERSION_1);
+    }
 }

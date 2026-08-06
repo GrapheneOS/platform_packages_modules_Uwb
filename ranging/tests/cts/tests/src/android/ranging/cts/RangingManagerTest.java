@@ -40,6 +40,7 @@ import static android.ranging.uwb.UwbRangingParams.CONFIG_UNICAST_DS_TWR;
 import static android.ranging.uwb.UwbRangingParams.DURATION_2_MS;
 import static android.ranging.wifi.pd.WifiPdRangingCapabilities.AUTHENTICATED_PASN_MODE;
 import static android.uwb.UwbManager.AdapterStateCallback.STATE_ENABLED_INACTIVE;
+import static android.uwb.UwbManager.AdapterStateCallback.STATE_DISABLED;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
@@ -1070,7 +1071,7 @@ public class RangingManagerTest {
         private CountDownLatch mOnPeerAdded = new CountDownLatch(1);
         public int mClosedReason = -1;
         private CountDownLatch mOnPeerRemoved = new CountDownLatch(1);
-        private CountDownLatch mOnOpenFailed = new CountDownLatch(1);
+        private final CountDownLatch mOnOpenFailedCalled = new CountDownLatch(1);
         private CountDownLatch mOnDlTdoaResultsCalled = new CountDownLatch(1);
         private CountDownLatch mOnDlTdoaRrIndexesUpdated = new CountDownLatch(1);
         private CountDownLatch mOnResultsCalled = new CountDownLatch(1);
@@ -1104,7 +1105,7 @@ public class RangingManagerTest {
 
         @Override
         public void onOpenFailed(int reason) {
-            mOnOpenFailed.countDown();
+            mOnOpenFailedCalled.countDown();
         }
 
         @Override
@@ -2566,6 +2567,173 @@ public class RangingManagerTest {
         assertThat(params.getSessionId()).isEqualTo(expectedSessionId);
         assertThat(params.getRangingRoundIndexes()).isEqualTo(expectedRangingRoundIndexes);
         assertThat(params.getMeasurementVersion()).isEqualTo(expectedMeasurementVersion);
+    }
+
+    private RangingPreference createDtTagRangingPreference(DlTdoaRangingParams params) {
+        RangingDevice rangingDevice = new RangingDevice.Builder().build();
+        RawRangingDevice rawTagDevice = new RawRangingDevice.Builder()
+                .setRangingDevice(rangingDevice)
+                .setDlTdoaRangingParams(params)
+                .build();
+        RawDtTagRangingConfig dtTagConfig = new RawDtTagRangingConfig.Builder(rawTagDevice)
+                .build();
+        return new RangingPreference.Builder(
+                DEVICE_ROLE_DT_TAG, dtTagConfig)
+                .setSessionConfig(new SessionConfig.Builder()
+                        .build())
+                .build();
+    }
+
+    @Test
+    @CddTest(requirements = {"7.3.13/C-1-1,C-1-2"})
+    @RequiresFlagsEnabled(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public void testDlTdoaDtTagRangingSession_minimalWifiConfigPacket() throws Exception {
+        checkUwbDlTDoaSupport();
+        assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB));
+        enableUwb();
+
+        CapabilitiesCallback capabilitiesCallback = new CapabilitiesCallback(new CountDownLatch(1));
+        mRangingManager.registerCapabilitiesCallback(Executors.newSingleThreadExecutor(),
+                capabilitiesCallback);
+        assertThat(capabilitiesCallback.mCountDownLatch.await(2, TimeUnit.SECONDS)).isTrue();
+        RangingCapabilities rangingCapabilities = capabilitiesCallback.mRangingCapabilities;
+        assertThat(rangingCapabilities).isNotNull();
+        UwbRangingCapabilities uwbCapabilities = rangingCapabilities.getUwbCapabilities();
+        assertThat(uwbCapabilities).isNotNull();
+        assumeTrue(uwbCapabilities.isDlTdoaSupported());
+
+        UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+
+        RangingSessionCallback callback = new RangingSessionCallback();
+
+        Executor executor = Executors.newSingleThreadExecutor();
+        RangingSession rangingSession = mRangingManager.createRangingSession(executor, callback);
+        assertThat(rangingSession).isNotNull();
+
+        byte[] config = {
+            // WiFi Specific Header
+            (byte) 0xDD, (byte) 0x09, (byte) 0x5A, (byte) 0x18, (byte) 0xFF,
+            // FiRa Specific Sub-Element Type and Length (without Extension)
+            (byte) 0x55,
+            // UWB Configuration Sub-Element Profile ID and UWB Config ID
+            (byte) 0x02, (byte) 0x00,
+            // Tag-Length-Value for INITIATOR_DT_ANCHOR_ROUND_INDEX
+            (byte) 0x52, (byte) 0x01, (byte) 0x02,
+        };
+        DlTdoaRangingParams dlTdoaParams =
+                DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+        RangingPreference preference = createDtTagRangingPreference(dlTdoaParams);
+
+        Log.i(TAG, "Starting DL-TDOA ranging session with preference: " + preference);
+        rangingSession.start(preference);
+        assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
+
+        Log.i(TAG, "Mocking a DL-TDOA measurement callback.");
+        executor.execute(() -> {
+            RangingDevice anchor = new RangingDevice.Builder().build();
+            // measurement should not be null in the real case, but since there is no public
+            // builder or any constructor of it, we simply ignore the values in this test.
+            callback.onDlTdoaResults(anchor, null);
+        });
+        Log.i(TAG, "Waiting for a DL-TDOA measurement callback.");
+        assertThat(callback.mOnDlTdoaResultsCalled.await(2, TimeUnit.SECONDS)).isTrue();
+
+        Log.i(TAG, "Starting another DL-TDOA ranging session with the same default session id");
+        DlTdoaRangingParams dlTdoaParams2 =
+                DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+        RangingPreference preference2 = createDtTagRangingPreference(dlTdoaParams2);
+        Executor executor2 = Executors.newSingleThreadExecutor();
+        RangingSessionCallback callback2 = new RangingSessionCallback();
+        RangingSession rangingSession2 = mRangingManager.createRangingSession(executor2, callback2);
+        assertThat(rangingSession2).isNotNull();
+        rangingSession2.start(preference2);
+        assertThat(callback2.mOnOpenFailedCalled.await(4, TimeUnit.SECONDS)).isTrue();
+        rangingSession2.close();
+
+        Log.i(TAG, "DL-TDOA ranging session opened. Closing.");
+        rangingSession.close();
+        assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
+        Log.i(TAG, "DL-TDOA ranging session closed.");
+
+        uiAutomation.dropShellPermissionIdentity();
+    }
+
+    @Test
+    @CddTest(requirements = {"7.3.13/C-1-1,C-1-2"})
+    @RequiresFlagsEnabled(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    public void testDlTdoaDtTagRangingSession_minimalBleCpConfigPacket() throws Exception {
+        checkUwbDlTDoaSupport();
+        assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB));
+        enableUwb();
+
+        CapabilitiesCallback capabilitiesCallback = new CapabilitiesCallback(new CountDownLatch(1));
+        mRangingManager.registerCapabilitiesCallback(Executors.newSingleThreadExecutor(),
+                capabilitiesCallback);
+        assertThat(capabilitiesCallback.mCountDownLatch.await(2, TimeUnit.SECONDS)).isTrue();
+        RangingCapabilities rangingCapabilities = capabilitiesCallback.mRangingCapabilities;
+        assertThat(rangingCapabilities).isNotNull();
+        UwbRangingCapabilities uwbCapabilities = rangingCapabilities.getUwbCapabilities();
+        assertThat(uwbCapabilities).isNotNull();
+        assumeTrue(uwbCapabilities.isDlTdoaSupported());
+
+        UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+
+        RangingSessionCallback callback = new RangingSessionCallback();
+
+        Executor executor = Executors.newSingleThreadExecutor();
+        RangingSession rangingSession = mRangingManager.createRangingSession(executor, callback);
+        assertThat(rangingSession).isNotNull();
+
+        byte[] config = {
+            // BLE Specific Header
+            (byte) 0x0A, (byte) 0x16, (byte) 0xF3, (byte) 0xFF,
+            // FiRa Advertisement Fragmentation Indication Sub-Element (with no fragmentation)
+            (byte) 0xF0,
+            // FiRa Specific Sub-Element Type and Length (without Extension)
+            (byte) 0x55,
+            // UWB Configuration Sub-Element Profile ID and UWB Config ID
+            (byte) 0x02, (byte) 0x00,
+            // Tag-Length-Value for INITIATOR_DT_ANCHOR_ROUND_INDEX
+            (byte) 0x52, (byte) 0x01, (byte) 0x02,
+        };
+        DlTdoaRangingParams dlTdoaParams =
+                DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+        RangingPreference preference = createDtTagRangingPreference(dlTdoaParams);
+
+        Log.i(TAG, "Starting DL-TDOA ranging session with preference: " + preference);
+        rangingSession.start(preference);
+        assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
+
+        Log.i(TAG, "Mocking a DL-TDOA measurement callback.");
+        executor.execute(() -> {
+            RangingDevice anchor = new RangingDevice.Builder().build();
+            // measurement should not be null in the real case, but since there is no public
+            // builder or any constructor of it, we simply ignore the values in this test.
+            callback.onDlTdoaResults(anchor, null);
+        });
+        Log.i(TAG, "Waiting for a DL-TDOA measurement callback.");
+        assertThat(callback.mOnDlTdoaResultsCalled.await(2, TimeUnit.SECONDS)).isTrue();
+
+        Log.i(TAG, "Starting another DL-TDOA ranging session with the same default session id");
+        DlTdoaRangingParams dlTdoaParams2 =
+                DlTdoaRangingParams.createFromFiraConfigPacket(config, null);
+        RangingPreference preference2 = createDtTagRangingPreference(dlTdoaParams2);
+        Executor executor2 = Executors.newSingleThreadExecutor();
+        RangingSessionCallback callback2 = new RangingSessionCallback();
+        RangingSession rangingSession2 = mRangingManager.createRangingSession(executor2, callback2);
+        assertThat(rangingSession2).isNotNull();
+        rangingSession2.start(preference2);
+        assertThat(callback2.mOnOpenFailedCalled.await(4, TimeUnit.SECONDS)).isTrue();
+        rangingSession2.close();
+
+        Log.i(TAG, "DL-TDOA ranging session opened. Closing.");
+        rangingSession.close();
+        assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
+        Log.i(TAG, "DL-TDOA ranging session closed.");
+
+        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
