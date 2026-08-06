@@ -741,23 +741,27 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
     public void onLogicalLinkCreateNotification(long connectId, int status, int maxSduSizeLength,
             int maxSduSizeValue) {
         int connectionId = (int) connectId;
-        UwbSession uwbSession = getUwbSessionByConnectionIdentifier(connectionId);
+        UwbSession uwbSession;
+        LogicalLinkInfo info;
 
-        LogicalLinkInfo info = (uwbSession != null) ? uwbSession.getLogicalLinkInfo(connectionId)
-                : null;
+        synchronized (mCachedLogicalLinkCreationParams) {
+            uwbSession = getUwbSessionByConnectionIdentifier(connectionId);
+            info = (uwbSession != null) ? uwbSession.getLogicalLinkInfo(connectionId)
+                    : null;
 
-        if (uwbSession == null || info == null) {
-            Log.d(TAG, "onLogicalLinkCreateNotification: Missing UwbSession or LogicalLinkInfo for"
-                    + " connectId: " + connectionId + " caching params");
-            mCachedLogicalLinkCreationParams.put(connectionId,
-                    new LogicalLinkCreationParams
-                            .Builder(LINK_LAYER_MODE_CONNECTION_ORIENTED_SECURE,
-                            UwbAddress.fromBytes(new byte[] {0x00, 0x00}))
-                            .setLogicalLinkClassLength(maxSduSizeLength)
-                            .setMaxSduTransmitSize(maxSduSizeValue & 0x0F)
-                            .setMaxSduReceiveSize((maxSduSizeValue >> 4) & 0x0F)
-                            .build());
-            return;
+            if (uwbSession == null || info == null) {
+                Log.d(TAG, "onLogicalLinkCreateNotification: Missing UwbSession or LogicalLinkInfo for"
+                        + " connectId: " + connectionId + " caching params");
+                mCachedLogicalLinkCreationParams.put(connectionId,
+                        new LogicalLinkCreationParams
+                                .Builder(LINK_LAYER_MODE_CONNECTION_ORIENTED_SECURE,
+                                UwbAddress.fromBytes(new byte[] {0x00, 0x00}))
+                                .setLogicalLinkClassLength(maxSduSizeLength)
+                                .setMaxSduTransmitSize(maxSduSizeValue & 0x0F)
+                                .setMaxSduReceiveSize((maxSduSizeValue >> 4) & 0x0F)
+                                .build());
+                return;
+            }
         }
         LogicalLinkCreationParams params = new LogicalLinkCreationParams
                 .Builder(info.params.getLinkLayerModeSelector(),
@@ -3300,23 +3304,32 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
             return;
         }
 
-        uwbSession.addLogicalLinkInfo(connectId, logicalLinkInfo);
+        boolean notify = false;
+        LogicalLinkCreationParams updatedParam = null;
+
+        synchronized (mCachedLogicalLinkCreationParams) {
+            uwbSession.addLogicalLinkInfo(connectId, logicalLinkInfo);
+            if (mCachedLogicalLinkCreationParams.containsKey(connectId)) {
+                LogicalLinkCreationParams llParam = mCachedLogicalLinkCreationParams.get(connectId);
+                updatedParam = new LogicalLinkCreationParams
+                        .Builder(logicalLinkInfo.params.getLinkLayerModeSelector(),
+                                UwbAddress.fromBytes(logicalLinkInfo.params.getDestinationAddress()))
+                        .setLogicalLinkClassLength(llParam.getLogicalLinkClassLength())
+                        .setMaxSduTransmitSize(llParam.getMaxSduSizeValue() & 0x0F)
+                        .setMaxSduReceiveSize((llParam.getMaxSduSizeValue() >> 4) & 0x0F)
+                        .build();
+                mCachedLogicalLinkCreationParams.remove(connectId);
+                notify = true;
+            }
+        }
+
         Log.i(TAG, "handleCreateLogicalLink: Successfully initiated logical link creation,"
                 + " connectId = " + connectId);
-        if (mCachedLogicalLinkCreationParams.containsKey(connectId)) {
-            LogicalLinkCreationParams llParam = mCachedLogicalLinkCreationParams.get(connectId);
-            LogicalLinkCreationParams updatedParam = new LogicalLinkCreationParams
-                    .Builder(logicalLinkInfo.params.getLinkLayerModeSelector(),
-                            UwbAddress.fromBytes(logicalLinkInfo.params.getDestinationAddress()))
-                    .setLogicalLinkClassLength(llParam.getLogicalLinkClassLength())
-                    .setMaxSduTransmitSize(llParam.getMaxSduSizeValue() & 0x0F)
-                    .setMaxSduReceiveSize((llParam.getMaxSduSizeValue() >> 4) & 0x0F)
-                    .build();
+        if (notify) {
             Log.d(TAG, "Sending cached LogicalLinkCreateNotification for connectId " + connectId
                       + " for sessionId " + uwbSession.getSessionId());
             mSessionNotificationManager.onLogicalLinkCreated(uwbSession, updatedParam,
                         connectId);
-            mCachedLogicalLinkCreationParams.remove(connectId);
         }
     }
 
