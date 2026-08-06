@@ -115,6 +115,8 @@ impl<U: NotificationManager> NotificationDriver<U> {
     async fn run(&mut self) {
         loop {
             tokio::select! {
+                biased;
+
                 Some(ntf) = self.core_notification_receiver.recv() =>{
                     self.notification_manager.on_core_notification(ntf).unwrap_or_else(|e|{
                         error!("NotificationDriver: CoreNotification callback error: {e:?}");
@@ -131,6 +133,11 @@ impl<U: NotificationManager> NotificationDriver<U> {
                 });
                 }
                 Some(data) = self.data_rcv_notification_receiver.recv() =>{
+                    while let Ok(ntf) = self.session_notification_receiver.try_recv() {
+                        self.notification_manager.on_session_notification(ntf).unwrap_or_else(|e|{
+                            error!("NotificationDriver: SessionNotification callback error: {e:?}");
+                        });
+                    }
                     self.notification_manager.on_data_rcv_notification(data).unwrap_or_else(|e|{
                         error!("NotificationDriver: OnDataRcv callback error: {e:?}");
                 });
