@@ -132,6 +132,9 @@ java_defaults {
     sdk_version: "module_current",
     libs: [
         "framework-ranging.impl",
+        "framework-bluetooth.stubs.module_lib",
+        "framework-wifi.stubs.module_lib",
+        "framework-connectivity.stubs.module_lib",
     ],
     defaults_visibility: [
         "//packages/modules/Uwb/ranging/framework/tests:__subpackages__",

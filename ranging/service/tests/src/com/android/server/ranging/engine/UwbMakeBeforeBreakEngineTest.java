@@ -26,14 +26,11 @@ import static org.mockito.Mockito.when;
 
 import android.app.AlarmManager;
 import android.content.Context;
-import android.os.Handler;
-import android.os.HandlerThread;
 import android.ranging.RangingData;
 import android.ranging.RangingMeasurement;
 
 import androidx.test.filters.SmallTest;
 
-import com.android.modules.utils.HandlerExecutor;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
@@ -76,15 +73,11 @@ public class UwbMakeBeforeBreakEngineTest {
 
     private InOrder mListenerInOrder;
     private UwbMakeBeforeBreakEngine mEngine;
-    private HandlerThread mEngineThread;
 
     @Before
     public void setUp() {
         MockitoAnnotations.initMocks(this);
         mListenerInOrder = inOrder(mListener);
-        mEngineThread = new HandlerThread("TestEngine");
-        mEngineThread.start();
-        final Handler handler = new Handler(mEngineThread.getLooper());
 
         when(mUwbConfig.getTechnology()).thenReturn(RangingTechnology.UWB);
         when(mAltConfig.getTechnology()).thenReturn(ALT_TECH);
@@ -92,13 +85,7 @@ public class UwbMakeBeforeBreakEngineTest {
         when(mContext.getSystemService(AlarmManager.class)).thenReturn(mAlarmManager);
 
         mEngine = new UwbMakeBeforeBreakEngine(
-                ALT_TECH, mListener, new HandlerExecutor(handler), mInjector);
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        mEngineThread.quitSafely();
-        mEngineThread.join();
+                ALT_TECH, mListener, Runnable::run, mInjector);
     }
 
     @Test

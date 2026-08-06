@@ -45,6 +45,7 @@ import com.android.server.uwb.rftest.UwbTestSsTwrResult;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Keep
 public class NativeUwbManager {
@@ -58,6 +59,7 @@ public class NativeUwbManager {
     protected INativeUwbManager.SessionNotification mSessionListener;
     private long mDispatcherPointer;
     protected INativeUwbManager.VendorNotification mVendorListener;
+    private final Map<String, UwbTlvData> mCachedCapsInfo = new ConcurrentHashMap<>();
 
     public NativeUwbManager(@NonNull UwbInjector uwbInjector, UciLogModeStore uciLogModeStore,
             UwbMultichipData uwbMultichipData) {
@@ -250,6 +252,7 @@ public class NativeUwbManager {
 
             nativeDispatcherDestroy();
             mDispatcherPointer = 0L;
+            mCachedCapsInfo.clear();
         }
         return true;
     }
@@ -546,8 +549,23 @@ public class NativeUwbManager {
      * @return :  {@link UwbTlvData} : All tlvs that are to be decoded
      */
     public UwbTlvData getCapsInfo(String chipId) {
+        String safeChipId = chipId != null ? chipId : "";
+        UwbTlvData cachedData = mCachedCapsInfo.get(safeChipId);
+        if (cachedData != null) {
+            return cachedData;
+        }
+
         synchronized (mNativeLock) {
-            return nativeGetCapsInfo(chipId);
+            // Double-check inside lock for correctness
+            cachedData = mCachedCapsInfo.get(safeChipId);
+            if (cachedData != null) {
+                return cachedData;
+            }
+            UwbTlvData freshData = nativeGetCapsInfo(chipId);
+            if (freshData != null && freshData.status == UwbUciConstants.STATUS_CODE_OK) {
+                mCachedCapsInfo.put(safeChipId, freshData);
+            }
+            return freshData;
         }
     }
 

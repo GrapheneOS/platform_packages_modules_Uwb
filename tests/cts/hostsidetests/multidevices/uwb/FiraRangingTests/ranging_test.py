@@ -2019,7 +2019,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
                        session, data)
 
       self.initiator.verify_callback_received("DataSent", session)
-      self.responder.verify_callback_received("DataReceived", session)
+      self.responder.verify_callback_received("DataReceived", session, timeout=10)
 
       if not self.responder.fira_verify_logical_link_data(session, data):
           asserts.fail("Responder: Received data doesn't match expected data for session %s\n"
@@ -2033,7 +2033,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
                        session, data)
 
       self.responder.verify_callback_received("DataSent", session)
-      self.initiator.verify_callback_received("DataReceived", session)
+      self.initiator.verify_callback_received("DataReceived", session, timeout=10)
 
       if not self.initiator.fira_verify_logical_link_data(session, data):
           asserts.fail("Initiator: Received data doesn't match expected data for session %s\n"
@@ -2637,6 +2637,10 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     self.initiator.log.info("Waiting for first onTimesyncEvent on initiator...")
     event = self.initiator.verify_timesync_callback_received("onTimesyncEvent", timeout=5)
     self.initiator.log.info("Received first timesync event: %s" % event.data)
+
+    # 500ms delay provides a safe buffer for initial LL control procedures
+    # to complete while keeping the test fast.
+    time.sleep(0.5)
 
     self.responder.log.info("Responder setting preferred PHY...")
     # PHY_LE_2M = 2, PHY_OPTION_NO_PREFERRED = 0

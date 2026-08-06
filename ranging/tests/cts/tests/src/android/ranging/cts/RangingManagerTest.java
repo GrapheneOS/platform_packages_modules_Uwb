@@ -185,6 +185,7 @@ public class RangingManagerTest {
         mRangingManager = mContext.getSystemService(RangingManager.class);
         assertThat(mRangingManager).isNotNull();
         CapabilitiesCallback callback = new CapabilitiesCallback(new CountDownLatch(1));
+
         mRangingManager.registerCapabilitiesCallback(Executors.newSingleThreadExecutor(),
                 callback);
 
@@ -334,6 +335,7 @@ public class RangingManagerTest {
             assertTrue("Wi-Fi Aware is not available (should be)",
                     wifiAwareManager.isAvailable());
         }
+        mContext.unregisterReceiver(receiver);
     }
 
     private void enableWifi() throws InterruptedException {
@@ -450,6 +452,12 @@ public class RangingManagerTest {
         } catch (SecurityException e) {
             // pass
             Log.i(TAG, "Failed with expected security exception: " + e);
+        } finally {
+            try {
+                rangingSession.close();
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to close ranging session: " + e);
+            }
         }
     }
 
@@ -471,6 +479,12 @@ public class RangingManagerTest {
         } catch (SecurityException e) {
             // pass
             Log.i(TAG, "Failed with expected security exception: " + e);
+        } finally {
+            try {
+                rangingSession.close();
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to close ranging session: " + e);
+            }
         }
     }
 
@@ -529,10 +543,10 @@ public class RangingManagerTest {
         rangingSession.start(preference);
         assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
 
+        rangingSession.stop();
+        assertThat(callback.mOnPeerRemoved.await(2, TimeUnit.SECONDS)).isTrue();
         rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
-
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -606,9 +620,9 @@ public class RangingManagerTest {
         assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
 
         rangingSession.stop();
+        assertThat(callback.mOnPeerRemoved.await(2, TimeUnit.SECONDS)).isTrue();
+        rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
-
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -627,8 +641,7 @@ public class RangingManagerTest {
                 MoreExecutors.directExecutor(), callback);
         assertThat(rangingSession).isNotNull();
 
-        RangingPreference preference = getGenericUwbRangingPreference(sessionId
-        );
+        RangingPreference preference = getGenericUwbRangingPreference(sessionId);
 
         rangingSession.start(preference);
         assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
@@ -657,8 +670,6 @@ public class RangingManagerTest {
 
         rangingSession.stop();
         assertThat(callback.mOnClosedCalled.await(3, TimeUnit.SECONDS)).isTrue();
-
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -667,6 +678,7 @@ public class RangingManagerTest {
     public void testRawReconfigureRangingInterval() throws Exception {
         assumeTrue(mSupportedTechnologies.contains(RangingManager.UWB));
         enableUwb();
+
         UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
 
@@ -683,9 +695,8 @@ public class RangingManagerTest {
         assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
         rangingSession.reconfigureRangingInterval(3);
         rangingSession.stop();
+        rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(3, TimeUnit.SECONDS)).isTrue();
-
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -738,12 +749,14 @@ public class RangingManagerTest {
         assertThat(callback2.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
 
         rangingSession1.stop();
+        assertThat(callback1.mOnPeerRemoved.await(2, TimeUnit.SECONDS)).isTrue();
+        rangingSession1.close();
         rangingSession2.stop();
+        assertThat(callback2.mOnPeerRemoved.await(2, TimeUnit.SECONDS)).isTrue();
+        rangingSession2.close();
 
         assertThat(callback1.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
         assertThat(callback2.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
-
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     private static class TestTransportHandle implements TransportHandle {
@@ -892,12 +905,12 @@ public class RangingManagerTest {
             assertTrue(data.getDistance().getMeasurement() > 0);
 
             rangingSession.stop();
+            rangingSession.close();
             assertThat(callback.mOnClosedCalled.await(3, TimeUnit.SECONDS)).isTrue();
 
         } finally {
             SystemUtil.runShellCommand(
                     "cmd ranging simulate-app-state-change android.ranging.cts");
-            uiAutomation.dropShellPermissionIdentity();
             cleanupMockLocation(locationManager);
         }
     }
@@ -1033,12 +1046,12 @@ public class RangingManagerTest {
                     > 5);
 
             rangingSession.stop();
+            rangingSession.close();
             assertThat(callback.mOnClosedCalled.await(3, TimeUnit.SECONDS)).isTrue();
 
         } finally {
             SystemUtil.runShellCommand(
                     "cmd ranging simulate-app-state-change android.ranging.cts");
-            uiAutomation.dropShellPermissionIdentity();
             cleanupMockLocation(locationManager);
         }
     }
@@ -1163,8 +1176,7 @@ public class RangingManagerTest {
         assertThat(callback.mOnCapabilitiesReceived).isTrue();
         assertThat(callback.mRangingCapabilities).isNotNull();
         assertThat(callback.mRangingCapabilities.getUwbCapabilities()).isNotNull();
-
-        uiAutomation.dropShellPermissionIdentity();
+        mRangingManager.unregisterCapabilitiesCallback(callback);
     }
 
     @Test
@@ -1238,8 +1250,6 @@ public class RangingManagerTest {
                     callback.mRangingCapabilities.getRttStationRangingCapabilities();
         }
         mRangingManager.unregisterCapabilitiesCallback(callback);
-
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -1304,13 +1314,13 @@ public class RangingManagerTest {
         // 1 second here.
         SystemClock.sleep(1000);
         rangingSession.stop();
+        rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
         // Intentional sleep for NAN interface to clean up.
         SystemClock.sleep(1000);
 
         mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -1351,13 +1361,13 @@ public class RangingManagerTest {
         rangingSession.start(preference);
         assertThat(callback.mOnOpenedCalled.await(2, TimeUnit.SECONDS)).isTrue();
         rangingSession.stop();
+        rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
         // Intentional sleep for NAN interface to clean up.
         SystemClock.sleep(1000);
 
         mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -1402,9 +1412,9 @@ public class RangingManagerTest {
 
         // Session should close after measurement limit.
         assertThat(callback.mOnClosedCalled.await(4, TimeUnit.SECONDS)).isTrue();
+        rangingSession.close();
 
         mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -1454,10 +1464,10 @@ public class RangingManagerTest {
         // 1 second here.
         SystemClock.sleep(1000);
         rangingSession.stop();
+        rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(4, TimeUnit.SECONDS)).isTrue();
 
         mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -1508,9 +1518,8 @@ public class RangingManagerTest {
         assertThat(callback.mOnOpenedCalled.await(1, TimeUnit.SECONDS)).isTrue();
 
         rangingSession.stop();
+        rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
-
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -1553,8 +1562,7 @@ public class RangingManagerTest {
 
         rangingSession.start(preference);
         assertThat(callback.mOnOpenedCalled.await(1, TimeUnit.SECONDS)).isFalse();
-
-        uiAutomation.dropShellPermissionIdentity();
+        rangingSession.close();
     }
 
     @Test
@@ -1615,9 +1623,8 @@ public class RangingManagerTest {
         assertThat(callback.mOnOpenedCalled.await(1, TimeUnit.SECONDS)).isTrue();
 
         rangingSession.stop();
+        rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
-
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -1678,7 +1685,7 @@ public class RangingManagerTest {
         assertThat(oobTransport.mSendDataCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
         session.stop();
-        uiAutomation.dropShellPermissionIdentity();
+        session.close();
     }
 
     @Test
@@ -1696,8 +1703,6 @@ public class RangingManagerTest {
         OobResponderRangingConfig config = new OobResponderRangingConfig.Builder(handle).build();
 
         assertEquals(handle.getRangingDevice(), config.getDeviceHandle().getRangingDevice());
-
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     private void testWifiPdSessionInternal(int deviceRole) throws InterruptedException {
@@ -1797,10 +1802,11 @@ public class RangingManagerTest {
 
         SystemClock.sleep(1000);
         rangingSession.stop();
+        rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
+        mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
 
         SystemClock.sleep(1000);
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     private WifiPdRangingParams.Builder getWifiPdRangingParamsBuilder(
@@ -1899,7 +1905,7 @@ public class RangingManagerTest {
         assertThat(oobTransport.mSendDataCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
         session.stop();
-        uiAutomation.dropShellPermissionIdentity();
+        session.close();
     }
 
     @Test
@@ -1938,12 +1944,12 @@ public class RangingManagerTest {
 
         SystemClock.sleep(1000);
         rangingSession.stop();
+        rangingSession.close();
         //assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
         SystemClock.sleep(1000);
 
         mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -2037,7 +2043,7 @@ public class RangingManagerTest {
         assertThat(oobTransport.mSendDataCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
         session.stop();
-        uiAutomation.dropShellPermissionIdentity();
+        session.close();
     }
 
     @Test
@@ -2079,7 +2085,7 @@ public class RangingManagerTest {
         assertThat(oobTransport.mSendDataCalled.await(2, TimeUnit.SECONDS)).isTrue();
 
         session.stop();
-        uiAutomation.dropShellPermissionIdentity();
+        session.close();
     }
 
     @Test
@@ -2166,8 +2172,7 @@ public class RangingManagerTest {
                 RangingManager.BLE_CS)).isTrue();
         assertThat(rawRangingDeviceCsAndUwb.getRangingIntervalValues().containsKey(
                 RangingManager.UWB)).isTrue();
-
-        uiAutomation.dropShellPermissionIdentity();
+        rangingSession.close();
     }
 
     private static class CapabilitiesCallback implements RangingCapabilitiesCallback {
@@ -2381,9 +2386,8 @@ public class RangingManagerTest {
         Log.i(TAG, "DL-TDOA ranging session opened. Closing.");
         rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
+        mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
         Log.i(TAG, "DL-TDOA ranging session closed.");
-
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -2736,9 +2740,8 @@ public class RangingManagerTest {
         Log.i(TAG, "DL-TDOA ranging session opened. Closing.");
         rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
+        mRangingManager.unregisterCapabilitiesCallback(capabilitiesCallback);
         Log.i(TAG, "DL-TDOA ranging session closed.");
-
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     @Test
@@ -2782,9 +2785,8 @@ public class RangingManagerTest {
         assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
 
         rangingSession.stop();
+        rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(2, TimeUnit.SECONDS)).isTrue();
-
-        uiAutomation.dropShellPermissionIdentity();
     }
 
     private void setupMockLocation(LocationManager locationManager) {
@@ -2883,22 +2885,23 @@ public class RangingManagerTest {
         // Adopt only RANGING permission
         uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.RANGING);
 
-        try {
-            RangingSessionCallback callback = new RangingSessionCallback();
-            RangingSession rangingSession =
-                    mRangingManager.createRangingSession(MoreExecutors.directExecutor(), callback);
-            assertThat(rangingSession).isNotNull();
+        RangingSessionCallback callback = new RangingSessionCallback();
+        RangingSession rangingSession =
+                mRangingManager.createRangingSession(MoreExecutors.directExecutor(), callback);
+        assertThat(rangingSession).isNotNull();
 
-            RangingPreference preference = getDlTdoaRangingPreference(9999);
+        try {
+            RangingPreference preference = getDlTdoaRangingPreference(
+                    ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF));
             rangingSession.start(preference);
             fail("Expected SecurityException due to missing ACCESS_FINE_LOCATION");
         } catch (SecurityException e) {
             // expected
             Log.i(TAG, "Failed as expected with missing ACCESS_FINE_LOCATION: " + e);
         } finally {
+            rangingSession.close();
             SystemUtil.runShellCommand(
                     "cmd appops set --uid android.ranging.cts android:fine_location allow");
-            uiAutomation.dropShellPermissionIdentity();
         }
     }
 
@@ -2919,13 +2922,14 @@ public class RangingManagerTest {
                 android.Manifest.permission.RANGING,
                 android.Manifest.permission.ACCESS_FINE_LOCATION);
 
-        try {
-            RangingSessionCallback callback = new RangingSessionCallback();
-            RangingSession rangingSession =
-                    mRangingManager.createRangingSession(MoreExecutors.directExecutor(), callback);
-            assertThat(rangingSession).isNotNull();
+        RangingSessionCallback callback = new RangingSessionCallback();
+        RangingSession rangingSession =
+                mRangingManager.createRangingSession(MoreExecutors.directExecutor(), callback);
+        assertThat(rangingSession).isNotNull();
 
-            RangingPreference preference = getDlTdoaRangingPreference(9996);
+        try {
+            RangingPreference preference = getDlTdoaRangingPreference(
+                    ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF));
 
             Log.i(TAG, "Starting DL-TDOA session in foreground...");
             rangingSession.start(preference);
@@ -2944,8 +2948,9 @@ public class RangingManagerTest {
             assertEquals(RangingSession.Callback.REASON_SYSTEM_POLICY, callback.mClosedReason);
             Log.i(TAG, "Session closed successfully with expected reason: SYSTEM_POLICY");
         } finally {
-            SystemUtil.runShellCommand("cmd ranging simulate-app-state-change android.ranging.cts");
-            uiAutomation.dropShellPermissionIdentity();
+            SystemUtil.runShellCommand(
+                "cmd ranging simulate-app-state-change android.ranging.cts foreground");
+            rangingSession.close();
         }
     }
 

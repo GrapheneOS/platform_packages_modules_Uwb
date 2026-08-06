@@ -98,14 +98,14 @@ public class OpAsyncCallbackRunner<T> {
             throw new IllegalStateException("Calling execOperation() while operation is running.");
         }
         mActive = true;
-        ListenableFuture<T> opFuture =
+        try {
+            ListenableFuture<T> opFuture =
                 CallbackToFutureAdapter.getFuture(
                         completer -> {
                             mOpCompleter = completer;
                             op.run();
                             return "Async " + opDescription;
                         });
-        try {
             mResult = opFuture.get(mOperationTimeoutMillis, MILLISECONDS);
             return mResult != null;
         } catch (TimeoutException e) {
@@ -116,6 +116,9 @@ public class OpAsyncCallbackRunner<T> {
             return false;
         } catch (ExecutionException e) {
             Log.w(TAG, String.format("ExecutionException in Op %s", opDescription), e);
+            return false;
+        } catch (RuntimeException e) {
+            Log.w(TAG, String.format("RuntimeException in Op %s", opDescription), e);
             return false;
         } finally {
             mOpCompleter = null;

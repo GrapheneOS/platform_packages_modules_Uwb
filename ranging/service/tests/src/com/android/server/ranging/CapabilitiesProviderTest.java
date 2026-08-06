@@ -29,7 +29,6 @@ import static org.mockito.Mockito.when;
 
 import android.os.RemoteException;
 import android.ranging.IRangingCapabilitiesCallback;
-
 import androidx.test.filters.SmallTest;
 
 import com.android.server.ranging.CapabilitiesProvider.CapabilitiesAdapter;

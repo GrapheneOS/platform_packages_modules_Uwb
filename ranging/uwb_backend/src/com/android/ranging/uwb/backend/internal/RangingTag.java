@@ -145,7 +145,7 @@ public class RangingTag extends RangingDevice {
         return STATUS_OK;
     }
 
-    public void updateRangingRounds(byte[] rangingRoundIndexes) {
+    public synchronized void updateRangingRounds(byte[] rangingRoundIndexes) {
         if (rangingRoundIndexes == null || rangingRoundIndexes.length == 0) {
             rangingRoundIndexes = new byte[]{0};
         }

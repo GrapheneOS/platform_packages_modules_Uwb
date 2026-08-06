@@ -439,6 +439,7 @@ public class UwbAdapter implements RangingAdapter {
                             "ACCESS_BACKGROUND_LOCATION permission is missing "
                                     + "for DL-TDoA background session",
                             e);
+                    stop();
                     closeForReason(InternalReason.SYSTEM_POLICY);
                     return;
                 }
@@ -600,6 +601,7 @@ public class UwbAdapter implements RangingAdapter {
                                     TAG,
                                     "Failed to note location AppOps blame for DL-TDoA results, "
                                             + "closing session");
+                            stop();
                             closeForReason(InternalReason.SYSTEM_POLICY);
                             return;
                         }

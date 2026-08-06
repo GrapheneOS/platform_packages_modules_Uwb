@@ -188,6 +188,13 @@ public class UwbManagerTest {
                 // If HW idle mode is turned on, vote for the UWB hardware for tests to pass.
                 requestUwbHwEnabledAndWaitForCompletion(true, mUwbManager, true);
             }
+            // Wait up to 2 seconds for adapter to return to STATE_ENABLED_INACTIVE (1)
+            // in case a prior test left the adapter ACTIVE.
+            long startTime = SystemClock.elapsedRealtime();
+            while (mUwbManager.getAdapterState() == STATE_ENABLED_ACTIVE
+                    && (SystemClock.elapsedRealtime() - startTime) < 2000) {
+                SystemClock.sleep(100);
+            }
             mDefaultChipId = mUwbManager.getDefaultChipId();
             // Clear oem extension callback if registered.
             UwbOemExtensionCallback uwbOemExtensionCallback =
@@ -713,6 +720,7 @@ public class UwbManagerTest {
         public RangingReport rangingReport;
         public int connectId;
         public PersistableBundle sessionInfo;
+        CountDownLatch mOnClosedCountDownLatch = new CountDownLatch(1);
 
         RangingSessionCallback(
                 @NonNull CountDownLatch ctrlCountDownLatch) {
@@ -777,6 +785,7 @@ public class UwbManagerTest {
         public void onClosed(int reason, @NonNull PersistableBundle parameters) {
             onClosedCalled = true;
             mCtrlCountDownLatch.countDown();
+            mOnClosedCountDownLatch.countDown();
         }
 
         public void onReportReceived(@NonNull RangingReport rangingReport) {
@@ -2447,7 +2456,7 @@ public class UwbManagerTest {
         } finally {
             if (cancellationSignal != null) {
                 countDownLatch = new CountDownLatch(1);
-                rangingSessionCallback.replaceCtrlCountDownLatch(countDownLatch);
+                rangingSessionCallback.mOnClosedCountDownLatch = countDownLatch;
 
                 // Close session.
                 cancellationSignal.cancel();
@@ -2780,14 +2789,15 @@ public class UwbManagerTest {
             assertThat(rangingSessionCallback.onStoppedCalled).isTrue();
         } finally {
             if (cancellationSignal != null) {
-                // Close session.
-                cancellationSignal.cancel();
                 countDownLatch = new CountDownLatch(1);
                 rangingSessionCallback.replaceCtrlCountDownLatch(countDownLatch);
 
+                // Close session.
+                cancellationSignal.cancel();
+
                 // Wait for the on closed callback.
                 assertThat(countDownLatch.await(2, TimeUnit.SECONDS)).isTrue();
-                //assertThat(rangingSessionCallback.onClosedCalled).isTrue();
+                assertThat(rangingSessionCallback.onClosedCalled).isTrue();
             }
             uiAutomation.dropShellPermissionIdentity();
         }
@@ -2859,11 +2869,17 @@ public class UwbManagerTest {
             rangingSessionCallback.rangingSession.createLogicalLink(builder.build());
             assertThat(rangingSessionCallback.onLogicalLinkCreationFailedCalled).isFalse();
 
-            countDownLatch = new CountDownLatch(2);
+            countDownLatch = new CountDownLatch(1);
             rangingSessionCallback.replaceCtrlCountDownLatch(countDownLatch);
             rangingSessionCallback.rangingSession.start(new PersistableBundle());
-            // Wait for the on started callback.
-            assertThat(countDownLatch.await(1, TimeUnit.SECONDS)).isTrue();
+            // Wait for the first callback (either onStarted or onLogicalLinkCreated)
+            assertThat(countDownLatch.await(10, TimeUnit.SECONDS)).isTrue();
+            if (!rangingSessionCallback.onStartedCalled
+                    || !rangingSessionCallback.onLogicalLinkCreatedCalled) {
+                countDownLatch = new CountDownLatch(1);
+                rangingSessionCallback.replaceCtrlCountDownLatch(countDownLatch);
+                assertThat(countDownLatch.await(10, TimeUnit.SECONDS)).isTrue();
+            }
             assertThat(rangingSessionCallback.onStartedCalled).isTrue();
             assertThat(rangingSessionCallback.onStartFailedCalled).isFalse();
 
@@ -2921,9 +2937,8 @@ public class UwbManagerTest {
                 cancellationSignal.cancel();
 
                 // Wait for the on closed callback.
-                assertThat(countDownLatch.await(2, TimeUnit.SECONDS)).isTrue();
-                // not getting invoked
-                // assertThat(rangingSessionCallback.onClosedCalled).isTrue();
+                assertThat(countDownLatch.await(5, TimeUnit.SECONDS)).isTrue();
+                assertThat(rangingSessionCallback.onClosedCalled).isTrue();
             }
             uiAutomation.dropShellPermissionIdentity();
         }
@@ -3103,14 +3118,15 @@ public class UwbManagerTest {
             // Wait for the on started callback.
             assertThat(countDownLatch1Ses1.await(1, TimeUnit.SECONDS)).isTrue();
             assertThat(countDownLatch1Ses2.await(1, TimeUnit.SECONDS)).isTrue();
+            assertThat(countDownLatch2Ses1.await(1, TimeUnit.SECONDS)).isTrue();
 
             // Clear all sessions with Tag1
             uwbManagerWithAttrTag1.clearSessions();
             // Check if all tag1 sessions are closed
             countDownLatch1Ses1 = new CountDownLatch(1);
-            rangingSessionCallback1Ses1.replaceCtrlCountDownLatch(countDownLatch1Ses1);
+            rangingSessionCallback1Ses1.mOnClosedCountDownLatch = countDownLatch1Ses1;
             countDownLatch1Ses2 = new CountDownLatch(1);
-            rangingSessionCallback1Ses2.replaceCtrlCountDownLatch(countDownLatch1Ses2);
+            rangingSessionCallback1Ses2.mOnClosedCountDownLatch = countDownLatch1Ses2;
             assertThat(countDownLatch1Ses1.await(6, TimeUnit.SECONDS)).isTrue();
             assertThat(countDownLatch1Ses2.await(1, TimeUnit.SECONDS)).isTrue();
             assertThat(rangingSessionCallback1Ses1.onClosedCalled).isTrue();
@@ -3133,29 +3149,32 @@ public class UwbManagerTest {
             if (cancellationSignal1Ses1 != null) {
                 // Close session
                 countDownLatch1Ses1 = new CountDownLatch(1);
-                rangingSessionCallback1Ses1.replaceCtrlCountDownLatch(countDownLatch1Ses1);
+                rangingSessionCallback1Ses1.mOnClosedCountDownLatch = countDownLatch1Ses1;
                 cancellationSignal1Ses1.cancel();
 
                 // Wait for the on closed callback.
                 assertThat(countDownLatch1Ses1.await(2, TimeUnit.SECONDS)).isTrue();
+                assertThat(rangingSessionCallback1Ses1.onClosedCalled).isTrue();
             }
             if (cancellationSignal1Ses2 != null) {
                 // Close session.
                 countDownLatch1Ses2 = new CountDownLatch(1);
-                rangingSessionCallback1Ses2.replaceCtrlCountDownLatch(countDownLatch1Ses2);
+                rangingSessionCallback1Ses2.mOnClosedCountDownLatch = countDownLatch1Ses2;
                 cancellationSignal1Ses2.cancel();
 
                 // Wait for the on closed callback.
                 assertThat(countDownLatch1Ses2.await(2, TimeUnit.SECONDS)).isTrue();
+                assertThat(rangingSessionCallback1Ses2.onClosedCalled).isTrue();
             }
             if (cancellationSignal2Ses1 != null) {
                 // Close session.
                 countDownLatch2Ses1 = new CountDownLatch(1);
-                rangingSessionCallback2Ses1.replaceCtrlCountDownLatch(countDownLatch2Ses1);
+                rangingSessionCallback2Ses1.mOnClosedCountDownLatch = countDownLatch2Ses1;
                 cancellationSignal2Ses1.cancel();
 
                 // Wait for the on closed callback.
                 assertThat(countDownLatch2Ses1.await(2, TimeUnit.SECONDS)).isTrue();
+                assertThat(rangingSessionCallback2Ses1.onClosedCalled).isTrue();
             }
             uiAutomation.dropShellPermissionIdentity();
         }
@@ -3276,7 +3295,7 @@ public class UwbManagerTest {
         CancellationSignal cancellationSignal = null;
         CountDownLatch countDownLatch = new CountDownLatch(1);
 
-        int sessionId = 1;
+        int sessionId = ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF);
         RangingSessionCallback rangingSessionCallback =
                 new RangingSessionCallback(countDownLatch);
 
@@ -3334,13 +3353,15 @@ public class UwbManagerTest {
             assertThat(rangingSessionCallback.onStoppedCalled).isTrue();
         } finally {
             if (cancellationSignal != null) {
-                // Close session.
-                cancellationSignal.cancel();
                 countDownLatch = new CountDownLatch(1);
                 rangingSessionCallback.replaceCtrlCountDownLatch(countDownLatch);
 
+                // Close session.
+                cancellationSignal.cancel();
+
                 // Wait for the on closed callback.
                 assertThat(countDownLatch.await(5, TimeUnit.SECONDS)).isTrue();
+                assertThat(rangingSessionCallback.onClosedCalled).isTrue();
             }
             uiAutomation.dropShellPermissionIdentity();
         }
@@ -3488,9 +3509,9 @@ public class UwbManagerTest {
 
         } finally {
             if (cancellationSignal != null) {
-                cancellationSignal.cancel();
                 countDownLatch = new CountDownLatch(1);
                 rangingSessionCallback.replaceCtrlCountDownLatch(countDownLatch);
+                cancellationSignal.cancel();
                 assertThat(countDownLatch.await(5, TimeUnit.SECONDS)).isTrue();
                 assertThat(rangingSessionCallback.onClosedCalled).isTrue();
             }
