@@ -2891,7 +2891,8 @@ public class RangingManagerTest {
         assertThat(rangingSession).isNotNull();
 
         try {
-            RangingPreference preference = getDlTdoaRangingPreference(9999);
+            RangingPreference preference = getDlTdoaRangingPreference(
+                    ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF));
             rangingSession.start(preference);
             fail("Expected SecurityException due to missing ACCESS_FINE_LOCATION");
         } catch (SecurityException e) {
@@ -2927,7 +2928,8 @@ public class RangingManagerTest {
         assertThat(rangingSession).isNotNull();
 
         try {
-            RangingPreference preference = getDlTdoaRangingPreference(9996);
+            RangingPreference preference = getDlTdoaRangingPreference(
+                    ThreadLocalRandom.current().nextInt(100, 0x7FFFFFFF));
 
             Log.i(TAG, "Starting DL-TDOA session in foreground...");
             rangingSession.start(preference);
