@@ -185,11 +185,10 @@ public final class DlTdoaRangingParams implements Parcelable {
 
         DlTdoaPacketParser.FiraConfigData data = DlTdoaPacketParser.parsePayload(payload);
 
-        if (data.sessionId == null) {
-            throw new IllegalArgumentException("Missing SESSION_ID parameter.");
-        }
+        int sessionId = data.sessionId == null
+                ? UwbConstants.DEFAULT_DLTDOA_SESSION_ID : data.sessionId;
 
-        Builder builder = new Builder(data.sessionId);
+        Builder builder = new Builder(sessionId);
 
         if (data.channelNumber != null || data.preambleCodeIndex != null) {
             int channel = data.channelNumber == null
@@ -275,10 +274,8 @@ public final class DlTdoaRangingParams implements Parcelable {
             throw new IllegalArgumentException("No FiRa payload found in first packet.");
         }
         DlTdoaPacketParser.FiraConfigData firstData = DlTdoaPacketParser.parsePayload(firstPayload);
-        Integer sessionId = firstData.sessionId;
-        if (sessionId == null) {
-            throw new IllegalArgumentException("Missing SESSION_ID parameter in first packet.");
-        }
+        int sessionId = firstData.sessionId == null
+                ? UwbConstants.DEFAULT_DLTDOA_SESSION_ID : firstData.sessionId;
 
         Set<Byte> rangingRoundIndexesSet = extractRangingRoundIndexes(configPackets, sessionId);
         byte[] rangingRoundIndexes = null;
@@ -470,7 +467,9 @@ public final class DlTdoaRangingParams implements Parcelable {
                 try {
                     DlTdoaPacketParser.FiraConfigData data =
                             DlTdoaPacketParser.parsePayload(payload);
-                    if (data.sessionId.equals(sessionId)) {
+                    int dataSessionId = data.sessionId == null
+                            ? UwbConstants.DEFAULT_DLTDOA_SESSION_ID : data.sessionId;
+                    if (dataSessionId == sessionId) {
                         allIndexes.addAll(data.rangingRoundIndexes);
                     }
                 } catch (IllegalArgumentException e) {

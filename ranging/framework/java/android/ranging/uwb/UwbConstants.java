@@ -108,6 +108,9 @@ public final class UwbConstants {
     public @interface RangingUpdateRate {
     }
 
+    public static final int DEFAULT_DLTDOA_SESSION_ID = 0xDDCCBBAA;
+    public static final UwbAddress SHORT_BROADCAST_ADDRESS =
+            UwbAddress.fromBytes(new byte[]{(byte) 0xFF, (byte) 0xFF});
     public static final byte[] DEFAULT_DLTDOA_SESSION_KEY_INFO =
             new byte[]{(byte) 0x0, (byte) 0x0, (byte) 0xA1, (byte) 0xB2, (byte) 0xC3, (byte) 0xD4,
                     (byte) 0xE5, (byte) 0xF6};
@@ -122,4 +125,5 @@ public final class UwbConstants {
     public static final int SLOT_DURATION_2MS_RSTU = 2400;
     public static final int DEFAULT_DLTDOA_SLOTS_PER_RANGING_ROUND_10 = 10;
     public static final byte[] DEFAULT_DLTDOA_RANGING_ROUND_INDEXES = new byte[]{0};
+    public static final int DEFAULT_DLTDOA_MEASUREMENT_VERSION_1 = 1;
 }
