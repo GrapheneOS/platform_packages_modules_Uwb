@@ -112,7 +112,7 @@ public class CsConfigSelector extends ConfigurationManager.ConfigSelector {
         byte[] address;
         if (baseCapabilities instanceof BleCsCapabilitiesV1 capabilities) {
             address = capabilities.getAddress();
-        } else if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")
+        } else if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")
                 && baseCapabilities instanceof BleCsCapabilitiesV4 capabilities) {
             address = capabilities.getAddress();
         } else {

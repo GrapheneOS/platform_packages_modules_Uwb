@@ -84,7 +84,7 @@ public class WifiPdConfig implements TechnologyConfig {
     public Duration getRangingInterval() {
         return switch (mPdRangingParams.getRangingUpdateRate()) {
             case UPDATE_RATE_NORMAL -> Duration.ofMillis(240);
-            case UPDATE_RATE_INFREQUENT -> Duration.ofMillis(600);
+            case UPDATE_RATE_INFREQUENT -> Duration.ofMillis(512);
             case UPDATE_RATE_FREQUENT -> Duration.ofMillis(120);
             default -> throw new IllegalStateException("Unknown update rate");
         };

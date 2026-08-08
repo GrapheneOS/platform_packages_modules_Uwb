@@ -21,8 +21,10 @@ import static android.ranging.oob.OobInitiatorRangingConfig.RANGING_MODE_HIGH_AC
 
 import static com.android.server.ranging.oob.OobUtils.fromOobMotion;
 
+import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
 import android.content.AttributionSource;
 import android.content.Context;
 import android.ranging.MotionState;
@@ -45,8 +47,10 @@ import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingServiceManager;
 import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.blegatt.BleGattClientHelper;
+import com.android.server.ranging.blegatt.BleGattUtils;
 import com.android.server.ranging.blerssi.BleRssiCapabilitiesAdapter;
 import com.android.server.ranging.blerssi.BleRssiConfigSelector;
+import com.android.server.ranging.common.RangingUtils;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
 import com.android.server.ranging.cs.CsCapabilitiesAdapter;
 import com.android.server.ranging.cs.CsConfigSelector;
@@ -60,6 +64,7 @@ import com.android.server.ranging.oob.OobController.ConnectionClosedException;
 import com.android.server.ranging.oob.OobController.OobConnection;
 import com.android.server.ranging.oob.OobInitiatorProtocol;
 import com.android.server.ranging.oob.OobInitiatorProtocol.PeerCapabilities;
+import com.android.server.ranging.oob.packets.BleCsCapabilitiesV4;
 import com.android.server.ranging.oob.packets.Capabilities;
 import com.android.server.ranging.oob.packets.Configuration;
 import com.android.server.ranging.oob.packets.LocationUpdate;
@@ -91,6 +96,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -114,6 +120,9 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
         final RangingDevice mDevice;
         final OobConnection mConnection;
         final SettableFuture<Void> mOobCompleted;
+        private BleGattClientHelper mBleGattClientHelper;
+        private BluetoothDevice mConnectedBluetoothDevice;
+
         /**
          * <b>Invariant</b>: Non-null after
          * {@link OobPeer#createRangingEngine(PeerInfo, Map)}
@@ -122,17 +131,11 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
         PeerInfo mInfo;
         private boolean mContinuousListenerStarted = false;
 
-        final BleGattClientHelper mBleGattClientHelper;
-        boolean mGattConnectedByRangingService;
-        BluetoothDevice mConnectedBluetoothDevice;
-
         OobPeer(OobConnection connection) {
             mDevice = connection.getHandle().getRangingDevice();
             mConnection = connection;
             mOobCompleted = SettableFuture.create();
             mConnection.registerAsyncMessageListener(this::onOobMessageReceived);
-            mBleGattClientHelper = new BleGattClientHelper(mInjector.getContext());
-            mGattConnectedByRangingService = false;
         }
 
         private boolean onOobMessageReceived(byte[] data) {
@@ -237,8 +240,9 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
 
         @Override
         public void close() {
-            if (mGattConnectedByRangingService) {
-                mBleGattClientHelper.disconnect();
+            if (mBleGattClientHelper != null) {
+                mBleGattClientHelper.close();
+                mBleGattClientHelper = null;
             }
             mConnection.close();
             mOobCompleted.setException(new ConnectionClosedException(
@@ -282,47 +286,54 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
         mProtocol = new OobInitiatorProtocol(mInjector);
 
         sendCapabilityRequest()
-                .transformAsync(this::connectBleGattIfNeeded, mOobExecutor)
+                .transformAsync(this::connectBleGattOnDemand, mOobExecutor)
+                .transformAsync(this::startTakOnDemand, mOobExecutor)
                 .transformAsync(this::sendConfigurationRequest, mOobExecutor)
-                .addCallback(new FutureCallback<>() {
-                    @Override
-                    public void onSuccess(ImmutableSet<TechnologyConfig> localConfigs) {
-                        // TODO: Send start ranging message to peers who don't have all active
-                        //  technologies in their start ranging list
+                .addCallback(
+                        new FutureCallback<>() {
+                            @Override
+                            public void onSuccess(ImmutableSet<TechnologyConfig> localConfigs) {
+                                // TODO: Send start ranging message to peers who don't have all
+                                // active
+                                //  technologies in their start ranging list
 
-                        // Start engine before calling session start to ensure the necessary
-                        // initialization completed to interact with technology changes.
-                        boolean shouldLiveUntilClosedExplicitly = false;
-                        for (OobPeer peer : mPeers.values()) {
-                            peer.mEngine.start(localConfigs);
-                            startContinuousOobListener(peer);
-                            if (peer.mEngine instanceof UwbMakeBeforeBreakEngine) {
-                                shouldLiveUntilClosedExplicitly = true;
+                                // Start engine before calling session start to ensure the necessary
+                                // initialization completed to interact with technology changes.
+                                boolean shouldLiveUntilClosedExplicitly = false;
+                                for (OobPeer peer : mPeers.values()) {
+                                    peer.mEngine.start(localConfigs);
+                                    startContinuousOobListener(peer);
+                                    if (peer.mEngine instanceof UwbMakeBeforeBreakEngine) {
+                                        shouldLiveUntilClosedExplicitly = true;
+                                    }
+                                }
+                                if (shouldLiveUntilClosedExplicitly) {
+                                    OobInitiatorRangingSession.super
+                                            .startAndKeepAliveUntilClosedExplicitly(localConfigs);
+                                } else {
+                                    OobInitiatorRangingSession.super.start(localConfigs);
+                                }
                             }
-                        }
-                        if (shouldLiveUntilClosedExplicitly) {
-                            OobInitiatorRangingSession.super
-                                    .startAndKeepAliveUntilClosedExplicitly(localConfigs);
-                        } else {
-                            OobInitiatorRangingSession.super.start(localConfigs);
-                        }
-                    }
 
-                    @Override
-                    public void onFailure(@NonNull Throwable t) {
-                        Log.w(TAG, "Oob failed: ", t);
-                        switch (t) {
-                            case ConfigSelectionException e -> mSessionListener.onSessionClosed(
-                                    e.getReason());
-                            case ConnectionClosedException unused ->
-                                    mSessionListener.onSessionClosed(InternalReason.NO_PEERS_FOUND);
-                            case TimeoutException unused -> mSessionListener.onSessionClosed(
-                                    InternalReason.NO_PEERS_FOUND);
-                            default -> mSessionListener.onSessionClosed(
-                                    InternalReason.INTERNAL_ERROR);
-                        }
-                    }
-                }, mOobExecutor);
+                            @Override
+                            public void onFailure(@NonNull Throwable t) {
+                                Log.w(TAG, "Oob failed: ", t);
+                                switch (t) {
+                                    case ConfigSelectionException e ->
+                                            mSessionListener.onSessionClosed(e.getReason());
+                                    case ConnectionClosedException unused ->
+                                            mSessionListener.onSessionClosed(
+                                                    InternalReason.NO_PEERS_FOUND);
+                                    case TimeoutException unused ->
+                                            mSessionListener.onSessionClosed(
+                                                    InternalReason.NO_PEERS_FOUND);
+                                    default ->
+                                            mSessionListener.onSessionClosed(
+                                                    InternalReason.INTERNAL_ERROR);
+                                }
+                            }
+                        },
+                        mOobExecutor);
     }
 
     @Override
@@ -367,18 +378,15 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
                         .call(() -> handleFailedFutures(pendingResponses), mOobExecutor));
     }
 
-    // Function is a NoOp if 26Q4 flag is off
-    private FluentFuture<Map<RangingDevice, byte[]>> connectBleGattIfNeeded(
+    // Function is a NoOp if Bugfix 26Q4 flag is off
+    private FluentFuture<Map<RangingDevice, byte[]>> connectBleGattOnDemand(
             Map<RangingDevice, byte[]> responses) {
-        if (!RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+        if (!RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
             return FluentFuture.from(Futures.immediateFuture(responses));
         }
 
-        EnumSet<RangingTechnology> requestedTechnologies = getTechnologiesToRequest();
-        boolean isCsRequested = requestedTechnologies.contains(RangingTechnology.CS);
-
-        if (!isCsRequested) {
-            Log.i(TAG, "BLE CS is not requested. Skipping dynamic GATT connection.");
+        if (!getTechnologiesToRequest().contains(RangingTechnology.CS)) {
+            Log.i(TAG, "BLE CS is not requested. Skipping GATT connection.");
             return FluentFuture.from(Futures.immediateFuture(responses));
         }
 
@@ -396,21 +404,180 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
                     PeerCapabilities capabilities =
                             mProtocol.getCapabilitiesFromResponse(device, responseData);
 
-                    FluentFuture<byte[]> connectionFuture =
-                            BleGattClientHelper.connectBleGattIfNeeded(
-                                    device,
-                                    responseData,
-                                    capabilities,
-                                    mConfig,
-                                    mInjector,
-                                    peer.mBleGattClientHelper,
+                    // Safely extract csCapabilities in case capabilities is null
+                    Capabilities csCapabilities =
+                            capabilities != null
+                                    ? capabilities.byTechnology().get(Technology.BleCs)
+                                    : null;
+
+                    // Skip if peer is not capable of CS
+                    if (csCapabilities == null) {
+                        Log.i(TAG, "Peer " + device + " isn't capable of CS. Skipping GATT.");
+                        processedResponses.put(
+                                device, FluentFuture.from(Futures.immediateFuture(responseData)));
+                        return;
+                    }
+
+                    // Skip if OOB version doesn't support GATT
+                    if (!(csCapabilities instanceof BleCsCapabilitiesV4 csV4)) {
+                        Log.i(
+                                TAG,
+                                "Peer " + device + " OOB version doesn't support GATT. Skipping.");
+                        processedResponses.put(
+                                device, FluentFuture.from(Futures.immediateFuture(responseData)));
+                        return;
+                    }
+
+                    String peripheralAddress = RangingUtils.macAddressToString(csV4.getAddress());
+                    UUID serviceUuid = BleGattUtils.bytesToUuid(csV4.getGattServiceUuid());
+
+                    if (serviceUuid == null) {
+                        Log.i(TAG, "No service UUID provided. Skipping GATT.");
+                        processedResponses.put(
+                                device, FluentFuture.from(Futures.immediateFuture(responseData)));
+                        return;
+                    }
+
+                    // Query caller provided BluetoothDevice
+                    BluetoothManager bluetoothManager =
+                            mInjector.getContext().getSystemService(BluetoothManager.class);
+                    BluetoothAdapter bluetoothAdapter =
+                            bluetoothManager != null ? bluetoothManager.getAdapter() : null;
+
+                    if (bluetoothAdapter == null) {
+                        Log.i(TAG, "Bluetooth not available. Skipping GATT");
+                        processedResponses.put(
+                                device, FluentFuture.from(Futures.immediateFuture(responseData)));
+                        return;
+                    }
+
+                    BluetoothDevice userProvidedDevice =
+                            mConfig.getDeviceHandles().stream()
+                                    .filter(dh -> dh.getRangingDevice().equals(device))
+                                    .findFirst()
+                                    .map(DeviceHandle::getBluetoothDevice)
+                                    .orElse(null);
+
+                    BluetoothDevice peripheralProvidedDevice = null;
+                    if (peripheralAddress != null) {
+                        try {
+                            peripheralProvidedDevice =
+                                    bluetoothAdapter.getRemoteDevice(peripheralAddress);
+                        } catch (IllegalArgumentException e) {
+                            Log.w(TAG, "Malformed peripheral MAC address: " + peripheralAddress, e);
+                        }
+                    }
+
+                    BluetoothDevice providedBluetoothDevice =
+                            (userProvidedDevice != null)
+                                    ? userProvidedDevice
+                                    : peripheralProvidedDevice;
+
+                    // Skipping TAK workflow for existing use cases
+                    if (providedBluetoothDevice != null
+                            && bluetoothManager.getConnectionState(
+                                            providedBluetoothDevice, BluetoothProfile.GATT)
+                                    == BluetoothProfile.STATE_CONNECTED) {
+                        Log.i(TAG, "connectBleGattOnDemand: GATT already connected, skipping TAK");
+                        processedResponses.put(
+                                device, FluentFuture.from(Futures.immediateFuture(responseData)));
+                        return;
+                    }
+
+                    Log.i(TAG, "Initiating GATT connection for peer " + device);
+
+                    peer.mBleGattClientHelper =
+                            new BleGattClientHelper(
+                                    mInjector.getContext(),
                                     mOobExecutor,
-                                    (isConnected) ->
-                                            peer.mGattConnectedByRangingService = isConnected,
-                                    (connectedDevice) ->
-                                            peer.mConnectedBluetoothDevice = connectedDevice);
+                                    serviceUuid,
+                                    BleGattUtils.bytesToUuid(csV4.getGattCharacteristicUuid()),
+                                    csV4.getTakSupported(),
+                                    csV4.getGattInitiatorAuthToken(),
+                                    csV4.getTakKey());
+
+                    FluentFuture<byte[]> connectionFuture =
+                            FluentFuture.from(peer.mBleGattClientHelper.connect())
+                                    .transform(
+                                            connectedDevice -> {
+                                                Log.i(
+                                                        TAG,
+                                                        "BLE GATT connected for peer: " + device);
+                                                if (connectedDevice != null) {
+                                                    peer.mConnectedBluetoothDevice =
+                                                            connectedDevice;
+                                                }
+                                                return responseData;
+                                            },
+                                            mOobExecutor)
+                                    .catching(
+                                            Throwable.class,
+                                            ex -> {
+                                                Log.e(
+                                                        TAG,
+                                                        "Failed to establish BLE GATT for peer: "
+                                                                + device,
+                                                        ex);
+                                                return responseData;
+                                            },
+                                            mOobExecutor);
 
                     processedResponses.put(device, connectionFuture);
+                });
+
+        return FluentFuture.from(
+                Futures.whenAllComplete(processedResponses.values())
+                        .call(() -> handleFailedFutures(processedResponses), mOobExecutor));
+    }
+
+    // Function is a NoOp if Bugfix 26Q4 flag is off
+    private FluentFuture<Map<RangingDevice, byte[]>> startTakOnDemand(
+            Map<RangingDevice, byte[]> responses) {
+        if (!RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
+            return FluentFuture.from(Futures.immediateFuture(responses));
+        }
+
+        if (!getTechnologiesToRequest().contains(RangingTechnology.CS)) {
+            Log.i(TAG, "BLE CS is not requested. Skipping TAK.");
+            return FluentFuture.from(Futures.immediateFuture(responses));
+        }
+
+        Map<RangingDevice, FluentFuture<byte[]>> processedResponses = new HashMap<>();
+
+        responses.forEach(
+                (device, responseData) -> {
+                    OobPeer peer = mPeers.get(device);
+                    if (peer == null) {
+                        processedResponses.put(
+                                device, FluentFuture.from(Futures.immediateFuture(responseData)));
+                        return;
+                    }
+
+                    if (peer.mBleGattClientHelper == null) {
+                        Log.i(TAG, "startTakOnDemand: Null GATT client, skipping TAK.");
+                        processedResponses.put(
+                                device, FluentFuture.from(Futures.immediateFuture(responseData)));
+                        return;
+                    }
+
+                    Log.i(TAG, "Initiating TAK auth for peer " + device);
+                    FluentFuture<byte[]> takFuture =
+                            FluentFuture.from(peer.mBleGattClientHelper.startTak())
+                                    .transform(
+                                            unused -> {
+                                                Log.i(TAG, "TAK auth completed");
+                                                return responseData;
+                                            },
+                                            mOobExecutor)
+                                    .catching(
+                                            Throwable.class,
+                                            ex -> {
+                                                Log.e(TAG, "Failed to establish TAK", ex);
+                                                return responseData;
+                                            },
+                                            mOobExecutor);
+
+                    processedResponses.put(device, takFuture);
                 });
 
         return FluentFuture.from(

@@ -202,7 +202,7 @@ public class OobResponderProtocol {
             String localBluetoothAddress = (bluetoothAdapter != null) ?
                     bluetoothAdapter.getAddress() : FAKE_BLE_ADDRESS;
 
-            if (RangingInjector.isFlagEnabled("rangingStackUpdates26Q4")) {
+            if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
                 int oobVersionInt = Byte.toUnsignedInt(mVersion.toByte());
                 switch (oobVersionInt) {
                     case 1, 2, 3 -> {
@@ -228,6 +228,14 @@ public class OobResponderProtocol {
                                         .setGattServiceUuid(
                                                 BleGattUtils.uuidToBytes(
                                                         mBleGattServerConfig.getServiceUuid()))
+                                        .setGattCharacteristicUuid(
+                                                BleGattUtils.uuidToBytes(
+                                                        mBleGattServerConfig
+                                                                .getCharacteristicUuid()))
+                                        .setGattInitiatorAuthToken(
+                                                mBleGattServerConfig.getGattInitiatorAuthToken())
+                                        .setTakKey(mBleGattServerConfig.getTakKey())
+                                        .setTakSupported(mBleGattServerConfig.isTakSupported())
                                         .build());
                     }
                 }

@@ -53,6 +53,10 @@ public final class BleCsCapabilitiesTest {
                     .setSecurityLevels((byte) bitset(List.of(2, 4)))
                     .setAddress(macAddressToBytes(FAKE_MAC_ADDRESS))
                     .setGattServiceUuid(FAKE_GATT_SERVICE_UUID)
+                    .setGattCharacteristicUuid(new byte[16])
+                    .setGattInitiatorAuthToken(new byte[16])
+                    .setTakKey(new byte[16])
+                    .setTakSupported(true)
                     .build();
 
     private static final byte[] csTechHeaderV1Bytes =
@@ -64,12 +68,14 @@ public final class BleCsCapabilitiesTest {
             };
 
     private static final byte[] csTechHeaderV4Bytes =
-            new byte[]{
-                    // Technology Id
-                    0x01,
-                    // Size = 1 (security_levels) + 6 (address) + 16 (gatt_service_uuid)
-                    // + 2 (offset) = 25 (0x19)
-                    0x19,
+            new byte[] {
+                // Technology Id
+                0x01,
+                // Size = 1 (security_levels) + 6 (address) + 16 (gatt_service_uuid)
+                // + 16 (gatt_characteristic_uuid) + 16 (gatt_initiator_auth_token)
+                // + 16 (tak_key) + 1 (tak_supported)
+                // + 2 (offset) = 74 (0x4A)
+                0x4A,
             };
 
     private static final byte[] unknownTechHeaderBytes =
@@ -96,8 +102,11 @@ public final class BleCsCapabilitiesTest {
     private static final byte[] csCapabilityV4Bytes =
             Bytes.concat(
                     csCapabilityV1Bytes,
-                    FAKE_GATT_SERVICE_UUID
-            );
+                    FAKE_GATT_SERVICE_UUID,
+                    // gatt_characteristic_uuid (16), gatt_initiator_auth_token (16), tak_key (16)
+                    new byte[48],
+                    new byte[] {0x01} // tak_supported (true)
+                    );
 
     private static final byte[] csCapabilityV1WithHeaderBytes =
             Bytes.concat(csTechHeaderV1Bytes, csCapabilityV1Bytes);
