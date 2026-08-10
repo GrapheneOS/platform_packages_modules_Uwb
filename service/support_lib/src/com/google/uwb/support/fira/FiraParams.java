@@ -725,7 +725,7 @@ public abstract class FiraParams extends Params {
             STATUS_CODE_DATA_TRANSFER_PHASE_CONFIG_ERROR_DUPLICATE_SLOT_ASSIGNMENT = 1;
     public static final int STATUS_CODE_DATA_TRANSFER_PHASE_CONFIG_ERROR_DTPML_OVERSIZE = 2;
 
-    /** State change reason codes defined in UCI table-15 */
+    /** State change reason codes defined in UCI table-17 */
     @IntDef(
             value = {
                 STATE_CHANGE_REASON_CODE_BY_COMMANDS,
@@ -740,6 +740,11 @@ public abstract class FiraParams extends Params {
                 STATE_CHANGE_REASON_CODE_ERROR_HUS_CFP_PHASE_TOO_SHORT,
                 STATE_CHANGE_REASON_CODE_ERROR_HUS_CAP_PHASE_TOO_SHORT,
                 STATE_CHANGE_REASON_CODE_ERROR_HUS_OTHERS,
+                STATE_CHANGE_REASON_CODE_ERROR_UWB_INITIATION_TIME_EXPIRED,
+                STATE_CHANGE_REASON_CODE_ERROR_HUS_INVALID_SLOT_DURATION,
+                STATE_CHANGE_REASON_CODE_ERROR_STATUS_CMT3_SEGMENTATION_NOT_POSSIBLE,
+                STATE_CHANGE_REASON_CODE_ERROR_HOPPING_NOT_ALLOWED_ON_REF_SESSION,
+                STATE_CHANGE_REASON_CODE_ERROR_BLOCK_STRIDING_NOT_ALLOWED_ON_REF_SESSION,
             })
     public @interface StateChangeReasonCode {}
 
@@ -755,6 +760,14 @@ public abstract class FiraParams extends Params {
     public static final int STATE_CHANGE_REASON_CODE_ERROR_HUS_CFP_PHASE_TOO_SHORT = 0x27;
     public static final int STATE_CHANGE_REASON_CODE_ERROR_HUS_CAP_PHASE_TOO_SHORT = 0x28;
     public static final int STATE_CHANGE_REASON_CODE_ERROR_HUS_OTHERS = 0x29;
+    public static final int STATE_CHANGE_REASON_CODE_ERROR_UWB_INITIATION_TIME_EXPIRED = 0x42;
+    public static final int STATE_CHANGE_REASON_CODE_ERROR_HUS_INVALID_SLOT_DURATION = 0x43;
+    public static final int
+            STATE_CHANGE_REASON_CODE_ERROR_STATUS_CMT3_SEGMENTATION_NOT_POSSIBLE = 0x44;
+    public static final int
+            STATE_CHANGE_REASON_CODE_ERROR_HOPPING_NOT_ALLOWED_ON_REF_SESSION = 0x45;
+    public static final int
+            STATE_CHANGE_REASON_CODE_ERROR_BLOCK_STRIDING_NOT_ALLOWED_ON_REF_SESSION = 0x46;
 
     /** Multicast controlee add/delete actions defined in UCI */
     @IntDef(
