@@ -57,6 +57,11 @@ public class UwbSessionNotificationHelper {
                 break;
             case UwbUciConstants.REASON_ERROR_SESSION_KEY_NOT_FOUND:
             case UwbUciConstants.REASON_ERROR_SUB_SESSION_KEY_NOT_FOUND:
+            case UwbUciConstants.REASON_ERROR_UWB_INITIATION_TIME_EXPIRED:
+            case UwbUciConstants.REASON_ERROR_HUS_INVALID_SLOT_DURATION:
+            case UwbUciConstants.REASON_ERROR_STATUS_CMT3_SEGMENTATION_NOT_POSSIBLE:
+            case UwbUciConstants.REASON_ERROR_HOPPING_NOT_ALLOWED_ON_REF_SESSION:
+            case UwbUciConstants.REASON_ERROR_BLOCK_STRIDING_NOT_ALLOWED_ON_REF_SESSION:
                 rangingChangeReason = RangingChangeReason.PROTOCOL_SPECIFIC;
                 break;
             case UwbUciConstants.REASON_REGULATION_UWB_OFF:
