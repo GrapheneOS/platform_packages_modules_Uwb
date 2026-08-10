@@ -19,6 +19,9 @@ package com.android.server.ranging.blegatt;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.os.Build;
+import android.ranging.RangingDevice;
+import android.ranging.oob.DeviceHandle;
+import android.ranging.oob.OobInitiatorRangingConfig;
 
 import com.android.server.ranging.RangingInjector;
 
@@ -125,5 +128,15 @@ public class BleGattUtils {
         }
 
         return false;
+    }
+
+    /** Extracts the user-provided BluetoothDevice from the session config. */
+    public static BluetoothDevice getUserProvidedBluetoothDevice(
+            OobInitiatorRangingConfig config, RangingDevice device) {
+        return config.getDeviceHandles().stream()
+                .filter(dh -> dh.getRangingDevice().equals(device))
+                .findFirst()
+                .map(DeviceHandle::getBluetoothDevice)
+                .orElse(null);
     }
 }
