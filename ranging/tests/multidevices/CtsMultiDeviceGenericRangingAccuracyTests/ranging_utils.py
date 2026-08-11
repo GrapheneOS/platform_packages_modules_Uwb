@@ -22,7 +22,7 @@ import lib.params as ranging_params
 _DEFAULT_RANGING_MEASURE_COUNTS = 1000
 _WAIT_FOR_RANGING_DATA_TIMEOUT = datetime.timedelta(minutes=20)
 _WAIT_FOR_RSSI_TIMEOUT_SEC = 2400
-_BATCH_INTERVAL_SEC = 5
+_BATCH_INTERVAL_SEC = 0.5
 _NO_DATA_TIMEOUT_SEC = 300
 
 _BLE_CS_ACCEPTABLE_RANGE_DEVIATION = 0.5
@@ -597,12 +597,14 @@ def start_ble_rssi_test_and_get_data_pure_scan(
   Returns:
     A list of RSSI measurements (in dBm) collected by the Scanner.
   """
-  advertiser.log.info("Starting BLE advertising...")
-
-  unique_name = f"Target_{random.randint(1000, 9999)}"
-  advertiser.mbs.btSetName(unique_name)
+  service_uuid = f"0000{random.randint(0x1000, 0xdfff):04x}-0000-1000-8000-00805f9b34fb"
+  advertise_data = {
+      "IncludeDeviceName": False,
+      "IncludeTxPowerLevel": False,
+      "ServiceData": [{"UUID": service_uuid}],
+  }
   advertiser_handler = advertiser.mbs.bleStartAdvertising(
-      dict(ranging_params.ADVERTISE_SETTINGS), dict(ranging_params.ADVERTISE_DATA), None
+      dict(ranging_params.ADVERTISE_SETTINGS), advertise_data, None
   )
 
   try:
@@ -613,7 +615,7 @@ def start_ble_rssi_test_and_get_data_pure_scan(
 
   scanner.log.info("Starting BLE scanning...")
 
-  scan_filter = [{"DeviceName": unique_name}]
+  scan_filter = [{"ServiceUuid": service_uuid}]
   scanner_handler = scanner.mbs.bleStartScan(
       scan_filter, dict(ranging_params.SCAN_SETTINGS)
   )
@@ -642,11 +644,10 @@ def start_ble_rssi_test_and_get_data_pure_scan(
 
       for event in events:
         res = event.data.get("result", {})
-        if res.get("ScanRecord", {}).get("DeviceName") == unique_name:
-          if (rssi := res.get("Rssi")) is not None:
-            rssi_list.append(int(rssi))
-            if len(rssi_list) >= sample_count:
-              break
+        if (rssi := res.get("Rssi")) is not None:
+          rssi_list.append(int(rssi))
+          if len(rssi_list) >= sample_count:
+            break
 
       logging.info(
           f"Collected {len(rssi_list)}/{sample_count} samples (Last batch: {len(events)})"
