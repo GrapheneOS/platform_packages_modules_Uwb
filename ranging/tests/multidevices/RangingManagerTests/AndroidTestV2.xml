@@ -30,21 +30,11 @@
 
     <device name="AndroidDevice">
         <target_preparer class="AndroidInstallAppsDecorator" />
-        <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
-            <option name="run-command" value="settings put global hidden_api_policy 1" />
-            <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS com.google.snippet.ranging" />
-            <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS com.google.snippet.ranging" />
-            <option name="teardown-command" value="settings delete global hidden_api_policy" />
-        </target_preparer>
+
     </device>
     <device name="AndroidDevice">
         <target_preparer class="AndroidInstallAppsDecorator" />
-        <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
-            <option name="run-command" value="settings put global hidden_api_policy 1" />
-            <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS com.google.snippet.ranging" />
-            <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS com.google.snippet.ranging" />
-            <option name="teardown-command" value="settings delete global hidden_api_policy" />
-        </target_preparer>
+
     </device>
 
     <test class="MoblyAospTest" />
