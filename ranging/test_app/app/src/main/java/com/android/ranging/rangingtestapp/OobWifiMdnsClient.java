@@ -132,6 +132,18 @@ public class OobWifiMdnsClient implements TransportHandle {
                     int dataSize = mInputStream.read(data);
                     printLog("Received data size: " + dataSize);
                     if (dataSize > 0) {
+                        // Check if it's our custom STOP signal
+                        String receivedStr = new String(data, 0, dataSize);
+                        if ("STOP_RANGING".equals(receivedStr)) {
+                            printLog("Received STOP_RANGING signal from peer");
+                            ReceiveCallback cb = mReceiveCallback;
+                            mReceiveCallback = null;
+                            if (mReceiveExecutor != null && cb != null) {
+                                mReceiveExecutor.execute(() -> cb.onClose());
+                            }
+                            continue;
+                        }
+
                         int waits = 0;
                         while ((mReceiveCallback == null || mReceiveExecutor == null)
                                 && waits < 50) {
@@ -181,7 +193,19 @@ public class OobWifiMdnsClient implements TransportHandle {
 
     @Override
     public void close() {
-        // No-op to prevent system RangingSession from tearing down our persistent OOB link.
+        ReceiveCallback cb = mReceiveCallback;
+        mReceiveCallback = null;
+
+        if (cb != null) {
+            // Send a custom STOP signal to the peer over the persistent socket
+            sendData("STOP_RANGING".getBytes());
+
+            // Notify the local framework that the transport is "closed" for this session
+            // This fixes the bug where the UI gets stuck at "stopping..."
+            if (mReceiveExecutor != null) {
+                mReceiveExecutor.execute(() -> cb.onClose());
+            }
+        }
     }
 
     public void shutdown() {
