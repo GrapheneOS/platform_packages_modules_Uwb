@@ -623,7 +623,6 @@ public final class UwbManager {
      *
      * @return {@link PersistableBundle} of the device's supported UWB protocols and parameters
      */
-    // TODO(b/205614701): Add documentation about how to find the relevant chipId
     @NonNull
     @RequiresPermission(permission.UWB_PRIVILEGED)
     public PersistableBundle getSpecificationInfo(@NonNull String chipId) {
