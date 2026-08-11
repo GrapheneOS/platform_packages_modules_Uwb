@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use log::error;
-use tokio::sync::{mpsc, Notify};
+use tokio::sync::{Notify, mpsc};
 use tokio::time::timeout;
 
 use crate::error::{Error, Result};
@@ -93,6 +93,10 @@ impl MockUciHal {
             }
         }
         true
+    }
+
+    pub fn drop_packet_sender(&mut self) {
+        *self.packet_sender.lock().unwrap() = None;
     }
 
     // Receive a UCI packet (eg: UCI DATA_MESSAGE_RCV), from UWBS to Host.

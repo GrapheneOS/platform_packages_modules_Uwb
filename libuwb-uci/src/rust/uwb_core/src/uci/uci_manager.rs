@@ -19,7 +19,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use log::{debug, error, info, warn};
 use num_traits::FromPrimitive;
-use tokio::sync::{mpsc, oneshot, Mutex};
+use tokio::sync::{Mutex, mpsc, oneshot};
 
 use crate::error::{Error, Result};
 use crate::params::uci_packets::{
@@ -32,7 +32,7 @@ use crate::params::uci_packets::{
     SessionUpdateControllerMulticastResponse, SessionUpdateDtTagRangingRoundsResponse,
     SetAppConfigResponse, UciDataPacket, UciDataPacketHal, UpdateMulticastListAction,
 };
-use crate::params::utils::{bytes_to_u16, bytes_to_u64, bytes_to_u8};
+use crate::params::utils::{bytes_to_u8, bytes_to_u16, bytes_to_u64};
 use crate::params::{FiraLogicalLinkVersion, UCIMajorVersion};
 use crate::uci::command::UciCommand;
 use crate::uci::message::UciMessage;
@@ -44,12 +44,12 @@ use crate::uci::response::UciResponse;
 use crate::uci::timeout_uci_hal::TimeoutUciHal;
 use crate::uci::uci_hal::{UciHal, UciHalPacket};
 use crate::uci::uci_logger::{UciLogger, UciLoggerMode, UciLoggerWrapper};
-use crate::utils::{clean_mpsc_receiver, PinSleep};
+use crate::utils::{PinSleep, clean_mpsc_receiver};
 use pdl_runtime::Packet;
 use std::collections::{HashMap, VecDeque};
 use uwb_uci_packets::{
-    fragment_data_msg_send, ControleePhaseList, ControllerPhaseList, DataPacket, LinkLayerMode,
-    RawUciControlPacket, UciDefragPacket,
+    ControleePhaseList, ControllerPhaseList, DataPacket, LinkLayerMode, RawUciControlPacket,
+    UciDefragPacket, fragment_data_msg_send,
 };
 
 #[cfg(target_os = "android")]
@@ -1550,6 +1550,9 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
             UciDefragPacket::Control(packet) => {
                 self.logger.log_uci_response_or_notification(&packet);
 
+                let rx_gid: u32 = packet.group_id().into();
+                let rx_oid: u32 = packet.opcode() as u32;
+
                 // Use a safe value of Fira 1.x as the UWBS UCI version.
                 let uci_fira_major_version = self.get_uwbs_uci_major_version().unwrap_or(1);
                 match (
@@ -1564,7 +1567,7 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
                     .try_into()
                 {
                     Ok(UciMessage::Response(resp)) => {
-                        self.handle_response(resp).await;
+                        self.handle_response(rx_gid, rx_oid, resp).await;
                     }
                     Ok(UciMessage::Notification(notf)) => {
                         self.handle_notification(notf).await;
@@ -1581,12 +1584,18 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
             UciDefragPacket::Raw(result, raw_uci_control_packet) => {
                 // Handle response to raw UCI cmd. We want to send it back as
                 // raw UCI message instead of standard response message.
+                let rx_gid: u32 = raw_uci_control_packet.gid.into();
+                let rx_oid: u32 = raw_uci_control_packet.oid.into();
+                let (tx_gid, tx_oid) = match self.last_raw_cmd.clone() {
+                    Some(cmd) => (cmd.gid.into(), cmd.oid.into()),
+                    None => (rx_gid, rx_oid),
+                };
                 let resp = match result {
                     Ok(()) => {
                         // We should receive only a valid UCI response packet here.
                         UciResponse::RawUciCmd(Ok(RawUciMessage {
-                            gid: raw_uci_control_packet.gid.into(),
-                            oid: raw_uci_control_packet.oid.into(),
+                            gid: rx_gid,
+                            oid: rx_oid,
                             payload: raw_uci_control_packet.payload,
                         }))
                     }
@@ -1594,13 +1603,13 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
                     // lib.rs and defined in the PDL uci_packets.rs) and the uwb_core::Error enums.
                     Err(_) => UciResponse::RawUciCmd(Err(Error::Unknown)),
                 };
-                self.handle_response(resp).await;
+                self.handle_response(tx_gid, tx_oid, resp).await;
                 self.last_raw_cmd = None;
             }
         }
     }
 
-    async fn handle_response(&mut self, resp: UciResponse) {
+    async fn handle_response(&mut self, rx_gid: u32, rx_oid: u32, resp: UciResponse) {
         if resp.need_retry() {
             self.retry_uci_cmd().await;
             return;
@@ -1617,7 +1626,28 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
 
         match self.uci_cmd_retryer.take() {
             Some(uci_cmd_retryer) => {
-                uci_cmd_retryer.send_result(Ok(resp));
+                let is_expected = match std::convert::TryInto::<
+                    crate::params::uci_packets::UciControlPacket,
+                >::try_into(uci_cmd_retryer.cmd.clone())
+                {
+                    Ok(cmd_packet) => {
+                        let tx_gid: u32 = cmd_packet.group_id().into();
+                        let tx_oid: u32 = cmd_packet.opcode() as u32;
+                        tx_gid == rx_gid && tx_oid == rx_oid
+                    }
+                    Err(_) => false, // fallback
+                };
+                if is_expected {
+                    uci_cmd_retryer.send_result(Ok(resp));
+                } else {
+                    log::debug!(
+                        "Received mismatched response GID/OID! Expected: {:?}, received GID: {}, OID: {}",
+                        uci_cmd_retryer.cmd,
+                        rx_gid,
+                        rx_oid
+                    );
+                    self.uci_cmd_retryer = Some(uci_cmd_retryer);
+                }
             }
             _ => {
                 warn!("Received an UCI response unexpectedly: {resp:?}");
@@ -2099,18 +2129,15 @@ enum UciManagerCmd {
 mod tests {
     use super::*;
 
-    use pdl_runtime::Packet;
-    use tokio::macros::support::Future;
-    use uwb_uci_packets::{
-        Controlee_V2_0_16_Byte_Version, Controlee_V2_0_32_Byte_Version, SessionGetCountCmd,
-        SessionGetCountRsp,
-    };
+    use std::future::Future;
 
+    use pdl_runtime::Packet;
+
+    use crate::params::UwbAddress;
     use crate::params::uci_packets::{
         AppConfigStatus, AppConfigTlvType, BitsPerSample, CapTlvType, Controlee, DataRcvStatusCode,
         DataTransferNtfStatusCode, RadarDataType, RfTestConfigTlvType, StatusCode,
     };
-    use crate::params::UwbAddress;
     use crate::uci::mock_uci_hal::MockUciHal;
     use crate::uci::mock_uci_logger::{MockUciLogger, UciLogEvent};
     use crate::uci::notification::CoreNotification;
@@ -2118,9 +2145,11 @@ mod tests {
     use crate::uci::uci_logger::NopUciLogger;
     use crate::utils::init_test_logging;
     use bytes::{BufMut, BytesMut};
-    use uwb_uci_packets::ControleeStatusV2;
-    use uwb_uci_packets::SessionUpdateControllerMulticastListRspV1Payload;
-    use uwb_uci_packets::SessionUpdateControllerMulticastListRspV2Payload;
+    use uwb_uci_packets::{
+        Controlee_V2_0_16_Byte_Version, Controlee_V2_0_32_Byte_Version, ControleeStatusV2,
+        SessionGetCountCmd, SessionGetCountRsp, SessionUpdateControllerMulticastListRspV1Payload,
+        SessionUpdateControllerMulticastListRspV2Payload,
+    };
 
     fn into_uci_hal_packets<
         E: std::fmt::Debug,
@@ -2616,6 +2645,48 @@ mod tests {
         )
         .await;
         assert!(mock_hal.wait_expected_calls_done().await);
+    }
+
+    #[tokio::test]
+    async fn test_session_init_unsolicited_response_ignored() {
+        let session_id = 0x123;
+        let session_type = SessionType::FiraRangingSession;
+        init_test_logging();
+
+        let mut hal = MockUciHal::new();
+        setup_hal_for_open(&mut hal);
+
+        // When session init is sent, pretend HAL returns some unsolicited response FIRST, then the successful one.
+        let cmd = UciCommand::SessionInit { session_id, session_type };
+        let unsolicited_resp = into_uci_hal_packets(uwb_uci_packets::GetCapsInfoRsp {
+            status: uwb_uci_packets::StatusCode::UciStatusOk,
+            tlvs: vec![],
+        });
+        let correct_resp = into_uci_hal_packets(uwb_uci_packets::SessionInitRsp {
+            status: uwb_uci_packets::StatusCode::UciStatusOk,
+        });
+        let mut notf = into_uci_hal_packets(uwb_uci_packets::SessionStatusNtf {
+            session_token: session_id,
+            session_state: uwb_uci_packets::SessionState::SessionStateInit,
+            reason_code: uwb_uci_packets::ReasonCode::StateChangeWithSessionManagementCommands
+                .into(),
+        });
+
+        let mut resp_packets = unsolicited_resp;
+        resp_packets.extend(correct_resp);
+        resp_packets.append(&mut notf);
+
+        hal.expected_send_command(cmd, resp_packets, Ok(()));
+        hal.expected_notify_session_initialized(session_id, Ok(()));
+
+        let uci_manager =
+            UciManagerImpl::new(hal.clone(), NopUciLogger::default(), UciLoggerMode::Disabled);
+        let result = uci_manager.open_hal().await;
+        assert!(result.is_ok());
+
+        let result = uci_manager.session_init(session_id, session_type).await;
+        assert!(result.is_ok());
+        assert!(hal.wait_expected_calls_done().await);
     }
 
     #[tokio::test]
@@ -4884,5 +4955,153 @@ mod tests {
             uci_manager.session_set_rf_test_config(session_id, vec![config_tlv]).await.unwrap();
         assert_eq!(result, expected_result);
         assert!(mock_hal.wait_expected_calls_done().await);
+    }
+
+    #[tokio::test]
+    async fn test_raw_cmd_unsolicited_response_ignored() {
+        init_test_logging();
+        let mut hal = MockUciHal::new();
+        setup_hal_for_open(&mut hal);
+
+        let mt = 0x1;
+        let gid = 0xf;
+        let oid = 0x3;
+        let payload = vec![0x1, 0x2, 0x3];
+        let correct_resp = into_uci_hal_packets(uwb_uci_packets::UciVendor_F_Response {
+            opcode: oid as u8,
+            payload: payload.clone(),
+        });
+
+        let mut resp_packets = into_uci_hal_packets(uwb_uci_packets::GetCapsInfoRsp {
+            status: uwb_uci_packets::StatusCode::UciStatusOk,
+            tlvs: vec![],
+        });
+        resp_packets.extend(correct_resp);
+
+        hal.expected_send_command(
+            UciCommand::RawUciCmd {
+                mt: mt as u32,
+                gid: gid as u32,
+                oid: oid as u32,
+                payload: payload.clone(),
+            },
+            resp_packets,
+            Ok(()),
+        );
+
+        let uci_manager =
+            UciManagerImpl::new(hal.clone(), NopUciLogger::default(), UciLoggerMode::Disabled);
+        let result = uci_manager.open_hal().await;
+        assert!(result.is_ok());
+
+        let result =
+            uci_manager.raw_uci_cmd(mt as u32, gid as u32, oid as u32, payload.clone()).await;
+        assert_eq!(result, Err(Error::Unknown));
+        assert!(hal.wait_expected_calls_done().await);
+    }
+
+    #[tokio::test]
+    async fn test_tx_oid_mismatch_unsolicited_response_ignored() {
+        let session_id = 0x123;
+        let session_type = SessionType::FiraRangingSession;
+        init_test_logging();
+
+        let mut hal = MockUciHal::new();
+        setup_hal_for_open(&mut hal);
+
+        let cmd = UciCommand::SessionInit { session_id, session_type };
+        let unsolicited_resp = into_uci_hal_packets(uwb_uci_packets::SessionDeinitRsp {
+            status: uwb_uci_packets::StatusCode::UciStatusOk,
+        }); // Mismatched OID but same GID!
+        let correct_resp = into_uci_hal_packets(uwb_uci_packets::SessionInitRsp {
+            status: uwb_uci_packets::StatusCode::UciStatusOk,
+        });
+        let mut notf = into_uci_hal_packets(uwb_uci_packets::SessionStatusNtf {
+            session_token: session_id,
+            session_state: uwb_uci_packets::SessionState::SessionStateInit,
+            reason_code: uwb_uci_packets::ReasonCode::StateChangeWithSessionManagementCommands
+                .into(),
+        });
+
+        let mut resp_packets = unsolicited_resp;
+        resp_packets.extend(correct_resp);
+        resp_packets.append(&mut notf);
+
+        hal.expected_send_command(cmd, resp_packets, Ok(()));
+        hal.expected_notify_session_initialized(session_id, Ok(()));
+
+        let uci_manager =
+            UciManagerImpl::new(hal.clone(), NopUciLogger::default(), UciLoggerMode::Disabled);
+        let result = uci_manager.open_hal().await;
+        assert!(result.is_ok());
+
+        let result = uci_manager.session_init(session_id, session_type).await;
+        assert!(result.is_ok());
+        assert!(hal.wait_expected_calls_done().await);
+    }
+
+    #[tokio::test]
+    async fn test_unsolicited_raw_response_no_pending_cmd() {
+        init_test_logging();
+        let mut hal = MockUciHal::new();
+        setup_hal_for_open(&mut hal);
+
+        let uci_manager =
+            UciManagerImpl::new(hal.clone(), NopUciLogger::default(), UciLoggerMode::Disabled);
+        let result = uci_manager.open_hal().await;
+        assert!(result.is_ok());
+
+        // Send an unsolicited raw response, which has GroupId=15 (Vendor).
+        // rx_gid=15, rx_oid=3
+        let unsolicited_resp = into_uci_hal_packets(uwb_uci_packets::UciVendor_F_Response {
+            opcode: 0x3,
+            payload: vec![1, 2, 3],
+        });
+
+        for packet in unsolicited_resp {
+            hal.receive_packet(packet).unwrap();
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert!(hal.wait_expected_calls_done().await);
+    }
+
+    #[tokio::test]
+    async fn test_hal_sender_dropped_handled_gracefully() {
+        init_test_logging();
+        let mut hal = MockUciHal::new();
+        setup_hal_for_open(&mut hal);
+
+        let uci_manager =
+            UciManagerImpl::new(hal.clone(), NopUciLogger::default(), UciLoggerMode::Disabled);
+        let result = uci_manager.open_hal().await;
+        assert!(result.is_ok());
+
+        // This drops the packet sender inside MockUciHal.
+        hal.drop_packet_sender();
+
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+
+        let result = uci_manager.session_get_count().await;
+        assert_eq!(result, Err(Error::BadParameters)); // Hal is closed now
+    }
+
+    #[tokio::test]
+    async fn test_handle_hal_packet_parse_error() {
+        init_test_logging();
+        let mut hal = MockUciHal::new();
+        setup_hal_for_open(&mut hal);
+
+        let uci_manager =
+            UciManagerImpl::new(hal.clone(), NopUciLogger::default(), UciLoggerMode::Disabled);
+        let result = uci_manager.open_hal().await;
+        assert!(result.is_ok());
+
+        // Construct a command packet and send it from the mock HAL which usually only sends responses.
+        // It should result in Err() when try_into UciMessage.
+        let cmd = uwb_uci_packets::SessionGetCountCmd {}.encode_to_vec().unwrap();
+        hal.receive_packet(cmd).unwrap();
+
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert!(hal.wait_expected_calls_done().await);
     }
 }
