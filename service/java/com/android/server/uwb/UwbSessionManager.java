@@ -566,8 +566,11 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
             return;
         }
 
-        if (dataTransferPhaseConfigStatus
-                == UwbUciConstants.STATUS_CODE_DATA_TRANSFER_PHASE_CONFIG_DTPCM_CONFIG_SUCCESS) {
+        if ((dataTransferPhaseConfigStatus
+                == UwbUciConstants.STATUS_CODE_DATA_TRANSFER_PHASE_CONFIG_DTPCM_CONFIG_SUCCESS)
+                || (dataTransferPhaseConfigStatus
+                == UwbUciConstants.STATUS_CODE_DATA_TRANSFER_PHASE_CONFIG_DTPML_REPETITION_DISABLED
+            )) {
             mSessionNotificationManager.onDataTransferPhaseConfigured(
                     uwbSession, dataTransferPhaseConfigStatus);
         } else {
