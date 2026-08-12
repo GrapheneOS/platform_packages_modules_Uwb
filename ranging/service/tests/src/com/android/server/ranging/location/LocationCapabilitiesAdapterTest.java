@@ -29,6 +29,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.location.LocationManager;
+import android.os.UserHandle;
 import android.os.UserManager;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -77,8 +78,9 @@ public class LocationCapabilitiesAdapterTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_RANGING_LOCATION_ENABLED)
     public void testGetAvailability_WhenLocationEnabledAndNoRestriction_ReturnsEnabled() {
-        when(mMockLocationManager.isLocationEnabled()).thenReturn(true);
-        when(mMockUserManager.hasUserRestriction(UserManager.DISALLOW_SHARE_LOCATION))
+        when(mMockLocationManager.isLocationEnabledForUser(UserHandle.CURRENT)).thenReturn(true);
+        when(mMockUserManager.hasUserRestrictionForUser(
+                        UserManager.DISALLOW_SHARE_LOCATION, UserHandle.CURRENT))
                 .thenReturn(false);
 
         mAdapter = new LocationCapabilitiesAdapter(mMockContext, mMockListener, mMockInjector);
@@ -89,8 +91,9 @@ public class LocationCapabilitiesAdapterTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_RANGING_LOCATION_ENABLED)
     public void testGetAvailability_WhenLocationDisabled_ReturnsDisabledUser() {
-        when(mMockLocationManager.isLocationEnabled()).thenReturn(false);
-        when(mMockUserManager.hasUserRestriction(UserManager.DISALLOW_SHARE_LOCATION))
+        when(mMockLocationManager.isLocationEnabledForUser(UserHandle.CURRENT)).thenReturn(false);
+        when(mMockUserManager.hasUserRestrictionForUser(
+                        UserManager.DISALLOW_SHARE_LOCATION, UserHandle.CURRENT))
                 .thenReturn(false);
 
         mAdapter = new LocationCapabilitiesAdapter(mMockContext, mMockListener, mMockInjector);
@@ -101,8 +104,9 @@ public class LocationCapabilitiesAdapterTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_RANGING_LOCATION_ENABLED)
     public void testGetAvailability_WhenRestrictionEnabled_ReturnsDisabledUser() {
-        when(mMockLocationManager.isLocationEnabled()).thenReturn(true);
-        when(mMockUserManager.hasUserRestriction(UserManager.DISALLOW_SHARE_LOCATION))
+        when(mMockLocationManager.isLocationEnabledForUser(UserHandle.CURRENT)).thenReturn(true);
+        when(mMockUserManager.hasUserRestrictionForUser(
+                        UserManager.DISALLOW_SHARE_LOCATION, UserHandle.CURRENT))
                 .thenReturn(true);
 
         mAdapter = new LocationCapabilitiesAdapter(mMockContext, mMockListener, mMockInjector);
@@ -113,8 +117,9 @@ public class LocationCapabilitiesAdapterTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_RANGING_LOCATION_ENABLED)
     public void testReceiver_NotifiesListenerOnUserRestrictionChanged() {
-        when(mMockLocationManager.isLocationEnabled()).thenReturn(true);
-        when(mMockUserManager.hasUserRestriction(UserManager.DISALLOW_SHARE_LOCATION))
+        when(mMockLocationManager.isLocationEnabledForUser(UserHandle.CURRENT)).thenReturn(true);
+        when(mMockUserManager.hasUserRestrictionForUser(
+                        UserManager.DISALLOW_SHARE_LOCATION, UserHandle.CURRENT))
                 .thenReturn(true);
 
         mAdapter = new LocationCapabilitiesAdapter(mMockContext, mMockListener, mMockInjector);
