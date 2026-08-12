@@ -717,6 +717,7 @@ public abstract class FiraParams extends Params {
                     STATUS_CODE_DATA_TRANSFER_PHASE_CONFIG_DTPCM_CONFIG_SUCCESS,
                     STATUS_CODE_DATA_TRANSFER_PHASE_CONFIG_ERROR_DUPLICATE_SLOT_ASSIGNMENT,
                     STATUS_CODE_DATA_TRANSFER_PHASE_CONFIG_ERROR_DTPML_OVERSIZE,
+                    STATUS_CODE_DATA_TRANSFER_PHASE_CONFIG_DTPML_REPETITION_DISABLED,
             })
     public @interface DataTransferPhaseConfigNtfStatusCode {}
 
@@ -724,6 +725,7 @@ public abstract class FiraParams extends Params {
     public static final int
             STATUS_CODE_DATA_TRANSFER_PHASE_CONFIG_ERROR_DUPLICATE_SLOT_ASSIGNMENT = 1;
     public static final int STATUS_CODE_DATA_TRANSFER_PHASE_CONFIG_ERROR_DTPML_OVERSIZE = 2;
+    public static final int STATUS_CODE_DATA_TRANSFER_PHASE_CONFIG_DTPML_REPETITION_DISABLED = 3;
 
     /** State change reason codes defined in UCI table-17 */
     @IntDef(
