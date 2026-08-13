@@ -98,3 +98,16 @@ package android.ranging.sensorfusion {
 
 }
 
+package android.ranging.wifi.rtt {
+
+  @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class WifiRttSpecificData implements android.os.Parcelable {
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public int getI2rTxLtfRepetitions();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public java.time.Duration getNtbMaxMeasurementDuration();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public java.time.Duration getNtbMinMeasurementDuration();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public int getNumRxSpatialStreams();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public int getNumTxSpatialStreams();
+    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public int getR2iTxLtfRepetitions();
+  }
+
+}
+

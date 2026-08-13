@@ -57,8 +57,8 @@ public class WifiRttSpecificDataTest {
         assertEquals(2412, data.getMeasurementChannelFrequencyMHz());
         assertArrayEquals(lci, data.getLci());
         assertEquals(0.5, data.getDistanceStandardDeviationMeters(), 0.0001);
-        assertEquals(Duration.ofNanos(100L*1000), data.getNtbMinMeasurementTime());
-        assertEquals(Duration.ofNanos(200L*1000), data.getNtbMaxMeasurementTime());
+        assertEquals(Duration.ofNanos(100L*1000), data.getNtbMinMeasurementDuration());
+        assertEquals(Duration.ofNanos(200L*1000), data.getNtbMaxMeasurementDuration());
         assertEquals(2, data.getI2rTxLtfRepetitions());
         assertEquals(3, data.getR2iTxLtfRepetitions());
         assertEquals(4, data.getNumTxSpatialStreams());
