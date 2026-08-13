@@ -51,6 +51,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -84,6 +85,9 @@ import android.uwb.UwbManager;
 
 import androidx.test.filters.SmallTest;
 import androidx.test.runner.AndroidJUnit4;
+
+import com.google.uwb.support.oemextension.DeviceStatus;
+import org.mockito.ArgumentCaptor;
 
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.internal.annotations.VisibleForTesting;
@@ -967,6 +971,30 @@ public class UwbServiceCoreTest {
         mUwbServiceCore.onCountryCodeChanged(STATUS_CODE_OK, "00");
         verify(cb).onAdapterStateChanged(UwbManager.AdapterStateCallback.STATE_DISABLED,
                 StateChangeReason.SYSTEM_REGULATION);
+    }
+
+    @Test
+    public void testNotifyAdapterState_exceptionInCallbackDoesNotBlockSubsequentCallbacks()
+            throws Exception {
+        IUwbAdapterStateCallbacks cb1 = mock(IUwbAdapterStateCallbacks.class);
+        IUwbAdapterStateCallbacks cb2 = mock(IUwbAdapterStateCallbacks.class);
+        when(cb1.asBinder()).thenReturn(mock(IBinder.class));
+        when(cb2.asBinder()).thenReturn(mock(IBinder.class));
+
+        mUwbServiceCore.registerAdapterStateCallbacks(cb1);
+        mUwbServiceCore.registerAdapterStateCallbacks(cb2);
+        clearInvocations(cb1, cb2);
+
+        doThrow(new RuntimeException("Simulated exception")).when(cb1)
+                .onAdapterStateChanged(anyInt(), anyInt());
+
+        mUwbServiceCore.notifyAdapterState(
+                AdapterState.STATE_ENABLED_INACTIVE, StateChangeReason.SYSTEM_POLICY);
+
+        verify(cb1).onAdapterStateChanged(
+                AdapterState.STATE_ENABLED_INACTIVE, StateChangeReason.SYSTEM_POLICY);
+        verify(cb2).onAdapterStateChanged(
+                AdapterState.STATE_ENABLED_INACTIVE, StateChangeReason.SYSTEM_POLICY);
     }
 
     @Test
@@ -2041,6 +2069,65 @@ public class UwbServiceCoreTest {
              fail("Unexpected exception "+ e);
         }
     }
+
+    @Test
+    public void testDeviceStatusNotificationDuringInitializationIsSuppressed() throws Exception {
+        IUwbAdapterStateCallbacks cb = mock(IUwbAdapterStateCallbacks.class);
+        when(cb.asBinder()).thenReturn(mock(IBinder.class));
+        mUwbServiceCore.registerAdapterStateCallbacks(cb);
+        verify(cb).onAdapterStateChanged(UwbManager.AdapterStateCallback.STATE_DISABLED,
+                StateChangeReason.UNKNOWN);
+        clearInvocations(cb);
+
+        final boolean[] earlyNotificationReceived = {false};
+
+        doAnswer(invocation -> {
+            mUwbServiceCore.onDeviceStatusNotificationReceived(
+                    UwbUciConstants.DEVICE_STATE_READY, TEST_DEFAULT_CHIP_ID);
+            try {
+                verify(cb).onAdapterStateChanged(anyInt(), anyInt());
+                earlyNotificationReceived[0] = true;
+            } catch (AssertionError e) {
+                // Suppressed successfully
+            }
+            return UWB_DEVICE_INFO_RESPONSE_MAP;
+        }).when(mNativeUwbManager).doInitialize();
+
+        doAnswer(invocation -> {
+            mUwbServiceCore.onCountryCodeChanged(STATUS_CODE_OK, VALID_COUNTRY_CODE);
+            return Pair.create(STATUS_CODE_OK, VALID_COUNTRY_CODE);
+        }).when(mUwbCountryCode).setCountryCode(anyBoolean());
+        when(mUwbCountryCode.getCountryCode()).thenReturn(VALID_COUNTRY_CODE);
+
+        mUwbServiceCore.setEnabled(true);
+        mTestLooper.dispatchAll();
+
+        assertThat(earlyNotificationReceived[0]).isFalse();
+        verify(cb, atLeastOnce()).onAdapterStateChanged(
+                UwbManager.AdapterStateCallback.STATE_ENABLED_INACTIVE,
+                StateChangeReason.SYSTEM_POLICY);
+    }
+
+    @Test
+    public void testEnable_throwsException_resetsDeviceStateToError() throws Exception {
+        IUwbOemExtensionCallback oemExtensionCb = mock(IUwbOemExtensionCallback.class);
+        mUwbServiceCore.registerOemExtensionCallback(oemExtensionCb);
+        clearInvocations(oemExtensionCb);
+
+        when(mNativeUwbManager.doInitialize()).thenThrow(
+                new RuntimeException("Injected initialization failure"));
+
+        mUwbServiceCore.setEnabled(true);
+        mTestLooper.dispatchAll();
+
+        ArgumentCaptor<PersistableBundle> bundleCaptor = ArgumentCaptor.forClass(
+            PersistableBundle.class);
+        verify(oemExtensionCb, atLeastOnce()).onDeviceStatusNotificationReceived(
+            bundleCaptor.capture());
+        DeviceStatus status = DeviceStatus.fromBundle(bundleCaptor.getValue());
+        assertThat(status.getDeviceState()).isEqualTo(UwbUciConstants.DEVICE_STATE_ERROR);
+    }
+
 
     @Test
     public void testRangingRoundsUpdateDtTag() throws Exception {
