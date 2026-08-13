@@ -31,6 +31,7 @@ import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
+import android.content.AttributionSource;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
@@ -39,6 +40,7 @@ import android.util.Log;
 
 import androidx.annotation.GuardedBy;
 
+import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.common.RangingUtils;
 
 import com.google.common.util.concurrent.Futures;
@@ -59,6 +61,7 @@ public class BleGattClientHelper {
 
     private enum State {
         GATT_DISCONNECTED,
+        GATT_PERMISSION_CHECK,
         GATT_SCANNING,
         GATT_CONNECTING,
         GATT_CONNECTED,
@@ -69,6 +72,8 @@ public class BleGattClientHelper {
     private final Object mLock = new Object();
 
     private final Context mContext;
+    private final AttributionSource mAttributionSource;
+    private final RangingInjector mRangingInjector;
     private final BluetoothManager mBluetoothManager;
     private final BluetoothAdapter mBluetoothAdapter;
     private final Handler mHandler;
@@ -103,10 +108,22 @@ public class BleGattClientHelper {
     private boolean mServiceChangedReceived = false;
 
     @GuardedBy("mLock")
+    private boolean mBtConnectPermissionStarted = false;
+
+    @GuardedBy("mLock")
+    private boolean mBtScanPermissionStarted = false;
+
+    @GuardedBy("mLock")
     private ScheduledFuture<?> mTimeoutTask;
 
-    public BleGattClientHelper(Context context, ScheduledExecutorService executor) {
+    public BleGattClientHelper(
+            Context context,
+            AttributionSource attributionSource,
+            RangingInjector rangingInjector,
+            ScheduledExecutorService executor) {
         mContext = context;
+        mAttributionSource = attributionSource;
+        mRangingInjector = rangingInjector;
         mBluetoothManager = context.getSystemService(BluetoothManager.class);
         mBluetoothAdapter = mBluetoothManager != null ? mBluetoothManager.getAdapter() : null;
         mHandler = new Handler(Looper.getMainLooper());
@@ -133,7 +150,10 @@ public class BleGattClientHelper {
      * @return A future that completes with the connected {@link BluetoothDevice} upon success.
      */
     public ListenableFuture<BluetoothDevice> connect(BluetoothDevice providedBluetoothDevice) {
+        SettableFuture<BluetoothDevice> future;
+
         synchronized (mLock) {
+            // Fast pre-check
             if ((mState == State.GATT_CONNECTED || mState == State.TAK_AUTHENTICATED)
                     && mGatt != null) {
                 Log.i(TAG, "Dynamic GATT already completed, state: " + mState);
@@ -143,15 +163,55 @@ public class BleGattClientHelper {
                 return mConnectFuture;
             }
 
-            SettableFuture<BluetoothDevice> future = SettableFuture.create();
-            mConnectFuture = future;
-
             if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled()) {
-                future.setException(
+                return Futures.immediateFailedFuture(
                         new IllegalStateException("Bluetooth adapter disabled or unavailable."));
+            }
+
+            // Claim the state to block concurrent connect() calls
+            mState = State.GATT_PERMISSION_CHECK;
+            future = SettableFuture.create();
+            mConnectFuture = future;
+        }
+
+        // Permission check
+        boolean btConnectGranted = false;
+        boolean btScanGranted = false;
+        try {
+            btConnectGranted =
+                    mRangingInjector.checkBtConnectPermissionForStartDataDelivery(
+                            mAttributionSource, "ranging dynamic ble gatt connect");
+            btScanGranted =
+                    mRangingInjector.checkBtScanPermissionForStartDataDelivery(
+                            mAttributionSource, "ranging dynamic ble gatt scan");
+        } catch (Exception e) {
+            Log.e(TAG, "Exception during permission check", e);
+        }
+
+        synchronized (mLock) {
+            mBtConnectPermissionStarted = btConnectGranted;
+            mBtScanPermissionStarted = btScanGranted;
+            // Check if close() was called while we were doing IPC
+            if (mState != State.GATT_PERMISSION_CHECK || mConnectFuture != future) {
+                Log.w(TAG, "Helper was closed during permission check. Aborting.");
+                if (mBtConnectPermissionStarted)
+                    mRangingInjector.finishBtConnectPermissionForDataDelivery(mAttributionSource);
+                if (mBtScanPermissionStarted)
+                    mRangingInjector.finishBtScanPermissionForDataDelivery(mAttributionSource);
+                return future; // close() already cancelled this future
+            }
+
+            if (!mBtConnectPermissionStarted || !mBtScanPermissionStarted) {
+                Log.e(TAG, "Failed to start BleGattClientHelper, check caller permission.");
+                future.setException(
+                        new SecurityException(
+                                "Ranging dynamic ble gatt is not allowed due to missing bluetooth"
+                                        + " permission"));
+                close();
                 return future;
             }
 
+            // Fast-path: already connected
             if (providedBluetoothDevice != null
                     && mBluetoothManager.getConnectionState(
                                     providedBluetoothDevice, BluetoothProfile.GATT)
@@ -170,13 +230,13 @@ public class BleGattClientHelper {
             if (mScanner == null) {
                 future.setException(
                         new IllegalStateException("Failed to get Bluetooth LE scanner."));
+                close();
                 return future;
             }
 
             Log.i(TAG, "Starting BLE Scan for Service UUID: " + mServiceUuid);
             ScanFilter filter =
                     new ScanFilter.Builder().setServiceUuid(new ParcelUuid(mServiceUuid)).build();
-
             ScanSettings settings =
                     new ScanSettings.Builder()
                             .setLegacy(false)
@@ -185,6 +245,7 @@ public class BleGattClientHelper {
                             .setPhy(ScanSettings.PHY_LE_ALL_SUPPORTED)
                             .build();
 
+            // Transition state and start scan
             mState = State.GATT_SCANNING;
             mScanner.startScan(Collections.singletonList(filter), settings, mScanCallback);
 
@@ -300,6 +361,15 @@ public class BleGattClientHelper {
                 mTakAuthFuture.setException(new CancellationException("Client disconnected"));
             }
             mTakAuthFuture = null;
+
+            if (mBtConnectPermissionStarted) {
+                mRangingInjector.finishBtConnectPermissionForDataDelivery(mAttributionSource);
+                mBtConnectPermissionStarted = false;
+            }
+            if (mBtScanPermissionStarted) {
+                mRangingInjector.finishBtScanPermissionForDataDelivery(mAttributionSource);
+                mBtScanPermissionStarted = false;
+            }
         }
     }
 

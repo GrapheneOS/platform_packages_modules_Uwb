@@ -16,6 +16,9 @@
 
 package com.android.server.ranging;
 
+import static android.Manifest.permission.BLUETOOTH_ADVERTISE;
+import static android.Manifest.permission.BLUETOOTH_CONNECT;
+import static android.Manifest.permission.BLUETOOTH_SCAN;
 import static android.Manifest.permission.RANGING;
 import static android.bluetooth.BluetoothDevice.BOND_BONDED;
 import static android.permission.PermissionManager.PERMISSION_GRANTED;
@@ -390,6 +393,66 @@ public class RangingInjector {
                 throw new SecurityException("Caller location AppOp is not allowed in background");
             }
         }
+    }
+
+    public boolean checkBtScanPermissionForStartDataDelivery(
+            @NonNull AttributionSource attributionSource, @NonNull String message) {
+        if (!attributionSource.checkCallingUid()) {
+            throw new SecurityException(
+                    "Invalid attribution source "
+                            + attributionSource
+                            + ", callingUid: "
+                            + Binder.getCallingUid());
+        }
+        int permissionCheckResult =
+                mPermissionManager.checkPermissionForStartDataDelivery(
+                        BLUETOOTH_SCAN, attributionSource, message);
+        return permissionCheckResult == PERMISSION_GRANTED;
+    }
+
+    public void finishBtScanPermissionForDataDelivery(
+            @NonNull AttributionSource attributionSource) {
+        mPermissionManager.finishDataDelivery(BLUETOOTH_SCAN, attributionSource);
+    }
+
+    public boolean checkBtAdvertisePermissionForStartDataDelivery(
+            @NonNull AttributionSource attributionSource, @NonNull String message) {
+        if (!attributionSource.checkCallingUid()) {
+            throw new SecurityException(
+                    "Invalid attribution source "
+                            + attributionSource
+                            + ", callingUid: "
+                            + Binder.getCallingUid());
+        }
+        int permissionCheckResult =
+                mPermissionManager.checkPermissionForStartDataDelivery(
+                        BLUETOOTH_ADVERTISE, attributionSource, message);
+        return permissionCheckResult == PERMISSION_GRANTED;
+    }
+
+    public void finishBtAdvertisePermissionForDataDelivery(
+            @NonNull AttributionSource attributionSource) {
+        mPermissionManager.finishDataDelivery(BLUETOOTH_ADVERTISE, attributionSource);
+    }
+
+    public boolean checkBtConnectPermissionForStartDataDelivery(
+            @NonNull AttributionSource attributionSource, @NonNull String message) {
+        if (!attributionSource.checkCallingUid()) {
+            throw new SecurityException(
+                    "Invalid attribution source "
+                            + attributionSource
+                            + ", callingUid: "
+                            + Binder.getCallingUid());
+        }
+        int permissionCheckResult =
+                mPermissionManager.checkPermissionForStartDataDelivery(
+                        BLUETOOTH_CONNECT, attributionSource, message);
+        return permissionCheckResult == PERMISSION_GRANTED;
+    }
+
+    public void finishBtConnectPermissionForDataDelivery(
+            @NonNull AttributionSource attributionSource) {
+        mPermissionManager.finishDataDelivery(BLUETOOTH_CONNECT, attributionSource);
     }
 
     /**

@@ -32,11 +32,14 @@ import android.bluetooth.le.AdvertisingSet;
 import android.bluetooth.le.AdvertisingSetCallback;
 import android.bluetooth.le.AdvertisingSetParameters;
 import android.bluetooth.le.BluetoothLeAdvertiser;
+import android.content.AttributionSource;
 import android.content.Context;
 import android.os.ParcelUuid;
 import android.util.Log;
 
 import androidx.annotation.GuardedBy;
+
+import com.android.server.ranging.RangingInjector;
 
 import java.security.SecureRandom;
 import java.util.Arrays;
@@ -49,6 +52,8 @@ public class BleGattServerHelper {
     private final Object mLock = new Object();
 
     private final Context mContext;
+    private final AttributionSource mAttributionSource;
+    private final RangingInjector mRangingInjector;
     private final ScheduledExecutorService mExecutor;
     private final BluetoothManager mBluetoothManager;
     private final BluetoothAdapter mBluetoothAdapter;
@@ -66,9 +71,21 @@ public class BleGattServerHelper {
     @GuardedBy("mLock")
     private boolean mIsRunning = false;
 
+    @GuardedBy("mLock")
+    private boolean mIsPermissionCheckInProgress = false;
+
+    private boolean mBtConnectPermissionStarted = false;
+    private boolean mBtAdvertisePermissionStarted = false;
+
     public BleGattServerHelper(
-            Context context, ScheduledExecutorService executor, BleGattServerConfig config) {
+            Context context,
+            AttributionSource attributionSource,
+            RangingInjector rangingInjector,
+            ScheduledExecutorService executor,
+            BleGattServerConfig config) {
         mContext = context;
+        mAttributionSource = attributionSource;
+        mRangingInjector = rangingInjector;
         mExecutor = executor;
         mConfig = config;
         mBluetoothManager = context.getSystemService(BluetoothManager.class);
@@ -77,13 +94,50 @@ public class BleGattServerHelper {
 
     public boolean startServer() {
         synchronized (mLock) {
-            if (mIsRunning) {
-                Log.w(TAG, "Server is already running");
+            if (mIsRunning || mIsPermissionCheckInProgress) {
+                Log.w(TAG, "Server is already running or starting");
                 return true;
             }
 
             if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled()) {
                 Log.e(TAG, "Bluetooth adapter is unavailable or disabled.");
+                return false;
+            }
+
+            mIsPermissionCheckInProgress = true;
+        }
+
+        boolean btConnectGranted = false;
+        boolean btAdvertiseGranted = false;
+        try {
+            btConnectGranted =
+                    mRangingInjector.checkBtConnectPermissionForStartDataDelivery(
+                            mAttributionSource, "ranging dynamic ble gatt server connect");
+            btAdvertiseGranted =
+                    mRangingInjector.checkBtAdvertisePermissionForStartDataDelivery(
+                            mAttributionSource, "ranging dynamic ble gatt server advertise");
+        } catch (Exception e) {
+            Log.e(TAG, "Exception during permission check", e);
+        }
+
+        synchronized (mLock) {
+            mBtConnectPermissionStarted = btConnectGranted;
+            mBtAdvertisePermissionStarted = btAdvertiseGranted;
+            // Check if stopServer() was called while we were doing permission check
+            if (!mIsPermissionCheckInProgress) {
+                Log.w(TAG, "Helper was stopped during permission check. Aborting.");
+                if (mBtConnectPermissionStarted)
+                    mRangingInjector.finishBtConnectPermissionForDataDelivery(mAttributionSource);
+                if (mBtAdvertisePermissionStarted)
+                    mRangingInjector.finishBtAdvertisePermissionForDataDelivery(mAttributionSource);
+                return false;
+            }
+
+            mIsPermissionCheckInProgress = false;
+
+            if (!mBtConnectPermissionStarted || !mBtAdvertisePermissionStarted) {
+                Log.e(TAG, "Failed to start BleGattServerHelper, check caller permission.");
+                stopServer(); // Will clean up the permissions we just obtained
                 return false;
             }
 
@@ -160,21 +214,30 @@ public class BleGattServerHelper {
 
     public void stopServer() {
         synchronized (mLock) {
-            if (!mIsRunning) {
-                return;
+            mIsPermissionCheckInProgress = false;
+
+            if (mIsRunning) {
+                Log.i(TAG, "Stopping GATT Server & LE Advertiser...");
+                stopAdvertising();
+
+                if (mGattServer != null) {
+                    mGattServer.clearServices();
+                    mGattServer.close();
+                    mGattServer = null;
+                }
+
+                mIsRunning = false;
+                Log.i(TAG, "Server stopped and resources cleaned up.");
             }
 
-            Log.i(TAG, "Stopping GATT Server & LE Advertiser...");
-            stopAdvertising();
-
-            if (mGattServer != null) {
-                mGattServer.clearServices();
-                mGattServer.close();
-                mGattServer = null;
+            if (mBtConnectPermissionStarted) {
+                mRangingInjector.finishBtConnectPermissionForDataDelivery(mAttributionSource);
+                mBtConnectPermissionStarted = false;
             }
-
-            mIsRunning = false;
-            Log.i(TAG, "Server stopped and resources cleaned up.");
+            if (mBtAdvertisePermissionStarted) {
+                mRangingInjector.finishBtAdvertisePermissionForDataDelivery(mAttributionSource);
+                mBtAdvertisePermissionStarted = false;
+            }
         }
     }
 

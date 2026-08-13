@@ -223,7 +223,12 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
                 Log.i(TAG, "Starting dynamic BLE GATT Server...");
                 if (mBleGattServerHelper == null) {
                     mBleGattServerHelper =
-                            new BleGattServerHelper(mInjector.getContext(), mOobExecutor, config);
+                            new BleGattServerHelper(
+                                    mInjector.getContext(),
+                                    mAttributionSource,
+                                    mInjector,
+                                    mOobExecutor,
+                                    config);
                 }
                 mBleGattServerHelper.startServer();
 
