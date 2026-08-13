@@ -135,6 +135,7 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
 
     private boolean mIsDiagnosticsEnabled = false;
     private byte mDiagramsFrameReportsFieldsFlags = 0;
+    private volatile boolean mIsInitializingHw = false;
 
     private final PowerManager.WakeLock mUwbWakeLock;
     private final Context mContext;
@@ -438,10 +439,16 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
 
             updateDeviceState(deviceState, chipId);
 
-            mUwbTask.computeAndNotifyAdapterStateChange(
-                    getReasonFromDeviceState(deviceState),
-                    mUwbCountryCode.getCountryCode(),
-                    mUwbCountryCode.getCountryCodeStatus());
+            if (!mIsInitializingHw) {
+                mUwbTask.computeAndNotifyAdapterStateChange(
+                        getReasonFromDeviceState(deviceState),
+                        mUwbCountryCode.getCountryCode(),
+                        mUwbCountryCode.getCountryCodeStatus());
+            } else {
+                Log.d(TAG, "Suppressing early adapter state notification ("
+                        + getDeviceStateString(deviceState) + ") because "
+                        + "initializeHw() is in progress");
+            }
         } catch (Exception e) {
             Log.e(TAG, "Exception in onDeviceStatusNotificationReceived");
         }
@@ -474,18 +481,27 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
     void notifyAdapterState(int adapterState, int reason) {
         Log.d(TAG, "notifyAdapterState(): adapterState = " + adapterState + ", reason = " + reason);
 
+        List<IUwbAdapterStateCallbacks> callbacksToNotify = new ArrayList<>();
         synchronized (mAdapterStateCallbacksList) {
             if (mAdapterStateCallbacksList.getRegisteredCallbackCount() > 0) {
                 final int count = mAdapterStateCallbacksList.beginBroadcast();
-                for (int i = 0; i < count; i++) {
-                    try {
-                        mAdapterStateCallbacksList.getBroadcastItem(i)
-                                .onAdapterStateChanged(adapterState, reason);
-                    } catch (RemoteException e) {
-                        Log.e(TAG, "onAdapterStateChanged is failed");
+                try {
+                    for (int i = 0; i < count; i++) {
+                        callbacksToNotify.add(mAdapterStateCallbacksList.getBroadcastItem(i));
                     }
+                } finally {
+                    mAdapterStateCallbacksList.finishBroadcast();
                 }
-                mAdapterStateCallbacksList.finishBroadcast();
+            }
+        }
+
+        for (IUwbAdapterStateCallbacks callback : callbacksToNotify) {
+            try {
+                callback.onAdapterStateChanged(adapterState, reason);
+            } catch (RemoteException e) {
+                Log.e(TAG, "onAdapterStateChanged failed", e);
+            } catch (Exception e) {
+                Log.e(TAG, "Exception during onAdapterStateChanged", e);
             }
         }
 
@@ -1348,6 +1364,7 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
 
         private void initializeHw() {
             try {
+                mIsInitializingHw = true;
                 WatchDogThread watchDog = new WatchDogThread("handleEnable", WATCHDOG_MS);
                 watchDog.start();
 
@@ -1408,7 +1425,19 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
                     watchDog.cancel();
                 }
             } catch (Exception e) {
-                e.printStackTrace();
+                Log.e(TAG, "Error initializing UWB HW", e);
+                try {
+                    for (String chipId : mUwbInjector.getMultichipData().getChipIds()) {
+                        updateDeviceState(UwbUciConstants.DEVICE_STATE_ERROR, chipId);
+                    }
+                } catch (Exception ex) {
+                    Log.e(TAG, "Error updating device state on initialization failure", ex);
+                }
+                for (InitializationFailureListener listener : mListeners) {
+                    listener.onFailure();
+                }
+            } finally {
+                mIsInitializingHw = false;
             }
         }
 
