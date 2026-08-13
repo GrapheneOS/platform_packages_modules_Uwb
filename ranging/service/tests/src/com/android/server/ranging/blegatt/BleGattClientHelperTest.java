@@ -123,15 +123,13 @@ public class BleGattClientHelperTest {
                             return true;
                         });
 
-        mHelper =
-                new BleGattClientHelper(
-                        mMockContext,
-                        mExecutor,
-                        SERVICE_UUID,
-                        CHAR_UUID,
-                        true, // isTakSupported
-                        AUTH_TOKEN,
-                        TAK_KEY);
+        mHelper = new BleGattClientHelper(mMockContext, mExecutor);
+        mHelper.setTakParameters(
+                SERVICE_UUID,
+                CHAR_UUID,
+                true, // isTakSupported
+                AUTH_TOKEN,
+                TAK_KEY);
 
         // Inject the mocked Handler if necessary for timeouts/tasks
         Field handlerField = BleGattClientHelper.class.getDeclaredField("mHandler");
@@ -142,7 +140,7 @@ public class BleGattClientHelperTest {
     @Test
     public void connect_whenBluetoothAdapterDisabled_futureFails() {
         when(mMockBluetoothAdapter.isEnabled()).thenReturn(false);
-        ListenableFuture<BluetoothDevice> future = mHelper.connect();
+        ListenableFuture<BluetoothDevice> future = mHelper.connect(null);
         assertTrue(future.isDone());
         assertThrows(ExecutionException.class, future::get);
     }
@@ -150,14 +148,46 @@ public class BleGattClientHelperTest {
     @Test
     public void connect_whenBluetoothLeScannerNull_futureFails() {
         when(mMockBluetoothAdapter.getBluetoothLeScanner()).thenReturn(null);
-        ListenableFuture<BluetoothDevice> future = mHelper.connect();
+        ListenableFuture<BluetoothDevice> future = mHelper.connect(null);
         assertTrue(future.isDone());
         assertThrows(ExecutionException.class, future::get);
     }
 
     @Test
     public void connect_startsScan() {
-        ListenableFuture<BluetoothDevice> future = mHelper.connect();
+        ListenableFuture<BluetoothDevice> future = mHelper.connect(null);
+
+        verify(mMockScanner).startScan(any(), any(), any(ScanCallback.class));
+        verify(mMockDevice, never())
+                .connectGatt(any(), any(Boolean.class), any(), any(Integer.class));
+        assertFalse(future.isDone());
+    }
+
+    @Test
+    public void connect_withProvidedDevice_alreadyConnected_connectsGattImmediately() {
+        when(mMockBluetoothManager.getConnectionState(mMockDevice, BluetoothProfile.GATT))
+                .thenReturn(BluetoothProfile.STATE_CONNECTED);
+
+        ListenableFuture<BluetoothDevice> future = mHelper.connect(mMockDevice);
+
+        ArgumentCaptor<BluetoothGattCallback> gattCallbackCaptor =
+                ArgumentCaptor.forClass(BluetoothGattCallback.class);
+        verify(mMockDevice)
+                .connectGatt(
+                        eq(mMockContext),
+                        eq(false),
+                        gattCallbackCaptor.capture(),
+                        eq(BluetoothDevice.TRANSPORT_LE));
+        verify(mMockScanner, never()).startScan(any(), any(), any(ScanCallback.class));
+        assertFalse(future.isDone());
+    }
+
+    @Test
+    public void connect_withProvidedDevice_notConnected_fallsBackToScan() {
+        when(mMockBluetoothManager.getConnectionState(mMockDevice, BluetoothProfile.GATT))
+                .thenReturn(BluetoothProfile.STATE_DISCONNECTED);
+
+        ListenableFuture<BluetoothDevice> future = mHelper.connect(mMockDevice);
 
         verify(mMockScanner).startScan(any(), any(), any(ScanCallback.class));
         verify(mMockDevice, never())
@@ -167,7 +197,7 @@ public class BleGattClientHelperTest {
 
     @Test
     public void onScanFailed_failsFuture() throws Exception {
-        ListenableFuture<BluetoothDevice> future = mHelper.connect();
+        ListenableFuture<BluetoothDevice> future = mHelper.connect(null);
 
         ArgumentCaptor<ScanCallback> scanCallbackCaptor =
                 ArgumentCaptor.forClass(ScanCallback.class);
@@ -183,7 +213,7 @@ public class BleGattClientHelperTest {
 
     @Test
     public void close_whenScanning_stopsScan() {
-        ListenableFuture<BluetoothDevice> unused = mHelper.connect();
+        ListenableFuture<BluetoothDevice> unused = mHelper.connect(null);
         ArgumentCaptor<ScanCallback> scanCallbackCaptor =
                 ArgumentCaptor.forClass(ScanCallback.class);
         verify(mMockScanner).startScan(any(), any(), scanCallbackCaptor.capture());
@@ -195,7 +225,7 @@ public class BleGattClientHelperTest {
 
     @Test
     public void connect_whenScanResultFound_connectsGatt() {
-        ListenableFuture<BluetoothDevice> unused = mHelper.connect();
+        ListenableFuture<BluetoothDevice> unused = mHelper.connect(null);
 
         ArgumentCaptor<ScanCallback> scanCallbackCaptor =
                 ArgumentCaptor.forClass(ScanCallback.class);
@@ -215,7 +245,7 @@ public class BleGattClientHelperTest {
                         eq(mMockContext), eq(false), any(), eq(BluetoothDevice.TRANSPORT_LE)))
                 .thenReturn(null);
 
-        ListenableFuture<BluetoothDevice> future = mHelper.connect();
+        ListenableFuture<BluetoothDevice> future = mHelper.connect(null);
 
         ArgumentCaptor<ScanCallback> scanCallbackCaptor =
                 ArgumentCaptor.forClass(ScanCallback.class);
@@ -231,7 +261,7 @@ public class BleGattClientHelperTest {
 
     @Test
     public void connect_whenGattFails_futureFails() {
-        ListenableFuture<BluetoothDevice> future = mHelper.connect();
+        ListenableFuture<BluetoothDevice> future = mHelper.connect(null);
 
         ArgumentCaptor<ScanCallback> scanCallbackCaptor =
                 ArgumentCaptor.forClass(ScanCallback.class);
@@ -261,7 +291,7 @@ public class BleGattClientHelperTest {
 
     @Test
     public void connect_whenGattConnected_completesFuture() throws Exception {
-        ListenableFuture<BluetoothDevice> future = mHelper.connect();
+        ListenableFuture<BluetoothDevice> future = mHelper.connect(null);
 
         ArgumentCaptor<ScanCallback> scanCallbackCaptor =
                 ArgumentCaptor.forClass(ScanCallback.class);
@@ -290,7 +320,7 @@ public class BleGattClientHelperTest {
     @Test
     public void connect_whenAlreadyConnected_returnsImmediateFuture() throws Exception {
         // 1. Do a standard connection to get into the GATT_CONNECTED state
-        ListenableFuture<BluetoothDevice> future1 = mHelper.connect();
+        ListenableFuture<BluetoothDevice> future1 = mHelper.connect(null);
 
         ArgumentCaptor<ScanCallback> scanCallbackCaptor =
                 ArgumentCaptor.forClass(ScanCallback.class);
@@ -314,7 +344,7 @@ public class BleGattClientHelperTest {
         assertTrue(future1.isDone());
 
         // 2. Call connect() again when already connected
-        ListenableFuture<BluetoothDevice> future2 = mHelper.connect();
+        ListenableFuture<BluetoothDevice> future2 = mHelper.connect(null);
 
         // 3. Verify it returns immediately
         assertTrue(future2.isDone());
@@ -326,7 +356,7 @@ public class BleGattClientHelperTest {
 
     @Test
     public void onConnectionStateChange_disconnect_cleansUp() throws Exception {
-        ListenableFuture<BluetoothDevice> future = mHelper.connect();
+        ListenableFuture<BluetoothDevice> future = mHelper.connect(null);
 
         ArgumentCaptor<ScanCallback> scanCallbackCaptor =
                 ArgumentCaptor.forClass(ScanCallback.class);
@@ -361,7 +391,7 @@ public class BleGattClientHelperTest {
     }
 
     private BluetoothGattCallback establishGattConnection() {
-        ListenableFuture<BluetoothDevice> unused = mHelper.connect();
+        ListenableFuture<BluetoothDevice> unused = mHelper.connect(null);
 
         ArgumentCaptor<ScanCallback> scanCallbackCaptor =
                 ArgumentCaptor.forClass(ScanCallback.class);
@@ -468,5 +498,139 @@ public class BleGattClientHelperTest {
         takCallbackCaptor.getValue().onTakSessionStatusChanged(mMockDevice, mMockTakStatus);
 
         takFuture.get(5, TimeUnit.SECONDS); // Should not throw
+    }
+
+    private BluetoothGattCallback establishGattConnectionWithProvidedDevice() {
+        when(mMockBluetoothManager.getConnectionState(mMockDevice, BluetoothProfile.GATT))
+                .thenReturn(BluetoothProfile.STATE_CONNECTED);
+        ListenableFuture<BluetoothDevice> unused = mHelper.connect(mMockDevice);
+
+        ArgumentCaptor<BluetoothGattCallback> gattCallbackCaptor =
+                ArgumentCaptor.forClass(BluetoothGattCallback.class);
+        verify(mMockDevice)
+                .connectGatt(
+                        eq(mMockContext),
+                        eq(false),
+                        gattCallbackCaptor.capture(),
+                        eq(BluetoothDevice.TRANSPORT_LE));
+        BluetoothGattCallback callback = gattCallbackCaptor.getValue();
+        callback.onConnectionStateChange(
+                mMockGatt, BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_CONNECTED);
+        return callback;
+    }
+
+    @Test
+    public void startTak_whenPeerTakNotSupported_skipsTakSequence() throws Exception {
+        mHelper.setTakParameters(SERVICE_UUID, CHAR_UUID, false, AUTH_TOKEN, TAK_KEY);
+        establishGattConnection();
+
+        ListenableFuture<Void> takFuture = mHelper.startTak();
+
+        assertTrue(takFuture.isDone());
+        takFuture.get(5, TimeUnit.SECONDS);
+        verify(mMockGatt, never()).discoverServices();
+    }
+
+    @Test
+    public void startTak_whenAlreadyConnected_defersDiscoverServicesUntilServiceChanged()
+            throws Exception {
+        BluetoothGattCallback gattCallback = establishGattConnectionWithProvidedDevice();
+        when(mMockDevice.getBondState()).thenReturn(BluetoothDevice.BOND_NONE);
+
+        ListenableFuture<Void> takFuture = mHelper.startTak();
+
+        assertFalse(takFuture.isDone());
+        verify(mMockGatt, never()).discoverServices();
+
+        gattCallback.onServiceChanged(mMockGatt);
+
+        verify(mMockGatt).discoverServices();
+    }
+
+    @Test
+    public void
+            startTak_whenAlreadyConnected_serviceChangedReceivedFirst_discoversServicesImmediately()
+                    throws Exception {
+        BluetoothGattCallback gattCallback = establishGattConnectionWithProvidedDevice();
+        when(mMockDevice.getBondState()).thenReturn(BluetoothDevice.BOND_NONE);
+
+        gattCallback.onServiceChanged(mMockGatt);
+        verify(mMockGatt, never()).discoverServices();
+
+        ListenableFuture<Void> takFuture = mHelper.startTak();
+
+        verify(mMockGatt).discoverServices();
+        assertFalse(takFuture.isDone());
+    }
+
+    @Test
+    public void startTak_whenServiceNotFound_completesTakFutureWithFailure() {
+        BluetoothGattCallback gattCallback = establishGattConnection();
+        when(mMockDevice.getBondState()).thenReturn(BluetoothDevice.BOND_NONE);
+        ListenableFuture<Void> takFuture = mHelper.startTak();
+
+        when(mMockGatt.getService(SERVICE_UUID)).thenReturn(null);
+
+        gattCallback.onServicesDiscovered(mMockGatt, BluetoothGatt.GATT_SUCCESS);
+
+        verify(mMockGatt, never()).writeCharacteristic(any(), any(), any(Integer.class));
+        assertTrue(takFuture.isDone());
+        assertThrows(ExecutionException.class, takFuture::get);
+    }
+
+    @Test
+    public void startTak_whenAuthCharacteristicNotFound_completesTakFutureWithFailure() {
+        BluetoothGattCallback gattCallback = establishGattConnection();
+        when(mMockDevice.getBondState()).thenReturn(BluetoothDevice.BOND_NONE);
+        ListenableFuture<Void> takFuture = mHelper.startTak();
+
+        when(mMockGatt.getService(SERVICE_UUID)).thenReturn(mMockGattService);
+        when(mMockGattService.getCharacteristic(CHAR_UUID)).thenReturn(null);
+
+        gattCallback.onServicesDiscovered(mMockGatt, BluetoothGatt.GATT_SUCCESS);
+
+        verify(mMockGatt, never()).writeCharacteristic(any(), any(), any(Integer.class));
+        assertTrue(takFuture.isDone());
+        assertThrows(ExecutionException.class, takFuture::get);
+    }
+
+    @Test
+    public void startTak_whenCharacteristicWriteFails_completesTakFutureWithFailure() {
+        BluetoothGattCallback gattCallback = establishGattConnection();
+        when(mMockDevice.getBondState()).thenReturn(BluetoothDevice.BOND_NONE);
+        ListenableFuture<Void> takFuture = mHelper.startTak();
+
+        when(mMockGatt.getService(SERVICE_UUID)).thenReturn(mMockGattService);
+        gattCallback.onServicesDiscovered(mMockGatt, BluetoothGatt.GATT_SUCCESS);
+
+        gattCallback.onCharacteristicWrite(
+                mMockGatt, mMockGattCharacteristic, BluetoothGatt.GATT_FAILURE);
+
+        assertTrue(takFuture.isDone());
+        assertThrows(ExecutionException.class, takFuture::get);
+    }
+
+    @Test
+    public void startTak_whenTakSessionFails_completesTakFutureWithFailure() {
+        BluetoothGattCallback gattCallback = establishGattConnection();
+        when(mMockDevice.getBondState()).thenReturn(BluetoothDevice.BOND_NONE);
+        ListenableFuture<Void> takFuture = mHelper.startTak();
+
+        when(mMockGatt.getService(SERVICE_UUID)).thenReturn(mMockGattService);
+        gattCallback.onServicesDiscovered(mMockGatt, BluetoothGatt.GATT_SUCCESS);
+
+        gattCallback.onCharacteristicWrite(
+                mMockGatt, mMockGattCharacteristic, BluetoothGatt.GATT_SUCCESS);
+
+        ArgumentCaptor<BluetoothDevice.TakCallback> takCallbackCaptor =
+                ArgumentCaptor.forClass(BluetoothDevice.TakCallback.class);
+        verify(mMockDevice).startTakSession(any(), any(), any(), takCallbackCaptor.capture());
+
+        when(mMockTakStatus.getStatusCode()).thenReturn(BluetoothStatusCodes.ERROR_UNKNOWN);
+
+        takCallbackCaptor.getValue().onTakSessionStatusChanged(mMockDevice, mMockTakStatus);
+
+        assertTrue(takFuture.isDone());
+        assertThrows(ExecutionException.class, takFuture::get);
     }
 }

@@ -74,11 +74,11 @@ public class BleGattClientHelper {
     private final Handler mHandler;
     private final ScheduledExecutorService mExecutor;
 
-    private final UUID mServiceUuid;
-    private final UUID mCharacteristicUuid;
-    private final boolean mPeerTakSupported;
-    private final byte[] mInitiatorAuthToken;
-    private final byte[] mTakKey;
+    private UUID mServiceUuid;
+    private UUID mCharacteristicUuid;
+    private boolean mPeerTakSupported;
+    private byte[] mInitiatorAuthToken;
+    private byte[] mTakKey;
 
     @GuardedBy("mLock")
     private BluetoothGatt mGatt;
@@ -95,22 +95,30 @@ public class BleGattClientHelper {
     @GuardedBy("mLock")
     private State mState = State.GATT_DISCONNECTED;
 
+    // Whether the GATT connection was already established by user
+    @GuardedBy("mLock")
+    private boolean mIsAlreadyConnected = false;
+
+    @GuardedBy("mLock")
+    private boolean mServiceChangedReceived = false;
+
     @GuardedBy("mLock")
     private ScheduledFuture<?> mTimeoutTask;
 
-    public BleGattClientHelper(
-            Context context,
-            ScheduledExecutorService executor,
-            UUID serviceUuid,
-            UUID characteristicUuid,
-            boolean peerTakSupported,
-            byte[] initiatorAuthToken,
-            byte[] takKey) {
+    public BleGattClientHelper(Context context, ScheduledExecutorService executor) {
         mContext = context;
         mBluetoothManager = context.getSystemService(BluetoothManager.class);
         mBluetoothAdapter = mBluetoothManager != null ? mBluetoothManager.getAdapter() : null;
         mHandler = new Handler(Looper.getMainLooper());
         mExecutor = executor;
+    }
+
+    public void setTakParameters(
+            UUID serviceUuid,
+            UUID characteristicUuid,
+            boolean peerTakSupported,
+            byte[] initiatorAuthToken,
+            byte[] takKey) {
         mServiceUuid = serviceUuid;
         mCharacteristicUuid = characteristicUuid;
         mPeerTakSupported = peerTakSupported;
@@ -124,7 +132,7 @@ public class BleGattClientHelper {
      *
      * @return A future that completes with the connected {@link BluetoothDevice} upon success.
      */
-    public ListenableFuture<BluetoothDevice> connect() {
+    public ListenableFuture<BluetoothDevice> connect(BluetoothDevice providedBluetoothDevice) {
         synchronized (mLock) {
             if ((mState == State.GATT_CONNECTED || mState == State.TAK_AUTHENTICATED)
                     && mGatt != null) {
@@ -141,6 +149,20 @@ public class BleGattClientHelper {
             if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled()) {
                 future.setException(
                         new IllegalStateException("Bluetooth adapter disabled or unavailable."));
+                return future;
+            }
+
+            if (providedBluetoothDevice != null
+                    && mBluetoothManager.getConnectionState(
+                                    providedBluetoothDevice, BluetoothProfile.GATT)
+                            == BluetoothProfile.STATE_CONNECTED) {
+                Log.i(TAG, "GATT already connected by user. Use provided BluetoothDevice.");
+                mGatt =
+                        providedBluetoothDevice.connectGatt(
+                                mContext, false, mGattCallback, BluetoothDevice.TRANSPORT_LE);
+                mState = State.GATT_CONNECTING;
+                mIsAlreadyConnected = true;
+                scheduleTimeoutLocked();
                 return future;
             }
 
@@ -194,8 +216,12 @@ public class BleGattClientHelper {
                 future.set(null);
             } else if (mPeerTakSupported) {
                 mState = State.TAK_AUTHENTICATING;
-                Log.i(TAG, "Discovering GATT services for TAK...");
-                mGatt.discoverServices(); // Entry point of GRAPI TAK workflow
+                // If is already GATT connected, TAK sequence cannot be started until
+                // initiator receives a {@link BluetoothGattCallback#onServiceChanged}.
+                if (!mIsAlreadyConnected || mServiceChangedReceived) {
+                    Log.i(TAG, "Discovering GATT services for TAK...");
+                    mGatt.discoverServices(); // Entry point of GRAPI TAK workflow
+                }
                 scheduleTimeoutLocked();
             } else {
                 Log.i(TAG, "Peer does not support TAK, skipping TAK.");
@@ -264,6 +290,8 @@ public class BleGattClientHelper {
                 mGatt = null;
             }
             mState = State.GATT_DISCONNECTED;
+            mIsAlreadyConnected = false;
+            mServiceChangedReceived = false;
             if (mConnectFuture != null && !mConnectFuture.isDone()) {
                 mConnectFuture.setException(new CancellationException("Client disconnected"));
             }
@@ -373,6 +401,23 @@ public class BleGattClientHelper {
                 }
 
                 @Override
+                public void onServiceChanged(BluetoothGatt gatt) {
+                    synchronized (mLock) {
+                        if (mState == State.GATT_DISCONNECTED || mGatt == null) return;
+
+                        Log.i(TAG, "Remote GATT services changed. OS cache invalidated.");
+                        mServiceChangedReceived = true;
+
+                        // Starting TAK sequence here if startTak() is called before receiving
+                        // the service changed callback.
+                        if (mIsAlreadyConnected && mState == State.TAK_AUTHENTICATING) {
+                            Log.i(TAG, "Starting deferred TAK sequence.");
+                            mGatt.discoverServices();
+                        }
+                    }
+                }
+
+                @Override
                 public void onServicesDiscovered(BluetoothGatt gatt, int status) {
                     synchronized (mLock) {
                         if (mState == State.GATT_DISCONNECTED || mGatt == null) return;
@@ -390,11 +435,11 @@ public class BleGattClientHelper {
                                             mInitiatorAuthToken,
                                             BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
                                 } else {
-                                    Log.e(TAG, "Auth characteristic not found or token null");
+                                    Log.e(TAG, "TAK failed: Auth characteristic not found");
                                     completeTakWithFailure();
                                 }
                             } else {
-                                Log.e(TAG, "Service not found");
+                                Log.e(TAG, "TAK failed: Service not found");
                                 completeTakWithFailure();
                             }
                         } else {
@@ -415,7 +460,7 @@ public class BleGattClientHelper {
                         if (mCharacteristicUuid != null
                                 && mCharacteristicUuid.equals(characteristic.getUuid())) {
                             if (status == BluetoothGatt.GATT_SUCCESS) {
-                                Log.i(TAG, "Starting TAK session...");
+                                Log.i(TAG, "Starting Bluetooth TAK session");
                                 try {
                                     gatt.getDevice()
                                             .startTakSession(
@@ -424,11 +469,11 @@ public class BleGattClientHelper {
                                                     mExecutor,
                                                     mTakCallback);
                                 } catch (SecurityException e) {
-                                    Log.e(TAG, "Failed to start TAK session", e);
+                                    Log.e(TAG, "Failed to start Bluetooth TAK session", e);
                                     completeTakWithFailure();
                                 }
                             } else {
-                                Log.e(TAG, "TAK auth write failed: " + status);
+                                Log.e(TAG, "TAK characteristic write failed: " + status);
                                 completeTakWithFailure();
                             }
                         }
@@ -445,7 +490,7 @@ public class BleGattClientHelper {
 
                         if (takStatus.getStatusCode() == BluetoothStatusCodes.SUCCESS) {
                             if (takStatus.getState() == BluetoothDevice.TAK_STATE_ENCRYPTED) {
-                                Log.i(TAG, "TAK session encrypted successfully.");
+                                Log.i(TAG, "Bluetooth TAK session encrypted successfully");
                                 mState = State.TAK_AUTHENTICATED;
                                 if (mTimeoutTask != null && !mTimeoutTask.isDone()) {
                                     mTimeoutTask.cancel(false);
@@ -455,7 +500,9 @@ public class BleGattClientHelper {
                                 }
                             }
                         } else {
-                            Log.e(TAG, "TAK session failed: " + takStatus.getStatusCode());
+                            Log.e(
+                                    TAG,
+                                    "Bluetooth TAK session failed: " + takStatus.getStatusCode());
                             completeTakWithFailure();
                         }
                     }
@@ -465,6 +512,9 @@ public class BleGattClientHelper {
     /** When TAK fails, fallback to GATT_CONNECTED as we still holds the GATT connection. */
     private void completeTakWithFailure() {
         synchronized (mLock) {
+            if (mTimeoutTask != null && !mTimeoutTask.isDone()) {
+                mTimeoutTask.cancel(false);
+            }
             if (mTakAuthFuture != null && !mTakAuthFuture.isDone()) {
                 mTakAuthFuture.setException(new RuntimeException("TAK Auth Future Failed"));
             }
