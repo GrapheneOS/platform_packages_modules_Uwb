@@ -482,6 +482,18 @@ public class FiraEncoderTest {
     }
 
     @Test
+    public void testFiraRangingReconfigureParamsSessionPriority() throws Exception {
+        FiraRangingReconfigureParams params =
+                new FiraRangingReconfigureParams.Builder()
+                        .setSessionPriority(90)
+                        .build();
+        TlvBuffer tlvs = mFiraEncoder.getTlvBuffer(params, PROTOCOL_VERSION_1_1);
+
+        assertThat(tlvs.getNoOfParams()).isEqualTo(1);
+        assertThat(tlvs.getByteArray()).isEqualTo(UwbUtil.getByteArray("25015A"));
+    }
+
+    @Test
     public void testFiraOpenSessionParamsUtTag() throws Exception {
         FiraOpenSessionParams params = TEST_FIRA_UT_TAG_OPEN_SESSION_PARAM.build();
         TlvBuffer tlvs = mFiraEncoder.getTlvBuffer(params, PROTOCOL_VERSION_1_1);

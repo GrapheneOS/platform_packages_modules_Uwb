@@ -447,6 +447,12 @@ public class FiraEncoder extends TlvEncoder {
                 tlvBuilder.putByte(ConfigParam.SUSPEND_RANGING_ROUNDS,
                         (byte) suspendRangingRounds.intValue());
         }
+
+        Integer sessionPriority = params.getSessionPriority();
+        if (sessionPriority != null) {
+            tlvBuilder.putByte(ConfigParam.SESSION_PRIORITY,
+                    (byte) sessionPriority.intValue());
+        }
         return tlvBuilder.build();
     }
 

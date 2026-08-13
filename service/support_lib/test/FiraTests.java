@@ -537,6 +537,23 @@ public class FiraTests {
     }
 
     @Test
+    public void testRangingReconfigureParamsSessionPriority() {
+        int sessionPriority = 90;
+        FiraRangingReconfigureParams params =
+                new FiraRangingReconfigureParams.Builder()
+                        .setSessionPriority(sessionPriority)
+                        .build();
+        assertEquals((int) params.getSessionPriority(), sessionPriority);
+
+        FiraRangingReconfigureParams fromBundle =
+                FiraRangingReconfigureParams.fromBundle(params.toBundle());
+        assertEquals((int) fromBundle.getSessionPriority(), sessionPriority);
+
+        verifyProtocolPresent(params);
+        verifyBundlesEqual(params, fromBundle);
+    }
+
+    @Test
     public void testControleeParams() {
         UwbAddress uwbAddress1 = UwbAddress.fromBytes(new byte[] {1, 2});
         UwbAddress uwbAddress2 = UwbAddress.fromBytes(new byte[] {4, 5});

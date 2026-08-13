@@ -52,6 +52,7 @@ public class FiraRangingReconfigureParams extends FiraParams {
     @Nullable private final Double mRangeDataAoaElevationLower;
     @Nullable private final Double mRangeDataAoaElevationUpper;
     @Nullable @SuspendRanging private final Integer mSuspendRangingRounds;
+    @Nullable private final Integer mSessionPriority;
 
     private static final String KEY_ACTION = "action";
     private static final String KEY_MAC_ADDRESS_MODE = "mac_address_mode";
@@ -73,6 +74,7 @@ public class FiraRangingReconfigureParams extends FiraParams {
     private static final String KEY_UPDATE_RANGE_DATA_NTF_AOA_ELEVATION_UPPER =
             "range_data_aoa_elevation_upper";
     private static final String KEY_SUSPEND_RANGING_ROUNDS = "suspend_ranging_rounds";
+    private static final String KEY_UPDATE_SESSION_PRIORITY = "update_session_priority";
 
     private FiraRangingReconfigureParams(
             @Nullable @MulticastListUpdateAction Integer action,
@@ -87,7 +89,8 @@ public class FiraRangingReconfigureParams extends FiraParams {
             @Nullable Double rangeDataAoaAzimuthUpper,
             @Nullable Double rangeDataAoaElevationLower,
             @Nullable Double rangeDataAoaElevationUpper,
-            @Nullable Integer suspendRanginRounds) {
+            @Nullable Integer suspendRanginRounds,
+            @Nullable Integer sessionPriority) {
         mAction = action;
         mAddressList = addressList;
         mSubSessionIdList = subSessionIdList;
@@ -101,6 +104,7 @@ public class FiraRangingReconfigureParams extends FiraParams {
         mRangeDataAoaElevationLower = rangeDataAoaElevationLower;
         mRangeDataAoaElevationUpper = rangeDataAoaElevationUpper;
         mSuspendRangingRounds = suspendRanginRounds;
+        mSessionPriority = sessionPriority;
     }
 
     @Override
@@ -173,6 +177,11 @@ public class FiraRangingReconfigureParams extends FiraParams {
     @SuspendRanging
     public Integer getSuspendRangingRounds() {
         return mSuspendRangingRounds;
+    }
+
+    @Nullable
+    public Integer getSessionPriority() {
+        return mSessionPriority;
     }
 
     @Nullable
@@ -262,6 +271,10 @@ public class FiraRangingReconfigureParams extends FiraParams {
             bundle.putInt(KEY_SUSPEND_RANGING_ROUNDS, mSuspendRangingRounds);
         }
 
+        if (mSessionPriority != null) {
+            bundle.putInt(KEY_UPDATE_SESSION_PRIORITY, mSessionPriority);
+        }
+
         return bundle;
     }
 
@@ -341,6 +354,10 @@ public class FiraRangingReconfigureParams extends FiraParams {
         if (bundle.containsKey(KEY_SUSPEND_RANGING_ROUNDS)) {
             builder.setSuspendRangingRounds(bundle.getInt(KEY_SUSPEND_RANGING_ROUNDS));
         }
+
+        if (bundle.containsKey(KEY_UPDATE_SESSION_PRIORITY)) {
+            builder.setSessionPriority(bundle.getInt(KEY_UPDATE_SESSION_PRIORITY));
+        }
         return builder.build();
     }
 
@@ -361,6 +378,7 @@ public class FiraRangingReconfigureParams extends FiraParams {
         @Nullable private Double mRangeDataAoaElevationLower = null;
         @Nullable private Double mRangeDataAoaElevationUpper = null;
         @Nullable private Integer mSuspendRangingRounds = null;
+        @Nullable private Integer mSessionPriority = null;
 
         public FiraRangingReconfigureParams.Builder setAction(
                 @MulticastListUpdateAction int action) {
@@ -443,6 +461,13 @@ public class FiraRangingReconfigureParams extends FiraParams {
             return this;
         }
 
+        /** Sets the SESSION_PRIORITY (1-100). Allowed to be updated while session is ACTIVE. */
+        public FiraRangingReconfigureParams.Builder setSessionPriority(int sessionPriority) {
+            checkArgument(sessionPriority >= 1 && sessionPriority <= 100);
+            mSessionPriority = sessionPriority;
+            return this;
+        }
+
         private void checkAddressList() {
             checkArgument(mAddressList != null && mAddressList.length > 0);
             for (UwbAddress uwbAddress : mAddressList) {
@@ -515,7 +540,8 @@ public class FiraRangingReconfigureParams extends FiraParams {
                                 && mRangeDataAoaAzimuthLower == null
                                 && mRangeDataAoaAzimuthUpper == null
                                 && mRangeDataAoaElevationLower == null
-                                && mRangeDataAoaElevationUpper == null);
+                                && mRangeDataAoaElevationUpper == null
+                                && mSessionPriority == null);
             } else {
                 checkRangeDataNtfConfig();
                 checkArgument(
@@ -526,7 +552,9 @@ public class FiraRangingReconfigureParams extends FiraParams {
                                 || mRangeDataAoaAzimuthLower == null
                                 || mRangeDataAoaAzimuthUpper == null
                                 || mRangeDataAoaElevationLower == null
-                                || mRangeDataAoaElevationUpper == null);
+                                || mRangeDataAoaElevationUpper == null
+                                || mSessionPriority != null
+                                || mSuspendRangingRounds != null);
             }
 
             return new FiraRangingReconfigureParams(
@@ -542,7 +570,8 @@ public class FiraRangingReconfigureParams extends FiraParams {
                     mRangeDataAoaAzimuthUpper,
                     mRangeDataAoaElevationLower,
                     mRangeDataAoaElevationUpper,
-                    mSuspendRangingRounds);
+                    mSuspendRangingRounds,
+                    mSessionPriority);
         }
     }
 }
