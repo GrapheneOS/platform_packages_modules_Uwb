@@ -6,5 +6,169 @@
     name=""
     variant=""
     version="">
+    <issue
+        id="FlaggedApi"
+        message="Field `LOCATION` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `getColorForTechnology` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="            case RangingManager.LOCATION:"
+        errorLine2="                                ~~~~~~~~">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/CanvasView.java"
+            line="64"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `LOCATION` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `getTechnologyName` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="            case RangingManager.LOCATION:"
+        errorLine2="                                ~~~~~~~~">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/CanvasView.java"
+            line="78"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `LOCATION` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `?` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="                    .put(&quot;LOCATION&quot;, LOCATION)"
+        errorLine2="                                     ~~~~~~~~">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/MultiSelectDialogFragment.java"
+            line="54"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `setLocationRangingParams()` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `createRawInitiatorConfig` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="            rawRangingDeviceBuilder.setLocationRangingParams("
+        errorLine2="            ^">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/RangingParameters.java"
+            line="226"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `Builder()` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `createRawInitiatorConfig` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="                    new LocationRangingParams.Builder(transportHandle)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/RangingParameters.java"
+            line="227"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `build()` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `createRawInitiatorConfig` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="                    new LocationRangingParams.Builder(transportHandle)"
+        errorLine2="                    ^">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/RangingParameters.java"
+            line="227"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `setLocationQuality()` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `createRawInitiatorConfig` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="                    new LocationRangingParams.Builder(transportHandle)"
+        errorLine2="                    ^">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/RangingParameters.java"
+            line="227"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `setUpdateInterval()` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `createRawInitiatorConfig` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="                    new LocationRangingParams.Builder(transportHandle)"
+        errorLine2="                    ^">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/RangingParameters.java"
+            line="227"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `LOCATION_QUALITY_HIGH_ACCURACY` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `createRawInitiatorConfig` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="                                    LocationRangingParams.LOCATION_QUALITY_HIGH_ACCURACY)"
+        errorLine2="                                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/RangingParameters.java"
+            line="230"
+            column="59"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `setLocationRangingParams()` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `createRawResponderConfig` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="            rawRangingDeviceBuilder.setLocationRangingParams("
+        errorLine2="            ^">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/RangingParameters.java"
+            line="442"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `Builder()` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `createRawResponderConfig` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="                    new LocationRangingParams.Builder(transportHandle)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/RangingParameters.java"
+            line="443"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `build()` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `createRawResponderConfig` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="                    new LocationRangingParams.Builder(transportHandle)"
+        errorLine2="                    ^">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/RangingParameters.java"
+            line="443"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `setLocationQuality()` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `createRawResponderConfig` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="                    new LocationRangingParams.Builder(transportHandle)"
+        errorLine2="                    ^">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/RangingParameters.java"
+            line="443"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `setUpdateInterval()` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `createRawResponderConfig` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="                    new LocationRangingParams.Builder(transportHandle)"
+        errorLine2="                    ^">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/RangingParameters.java"
+            line="443"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `LOCATION_QUALITY_HIGH_ACCURACY` is a flagged API and should be inside an `if (flags.rangingLocationEnabled())` check (or annotate the surrounding method `createRawResponderConfig` with `@RequiresFlag(flags.ranging_location_enabled) to transfer requirement to caller`)"
+        errorLine1="                                    LocationRangingParams.LOCATION_QUALITY_HIGH_ACCURACY)"
+        errorLine2="                                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Uwb/ranging/test_app/app/src/main/java/com/android/ranging/rangingtestapp/RangingParameters.java"
+            line="446"
+            column="59"/>
+    </issue>
 
 </issues>

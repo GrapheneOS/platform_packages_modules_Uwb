@@ -670,6 +670,7 @@ public class RangingManagerTest {
         assertThat(callback.mOnPeerRemoved.await(4, TimeUnit.SECONDS)).isTrue();
 
         rangingSession.stop();
+        rangingSession.close();
         assertThat(callback.mOnClosedCalled.await(3, TimeUnit.SECONDS)).isTrue();
     }
 
