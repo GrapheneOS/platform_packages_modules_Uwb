@@ -72,9 +72,9 @@ public class BaseRangingSession {
 
     public static final String NON_PRIVILEGED_RANGING_BG_APP_TIMER_TAG =
             "RangingSessionNonPrivilegedBgAppTimeout";
-    private final AttributionSource mAttributionSource;
     private final ListeningExecutorService mAdapterExecutor;
 
+    protected final AttributionSource mAttributionSource;
     protected final RangingInjector mInjector;
     protected final SessionHandle mSessionHandle;
     protected final SessionConfig mSessionConfig;

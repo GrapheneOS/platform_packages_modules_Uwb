@@ -37,10 +37,13 @@ import android.bluetooth.BluetoothManager;
 import android.bluetooth.le.AdvertisingSet;
 import android.bluetooth.le.AdvertisingSetCallback;
 import android.bluetooth.le.BluetoothLeAdvertiser;
+import android.content.AttributionSource;
 import android.content.Context;
 import android.os.ParcelUuid;
 
 import androidx.test.filters.SmallTest;
+
+import com.android.server.ranging.RangingInjector;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -73,6 +76,9 @@ public class BleGattServerHelperTest {
     private static final byte[] WRONG_TOKEN = new byte[16];
     private static final byte[] TEST_DATA_BYTE = new byte[] {0x01};
 
+    @Mock private AttributionSource mMockAttributionSource;
+    @Mock private RangingInjector mMockInjector;
+
     private BleGattServerHelper mBleGattServerHelper;
     private BleGattServerHelper.BleGattServerConfig mConfig;
 
@@ -87,7 +93,21 @@ public class BleGattServerHelperTest {
         when(mMockBluetoothAdapter.getBluetoothLeAdvertiser()).thenReturn(mMockAdvertiser);
 
         mConfig = new BleGattServerHelper.BleGattServerConfig();
-        mBleGattServerHelper = new BleGattServerHelper(mMockContext, mMockExecutor, mConfig);
+
+        when(mMockInjector.checkBtConnectPermissionForStartDataDelivery(
+                        any(), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(true);
+        when(mMockInjector.checkBtAdvertisePermissionForStartDataDelivery(
+                        any(), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(true);
+
+        mBleGattServerHelper =
+                new BleGattServerHelper(
+                        mMockContext,
+                        mMockAttributionSource,
+                        mMockInjector,
+                        mMockExecutor,
+                        mConfig);
         when(mMockCharacteristic.getUuid()).thenReturn(mConfig.getCharacteristicUuid());
     }
 
@@ -129,6 +149,61 @@ public class BleGattServerHelperTest {
         verify(mMockGattServer).addService(any());
         verify(mMockAdvertiser)
                 .startAdvertisingSet(any(), any(), any(), any(), any(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    public void startServer_noConnectPermission_failsAndRollsBack() {
+        when(mMockInjector.checkBtConnectPermissionForStartDataDelivery(
+                        any(), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(false);
+
+        boolean result = mBleGattServerHelper.startServer();
+
+        assertFalse(result);
+        verify(mMockInjector).finishBtAdvertisePermissionForDataDelivery(any());
+    }
+
+    @Test
+    public void startServer_whenStoppedDuringPermissionCheck_abortsAndRollsBack() {
+        when(mMockInjector.checkBtConnectPermissionForStartDataDelivery(
+                        any(), org.mockito.ArgumentMatchers.anyString()))
+                .thenAnswer(
+                        invocation -> {
+                            mBleGattServerHelper.stopServer(); // Simulate race condition
+                            return true;
+                        });
+
+        when(mMockInjector.checkBtAdvertisePermissionForStartDataDelivery(
+                        any(), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(true);
+
+        boolean result = mBleGattServerHelper.startServer();
+
+        assertFalse(result);
+        verify(mMockInjector).finishBtConnectPermissionForDataDelivery(any());
+        verify(mMockInjector).finishBtAdvertisePermissionForDataDelivery(any());
+    }
+
+    @Test
+    public void startServer_noAdvertisePermission_failsAndRollsBack() {
+        when(mMockInjector.checkBtAdvertisePermissionForStartDataDelivery(
+                        any(), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(false);
+
+        boolean result = mBleGattServerHelper.startServer();
+
+        assertFalse(result);
+        verify(mMockInjector).finishBtConnectPermissionForDataDelivery(any());
+    }
+
+    @Test
+    public void stopServer_whenRunning_finishesPermissions() {
+        mBleGattServerHelper.startServer();
+
+        mBleGattServerHelper.stopServer();
+
+        verify(mMockInjector).finishBtConnectPermissionForDataDelivery(any());
+        verify(mMockInjector).finishBtAdvertisePermissionForDataDelivery(any());
     }
 
     @Test

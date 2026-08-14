@@ -22,6 +22,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -41,12 +42,15 @@ import android.bluetooth.TakStatus;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
+import android.content.AttributionSource;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelUuid;
 
 import androidx.test.filters.SmallTest;
+
+import com.android.server.ranging.RangingInjector;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
@@ -91,6 +95,9 @@ public class BleGattClientHelperTest {
     private static final byte[] TAK_KEY = new byte[16];
     private static final byte[] AUTH_TOKEN = new byte[16];
 
+    @Mock private AttributionSource mMockAttributionSource;
+    @Mock private RangingInjector mMockInjector;
+
     private BleGattClientHelper mHelper;
 
     @Before
@@ -123,7 +130,14 @@ public class BleGattClientHelperTest {
                             return true;
                         });
 
-        mHelper = new BleGattClientHelper(mMockContext, mExecutor);
+        when(mMockInjector.checkBtConnectPermissionForStartDataDelivery(any(), anyString()))
+                .thenReturn(true);
+        when(mMockInjector.checkBtScanPermissionForStartDataDelivery(any(), anyString()))
+                .thenReturn(true);
+
+        mHelper =
+                new BleGattClientHelper(
+                        mMockContext, mMockAttributionSource, mMockInjector, mExecutor);
         mHelper.setTakParameters(
                 SERVICE_UUID,
                 CHAR_UUID,
@@ -151,6 +165,62 @@ public class BleGattClientHelperTest {
         ListenableFuture<BluetoothDevice> future = mHelper.connect(null);
         assertTrue(future.isDone());
         assertThrows(ExecutionException.class, future::get);
+    }
+
+    @Test
+    public void connect_noConnectPermission_failsAndRollsBack() {
+        when(mMockInjector.checkBtConnectPermissionForStartDataDelivery(any(), anyString()))
+                .thenReturn(false);
+
+        ListenableFuture<BluetoothDevice> future = mHelper.connect(null);
+
+        assertTrue(future.isDone());
+        Exception exception = assertThrows(Exception.class, future::get);
+        assertTrue(exception.getCause() instanceof SecurityException);
+        verify(mMockInjector).finishBtScanPermissionForDataDelivery(any());
+    }
+
+    @Test
+    public void connect_noScanPermission_failsAndRollsBack() {
+        when(mMockInjector.checkBtScanPermissionForStartDataDelivery(any(), anyString()))
+                .thenReturn(false);
+
+        ListenableFuture<BluetoothDevice> future = mHelper.connect(null);
+
+        assertTrue(future.isDone());
+        Exception exception = assertThrows(Exception.class, future::get);
+        assertTrue(exception.getCause() instanceof SecurityException);
+        verify(mMockInjector).finishBtConnectPermissionForDataDelivery(any());
+    }
+
+    @Test
+    public void close_whenConnected_finishesPermissions() throws Exception {
+        var unused = mHelper.connect(null);
+        mHelper.close();
+
+        verify(mMockInjector).finishBtConnectPermissionForDataDelivery(any());
+        verify(mMockInjector).finishBtScanPermissionForDataDelivery(any());
+    }
+
+    @Test
+    public void connect_whenClosedDuringPermissionCheck_abortsAndRollsBack() {
+        when(mMockInjector.checkBtConnectPermissionForStartDataDelivery(any(), anyString()))
+                .thenAnswer(
+                        invocation -> {
+                            mHelper.close(); // Simulating the race condition
+                            return true;
+                        });
+        when(mMockInjector.checkBtScanPermissionForStartDataDelivery(any(), anyString()))
+                .thenReturn(true);
+
+        ListenableFuture<BluetoothDevice> future = mHelper.connect(null);
+
+        assertTrue(future.isDone());
+        ExecutionException exception = assertThrows(ExecutionException.class, future::get);
+        assertTrue(exception.getCause() instanceof java.util.concurrent.CancellationException);
+
+        verify(mMockInjector).finishBtConnectPermissionForDataDelivery(any());
+        verify(mMockInjector).finishBtScanPermissionForDataDelivery(any());
     }
 
     @Test
