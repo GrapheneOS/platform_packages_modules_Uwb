@@ -1380,14 +1380,14 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
             }
 
             self.ensure_wakelock();
-            match self.send_uci_command(uci_cmd_retryer.cmd.clone()).await {
-                Ok(_) => {
-                    self.wait_resp_timeout = PinSleep::new(Duration::from_millis(UCI_TIMEOUT_MS));
-                    self.uci_cmd_retryer = Some(uci_cmd_retryer);
-                }
-                Err(e) => {
-                    error!("Uci Cmd send resulted in error:{e}");
-                    uci_cmd_retryer.send_result(Err(e));
+            let cmd = uci_cmd_retryer.cmd.clone();
+            self.wait_resp_timeout = PinSleep::new(Duration::from_millis(UCI_TIMEOUT_MS));
+            self.uci_cmd_retryer = Some(uci_cmd_retryer);
+
+            if let Err(e) = self.send_uci_command(cmd).await {
+                error!("Uci Cmd send resulted in error:{e}");
+                if let Some(retryer) = self.uci_cmd_retryer.take() {
+                    retryer.send_result(Err(e));
                 }
             }
         }

@@ -417,7 +417,11 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
                             && providedDevice.getBondState() != BluetoothDevice.BOND_BONDED) {
                         Log.i(TAG, "Early initializing GATT client for peer " + device);
                         peer.mBleGattClientHelper =
-                                new BleGattClientHelper(mInjector.getContext(), mOobExecutor);
+                                new BleGattClientHelper(
+                                        mInjector.getContext(),
+                                        mAttributionSource,
+                                        mInjector,
+                                        mOobExecutor);
 
                         FluentFuture<Void> connectionFuture =
                                 FluentFuture.from(peer.mBleGattClientHelper.connect(providedDevice))
@@ -548,7 +552,11 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
 
                     if (peer.mBleGattClientHelper == null) {
                         peer.mBleGattClientHelper =
-                                new BleGattClientHelper(mInjector.getContext(), mOobExecutor);
+                                new BleGattClientHelper(
+                                        mInjector.getContext(),
+                                        mAttributionSource,
+                                        mInjector,
+                                        mOobExecutor);
                     }
 
                     peer.mBleGattClientHelper.setTakParameters(

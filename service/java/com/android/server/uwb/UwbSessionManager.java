@@ -3734,11 +3734,10 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
                         .getRangingErrorStreakTimeoutMs();
 
                 // Add stack calculated session priority to Fira open session params. The stack
-                // session priority might change later based on fg/bg state changes, but the
-                // SESSION_PRIORITY given to the UWBS on open session will stay the same since
-                // UWBS doesn't support reconfiguring session priority while the session is active.
-                // In case the session stops being active, session priority will update on next
-                // start ranging call.
+                // session priority might change later based on fg/bg state changes.
+                // SESSION_PRIORITY can also be reconfigured via reconfigure() while the session
+                // is ACTIVE. In case the session stops being active,
+                // session priority will update on next start ranging call.
                 if (firaParams.getSessionPriority() != DEFAULT_SESSION_PRIORITY) {
                     mSessionPriorityOverride = true;
                     mStackSessionPriority = firaParams.getSessionPriority();
@@ -4373,6 +4372,15 @@ public class UwbSessionManager implements INativeUwbManager.SessionNotification,
             if (reconfigureParams.getRangeDataAoaElevationUpper() != null) {
                 newParamsBuilder.setRangeDataNtfAoaElevationUpper(
                         reconfigureParams.getRangeDataAoaElevationUpper());
+            }
+            // SESSION_PRIORITY may be updated while session is ACTIVE.
+            // Sync the new value into mParams so that session restarts use the
+            // updated priority, and update mStackSessionPriority so the stack
+            // scheduling logic reflects the explicit override.
+            if (reconfigureParams.getSessionPriority() != null) {
+                newParamsBuilder.setSessionPriority(reconfigureParams.getSessionPriority());
+                mStackSessionPriority = reconfigureParams.getSessionPriority();
+                mSessionPriorityOverride = true;
             }
             this.mParams = newParamsBuilder.build();
         }
