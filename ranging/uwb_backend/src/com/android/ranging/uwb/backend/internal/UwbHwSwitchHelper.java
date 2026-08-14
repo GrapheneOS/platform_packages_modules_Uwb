@@ -46,7 +46,7 @@ public final class UwbHwSwitchHelper {
     }
 
     private static final String TAG = UwbHwSwitchHelper.class.getSimpleName();
-    private static final long TIMEOUT_MS = 2_000;
+    private static final long TIMEOUT_MS = 4_000;
 
     private static ExecutorService sHwToggleExecutorService;
 
