@@ -20,7 +20,6 @@ import android.app.UiAutomation;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.wifi.WifiManager;
-import android.os.Build;
 import android.os.Bundle;
 import android.ranging.DlTdoaMeasurement;
 import android.ranging.DlTdoaMeasurement.AnchorLocation;
@@ -45,6 +44,8 @@ import android.util.Range;
 
 import androidx.annotation.NonNull;
 import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.android.ranging.flags.Flags;
 
 import com.google.android.mobly.snippet.Snippet;
 import com.google.android.mobly.snippet.event.EventCache;
@@ -699,6 +700,16 @@ public class RangingSnippet implements Snippet {
         Integer availability = mTechnologyAvailability.get(technology);
         return availability != null
                 && availability == RangingCapabilities.ENABLED;
+    }
+
+    @Rpc(description = "Check whether a ranging flag is enabled by its method name")
+    public boolean isRangingFlagEnabled(String methodName) throws Exception {
+        try {
+            Method method = Flags.class.getMethod(methodName);
+            return (boolean) method.invoke(null);
+        } catch (NoSuchMethodException e) {
+            throw new IllegalArgumentException("Unknown flag method: " + methodName, e);
+        }
     }
 
     @Rpc(description = "Check whether the provided ranging technology is supported")
