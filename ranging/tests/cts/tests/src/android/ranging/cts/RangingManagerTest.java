@@ -40,7 +40,6 @@ import static android.ranging.uwb.UwbRangingParams.CONFIG_UNICAST_DS_TWR;
 import static android.ranging.uwb.UwbRangingParams.DURATION_2_MS;
 import static android.ranging.wifi.pd.WifiPdRangingCapabilities.AUTHENTICATED_PASN_MODE;
 import static android.uwb.UwbManager.AdapterStateCallback.STATE_ENABLED_INACTIVE;
-import static android.uwb.UwbManager.AdapterStateCallback.STATE_DISABLED;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
@@ -77,7 +76,6 @@ import android.net.wifi.rtt.WifiRttManager;
 import android.os.Build;
 import android.os.Process;
 import android.os.SystemClock;
-import android.os.UserHandle;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.ranging.DataNotificationConfig;
@@ -300,13 +298,16 @@ public class RangingManagerTest {
     private void enableLocation() {
         LocationManager locationManager = mContext.getSystemService(LocationManager.class);
         assertNotNull("LocationManager should not be null", locationManager);
-        if (!locationManager.isLocationEnabled()) {
-            UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
-            uiAutomation.adoptShellPermissionIdentity();
+        UiAutomation uiAutomation = getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+        if (!locationManager.isLocationEnabledForUser(android.os.UserHandle.CURRENT)) {
             locationManager.setLocationEnabledForUser(true, android.os.UserHandle.CURRENT);
-            for (int i = 0; i < 10 && !locationManager.isLocationEnabled(); i++) {
-                SystemClock.sleep(500);
-            }
+        }
+        if (!locationManager.isLocationEnabledForUser(android.os.UserHandle.SYSTEM)) {
+            locationManager.setLocationEnabledForUser(true, android.os.UserHandle.SYSTEM);
+        }
+        for (int i = 0; i < 10 && !locationManager.isLocationEnabled(); i++) {
+            SystemClock.sleep(500);
         }
         assertTrue("Location should be enabled", locationManager.isLocationEnabled());
     }
