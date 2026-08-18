@@ -267,6 +267,8 @@ class CtsMultiDeviceGenericRangingAccuracyTests(
         lambda device: device.mbs.wifiEnable(),
         [[self.initiator], [self.responder]],
     )
+    self.initiator.mbs.utilityDropShellPermission()
+    self.responder.mbs.utilityDropShellPermission()
 
     initiator_preference = ranging_params.RangingPreference(
         device_role=ranging_params.DeviceRole.INITIATOR,
@@ -358,6 +360,8 @@ class CtsMultiDeviceGenericRangingAccuracyTests(
           lambda device: device.mbs.wifiEnable(),
           [[self.initiator], [self.responder]],
       )
+      self.initiator.mbs.utilityDropShellPermission()
+      self.responder.mbs.utilityDropShellPermission()
 
       ranging_measure_count = _NUMBER_OF_WIFI_PD_TEST_SAMPLES
       initiator_caps = self.initiator.ranging.getWifiPdCapabilities()
