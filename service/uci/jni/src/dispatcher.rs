@@ -83,7 +83,7 @@ impl Dispatcher {
 
     /// Sets log mode for all chips.
     pub fn set_logger_mode(&self, logger_mode: UciLoggerMode) -> Result<()> {
-        for (_, manager) in self.manager_map.iter() {
+        for manager in self.manager_map.values() {
             manager.set_logger_mode(logger_mode.clone())?;
         }
         Ok(())
