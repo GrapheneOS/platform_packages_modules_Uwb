@@ -23,6 +23,7 @@ import android.app.Activity;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.DialogInterface;
+import android.os.Build;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.ranging.RangingCapabilities;
@@ -228,7 +229,8 @@ class DistanceMeasurementManager {
                             configParams.oob.techFilter.isEmpty()
                                     || configParams.oob.techFilter.contains(
                                             Technology.BLE_CS.technology);
-                    if (deviceSupportsBleCs && filterAllowsBleCs) {
+                    if (deviceSupportsBleCs && filterAllowsBleCs
+                            && Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.CINNAMON_BUN_2) {
                         needBonding = true;
                     }
                 }

@@ -155,7 +155,9 @@ class RangingDecorator:
       sdk_full_str = self.ad.build_info.get('build_version_sdk', '')
     return _is_sdk_at_least(sdk_full_str, min_version)
 
-
+  def is_flag_enabled(self, flag_name: str) -> bool:
+    """Checks whether a specific ranging aconfig flag is enabled."""
+    return self.ad.ranging.isRangingFlagEnabled(flag_name)
 
   def stop_ranging(self, session_handle: str):
     self.ad.ranging.stopRanging(session_handle)
