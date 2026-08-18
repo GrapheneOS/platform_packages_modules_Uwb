@@ -86,9 +86,6 @@ import android.uwb.UwbManager;
 import androidx.test.filters.SmallTest;
 import androidx.test.runner.AndroidJUnit4;
 
-import com.google.uwb.support.oemextension.DeviceStatus;
-import org.mockito.ArgumentCaptor;
-
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.uwb.data.UwbDeviceInfoResponse;
@@ -122,6 +119,7 @@ import com.google.uwb.support.fira.FiraSpecificationParams;
 import com.google.uwb.support.fira.FiraSuspendRangingParams;
 import com.google.uwb.support.generic.GenericParams;
 import com.google.uwb.support.generic.GenericSpecificationParams;
+import com.google.uwb.support.oemextension.DeviceStatus;
 import com.google.uwb.support.radar.RadarOpenSessionParams;
 import com.google.uwb.support.radar.RadarParams;
 import com.google.uwb.support.rftest.RfTestOpenSessionParams;
@@ -134,6 +132,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
@@ -395,9 +394,9 @@ public class UwbServiceCoreTest {
         PersistableBundle specifications = mUwbServiceCore.getSpecificationInfo(
                 TEST_DEFAULT_CHIP_ID);
         assertThat(specifications).isEqualTo(genericSpecificationBundle);
-        verify(mUwbConfigurationManager)
-                .getCapsInfo(eq(GenericParams.PROTOCOL_NAME), any(),
-                                eq(TEST_DEFAULT_CHIP_ID), any());
+        verify(mUwbConfigurationManager, atLeastOnce())
+                .getCapsInfo(
+                        eq(GenericParams.PROTOCOL_NAME), any(), eq(TEST_DEFAULT_CHIP_ID), any());
 
         assertThat(mUwbServiceCore.getCachedSpecificationParams(TEST_DEFAULT_CHIP_ID)).isEqualTo(
                 genericSpecificationParams);
@@ -927,6 +926,13 @@ public class UwbServiceCoreTest {
 
         verify(cb).onAdapterStateChanged(UwbManager.AdapterStateCallback.STATE_ENABLED_INACTIVE,
                 StateChangeReason.SYSTEM_POLICY);
+        verify(mNativeUwbManager).clearCapsInfoCache();
+    }
+
+    @Test
+    public void testOnCountryCodeChanged_clearsCapsInfoCache() throws Exception {
+        mUwbServiceCore.onCountryCodeChanged(STATUS_CODE_OK, VALID_COUNTRY_CODE);
+        verify(mNativeUwbManager).clearCapsInfoCache();
     }
 
     @Test
@@ -1183,6 +1189,7 @@ public class UwbServiceCoreTest {
         verify(cb, times(2)).onAdapterStateChanged(
                 UwbManager.AdapterStateCallback.STATE_ENABLED_INACTIVE,
                 StateChangeReason.SYSTEM_POLICY);
+        verify(mNativeUwbManager, atLeastOnce()).clearCapsInfoCache();
         verifyNoMoreInteractions(cb, mNativeUwbManager);
         assertThat(mUwbServiceCore.getAdapterState()).isEqualTo(AdapterState.STATE_DISABLED);
     }
