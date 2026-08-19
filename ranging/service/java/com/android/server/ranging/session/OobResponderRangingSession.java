@@ -32,7 +32,6 @@ import androidx.annotation.NonNull;
 import com.android.server.ranging.RangingAdapter;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingServiceManager.SessionListener;
-import com.android.server.ranging.blegatt.BleGattServerHelper;
 import com.android.server.ranging.common.RangingUtils.InternalReason;
 import com.android.server.ranging.location.LocationAdapter;
 import com.android.server.ranging.oob.OobController;
@@ -44,6 +43,7 @@ import com.android.server.ranging.oob.packets.ConfigurationRequestV3;
 import com.android.server.ranging.oob.packets.LocationUpdate;
 import com.android.server.ranging.oob.packets.OobMessage;
 import com.android.server.ranging.oob.packets.StopRequest;
+import com.android.server.ranging.tak.TakServer;
 
 import com.google.common.util.concurrent.FluentFuture;
 import com.google.common.util.concurrent.FutureCallback;
@@ -71,7 +71,7 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
     private OobHandle mPeer;
     private OobController.OobConnection mOobConnection;
     private OobResponderProtocol mProtocol;
-    private BleGattServerHelper mBleGattServerHelper;
+    private TakServer mTakServer;
 
     public OobResponderRangingSession(
             @NonNull AttributionSource attributionSource,
@@ -110,52 +110,58 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
         public void onSuccess(byte[] data) {
             OobMessage message = OobMessage.fromBytes(data);
             Log.v(TAG, "Received " + message);
-            (switch (message) {
-                case CapabilitiesRequest request ->
-                    sendCapabilityResponse(request)
-                            .transform(unused -> {
-                                if (RangingInjector.isFlagEnabled(
-                                        "rangingBleCsTakBugFixUpdates26Q4")) {
-                                    startBleGattServer();
-                                }
-                                return null;
-                            }, mOobExecutor)
-                            .transformAsync(
-                                    unused -> mOobConnection.receiveData(), mOobExecutor);
-                case ConfigurationRequestV1 request -> {
+            FluentFuture<byte[]> nextFuture;
+            switch (message) {
+                case CapabilitiesRequest request:
+                    nextFuture =
+                            sendCapabilityResponse(request)
+                                    .transform(
+                                            unused -> {
+                                                if (RangingInjector.isFlagEnabled(
+                                                        "rangingBleCsTakBugFixUpdates26Q4")) {
+                                                    startTakServer();
+                                                }
+                                                return null;
+                                            },
+                                            mOobExecutor)
+                                    .transformAsync(
+                                            unused -> mOobConnection.receiveData(), mOobExecutor);
+                    break;
+                case ConfigurationRequestV1 request:
                     if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
-                        stopBleGattAdvertising();
+                        stopTakAdvertising();
                     }
                     OobResponderRangingSession.super.startAndKeepAliveUntilClosedExplicitly(
                             mProtocol.getConfigurations(mPeer, request));
-                    yield mOobConnection.receiveData();
-                }
-                case ConfigurationRequestV3 request -> {
+                    nextFuture = mOobConnection.receiveData();
+                    break;
+                case ConfigurationRequestV3 request:
                     if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
-                        stopBleGattAdvertising();
+                        stopTakAdvertising();
                     }
                     OobResponderRangingSession.super.startAndKeepAliveUntilClosedExplicitly(
                             mProtocol.getConfigurations(mPeer, request));
-                    yield mOobConnection.receiveData();
-                }
-                case StopRequest request -> {
+                    nextFuture = mOobConnection.receiveData();
+                    break;
+                case StopRequest request:
                     if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
-                        stopBleGattServer();
+                        stopTakServer();
                     }
                     OobResponderRangingSession.super.stopTechnologies(
                             technologyBitset(request.getTechnologiesToStop()),
                             InternalReason.REMOTE_REQUEST);
-                    yield mOobConnection.receiveData();
-                }
-                case LocationUpdate update -> {
+                    nextFuture = mOobConnection.receiveData();
+                    break;
+                case LocationUpdate update:
                     forwardPeerLocationToAdapter(update);
-                    yield mOobConnection.receiveData();
-                }
-                default -> {
+                    nextFuture = mOobConnection.receiveData();
+                    break;
+                default:
                     Log.e(TAG, "Received unexpected OOB message with id " + message.getId());
-                    yield mOobConnection.receiveData();
-                }
-            }).addCallback(mOobConnectionListener, mOobExecutor);
+                    nextFuture = mOobConnection.receiveData();
+                    break;
+            }
+            nextFuture.addCallback(mOobConnectionListener, mOobExecutor);
         }
 
         @Override
@@ -211,46 +217,46 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
     @Override
     public void close() {
         if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
-            stopBleGattServer();
+            stopTakServer();
         }
         mOobConnection.close();
     }
 
-    private void startBleGattServer() {
+    private void startTakServer() {
         synchronized (this) {
-            BleGattServerHelper.BleGattServerConfig config = mProtocol.getBleGattServerConfig();
+            TakServer.TakServerConfig config = mProtocol.getTakServerConfig();
             if (config != null) {
-                Log.i(TAG, "Starting dynamic BLE GATT Server...");
-                if (mBleGattServerHelper == null) {
-                    mBleGattServerHelper =
-                            new BleGattServerHelper(
+                Log.i(TAG, "Starting dynamic L2CAP TAK Server...");
+                if (mTakServer == null) {
+                    mTakServer =
+                            new TakServer(
                                     mInjector.getContext(),
                                     mAttributionSource,
                                     mInjector,
                                     mOobExecutor,
                                     config);
                 }
-                mBleGattServerHelper.startServer();
+                mTakServer.startServer();
 
             } else {
-                Log.i(TAG, "No GATT Server config. Skipping server start.");
+                Log.i(TAG, "No L2CAP Server config. Skipping server start.");
             }
         }
     }
 
-    private void stopBleGattAdvertising() {
+    private void stopTakAdvertising() {
         synchronized (this) {
-            if (mBleGattServerHelper != null) {
-                mBleGattServerHelper.stopAdvertising();
+            if (mTakServer != null) {
+                mTakServer.stopAdvertising();
             }
         }
     }
 
-    private void stopBleGattServer() {
+    private void stopTakServer() {
         synchronized (this) {
-            if (mBleGattServerHelper != null) {
-                mBleGattServerHelper.stopServer();
-                mBleGattServerHelper = null;
+            if (mTakServer != null) {
+                mTakServer.stopServer();
+                mTakServer = null;
             }
         }
     }

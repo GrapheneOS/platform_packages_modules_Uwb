@@ -42,12 +42,12 @@ import com.android.server.ranging.CapabilitiesProvider.CapabilitiesAdapter;
 import com.android.server.ranging.CapabilitiesProvider.TechnologyAvailabilityListener;
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
-import com.android.server.ranging.blegatt.BleGattUtils;
 import com.android.server.ranging.common.RangingUtils;
 import com.android.server.ranging.oob.packets.BleCsCapabilitiesV1;
 import com.android.server.ranging.oob.packets.BleCsCapabilitiesV4;
 import com.android.server.ranging.oob.packets.Capabilities;
 import com.android.server.ranging.oob.packets.Technology;
+import com.android.server.ranging.tak.TakUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -106,7 +106,7 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
         // For encryption via bluetooth bonding, if any.
         // Resolve the correct pseudo and identity address to the device cache record.
         BluetoothDevice encryptedBluetoothDevice =
-                BleGattUtils.getBondedBluetoothDevice(
+                TakUtils.getBondedBluetoothDevice(
                         userBluetoothDevice != null ? userBluetoothDevice.getAddress() : null,
                         peripheralAddress,
                         injector);
@@ -158,8 +158,8 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
                                 .setSecurityLevels(v4.getSecurityLevels())
                                 .setAddress(RangingUtils.macAddressToBytes(address))
                                 .setGattServiceUuid(v4.getGattServiceUuid())
-                                .setGattCharacteristicUuid(v4.getGattCharacteristicUuid())
-                                .setGattInitiatorAuthToken(v4.getGattInitiatorAuthToken())
+                                .setL2capPsm(v4.getL2capPsm())
+                                .setTakInitiatorAuthToken(v4.getTakInitiatorAuthToken())
                                 .setTakKey(v4.getTakKey())
                                 .setTakSupported(v4.getTakSupported())
                                 .build();

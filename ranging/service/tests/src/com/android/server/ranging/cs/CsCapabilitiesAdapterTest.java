@@ -75,6 +75,7 @@ public class CsCapabilitiesAdapterTest {
     private static final byte[] MOCK_MAC_ADDRESS_BYTES =
             new byte[] {0, 0x11, 0x22, 0x33, 0x44, 0x55};
     private static final byte[] MOCK_GATT_SERVICE_UUID = new byte[16];
+    private static final short MOCK_L2CAP_PSM = 255;
 
     @Mock
     private Context mMockContext;
@@ -116,8 +117,8 @@ public class CsCapabilitiesAdapterTest {
                         .setSecurityLevels(MOCK_SECURITY_LEVEL)
                         .setAddress(MOCK_MAC_ADDRESS_BYTES)
                         .setGattServiceUuid(MOCK_GATT_SERVICE_UUID)
-                        .setGattCharacteristicUuid(new byte[16])
-                        .setGattInitiatorAuthToken(new byte[16])
+                        .setL2capPsm(MOCK_L2CAP_PSM)
+                        .setTakInitiatorAuthToken(new byte[16])
                         .setTakKey(new byte[16])
                         .setTakSupported(true)
                         .build();

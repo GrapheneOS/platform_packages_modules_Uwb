@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.server.ranging.blegatt;
+package com.android.server.ranging.tak;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -45,7 +45,7 @@ import java.util.UUID;
 
 @RunWith(JUnit4.class)
 @SmallTest
-public class BleGattUtilsTest {
+public class TakUtilsTest {
 
     private static final String TEST_MAC_ADDRESS_1 = "11:22:33:44:55:66";
     private static final String TEST_MAC_ADDRESS_2 = "AA:BB:CC:DD:EE:FF";
@@ -72,19 +72,19 @@ public class BleGattUtilsTest {
 
     @Test
     public void getBondedBluetoothDevice_nullInjector_returnsNull() {
-        assertNull(BleGattUtils.getBondedBluetoothDevice(TEST_MAC_ADDRESS_2, null, null));
+        assertNull(TakUtils.getBondedBluetoothDevice(TEST_MAC_ADDRESS_2, null, null));
     }
 
     @Test
     public void getBondedBluetoothDevice_noBluetoothAdapter_returnsNull() {
         when(mMockBluetoothManager.getAdapter()).thenReturn(null);
-        assertNull(BleGattUtils.getBondedBluetoothDevice(TEST_MAC_ADDRESS_2, null, mMockInjector));
+        assertNull(TakUtils.getBondedBluetoothDevice(TEST_MAC_ADDRESS_2, null, mMockInjector));
     }
 
     @Test
     public void getBondedBluetoothDevice_noBondedDevices_returnsNull() {
         when(mMockBluetoothAdapter.getBondedDevices()).thenReturn(new HashSet<>());
-        assertNull(BleGattUtils.getBondedBluetoothDevice(TEST_MAC_ADDRESS_2, null, mMockInjector));
+        assertNull(TakUtils.getBondedBluetoothDevice(TEST_MAC_ADDRESS_2, null, mMockInjector));
     }
 
     @Test
@@ -97,7 +97,7 @@ public class BleGattUtilsTest {
         when(mMockBluetoothAdapter.getBondedDevices()).thenReturn(bondedDevices);
 
         BluetoothDevice result =
-                BleGattUtils.getBondedBluetoothDevice(TEST_MAC_ADDRESS_2, null, mMockInjector);
+                TakUtils.getBondedBluetoothDevice(TEST_MAC_ADDRESS_2, null, mMockInjector);
         assertEquals(mMockDevice2, result);
     }
 
@@ -110,7 +110,7 @@ public class BleGattUtilsTest {
         when(mMockBluetoothAdapter.getBondedDevices()).thenReturn(bondedDevices);
 
         BluetoothDevice result =
-                BleGattUtils.getBondedBluetoothDevice(TEST_MAC_ADDRESS_2, null, mMockInjector);
+                TakUtils.getBondedBluetoothDevice(TEST_MAC_ADDRESS_2, null, mMockInjector);
         assertEquals(mMockDevice1, result);
     }
 
@@ -124,7 +124,7 @@ public class BleGattUtilsTest {
         when(mMockBluetoothAdapter.getBondedDevices()).thenReturn(bondedDevices);
 
         BluetoothDevice result =
-                BleGattUtils.getBondedBluetoothDevice(null, TEST_MAC_ADDRESS_1, mMockInjector);
+                TakUtils.getBondedBluetoothDevice(null, TEST_MAC_ADDRESS_1, mMockInjector);
         assertEquals(mMockDevice1, result);
     }
 
@@ -138,7 +138,7 @@ public class BleGattUtilsTest {
         when(mMockBluetoothAdapter.getBondedDevices()).thenReturn(bondedDevices);
 
         BluetoothDevice result =
-                BleGattUtils.getBondedBluetoothDevice(
+                TakUtils.getBondedBluetoothDevice(
                         TEST_MAC_ADDRESS_2, TEST_MAC_ADDRESS_1, mMockInjector);
         assertEquals(mMockDevice2, result);
     }
@@ -146,29 +146,29 @@ public class BleGattUtilsTest {
     @Test
     public void uuidToBytes_nullUuid_returnsZeros() {
         byte[] expected = new byte[16];
-        assertArrayEquals(expected, BleGattUtils.uuidToBytes(null));
+        assertArrayEquals(expected, TakUtils.uuidToBytes(null));
     }
 
     @Test
     public void uuidToBytes_validUuid_returnsBytes() {
         UUID uuid = UUID.fromString(TEST_UUID_STRING);
-        byte[] bytes = BleGattUtils.uuidToBytes(uuid);
+        byte[] bytes = TakUtils.uuidToBytes(uuid);
         assertEquals(16, bytes.length);
-        assertEquals(uuid, BleGattUtils.bytesToUuid(bytes));
+        assertEquals(uuid, TakUtils.bytesToUuid(bytes));
     }
 
     @Test
     public void bytesToUuid_nullBytes_returnsZeroUuid() {
         UUID expected = new UUID(0, 0);
-        assertEquals(expected, BleGattUtils.bytesToUuid(null));
+        assertEquals(expected, TakUtils.bytesToUuid(null));
     }
 
     @Test
     public void bytesToUuid_invalidLength_returnsZeroUuid() {
         UUID expected = new UUID(0, 0);
-        assertEquals(expected, BleGattUtils.bytesToUuid(new byte[15]));
-        assertEquals(expected, BleGattUtils.bytesToUuid(new byte[17]));
-        assertEquals(expected, BleGattUtils.bytesToUuid(new byte[0]));
+        assertEquals(expected, TakUtils.bytesToUuid(new byte[15]));
+        assertEquals(expected, TakUtils.bytesToUuid(new byte[17]));
+        assertEquals(expected, TakUtils.bytesToUuid(new byte[0]));
     }
 
     @Test
@@ -179,7 +179,7 @@ public class BleGattUtilsTest {
         when(mMockBluetoothAdapter.getBondedDevices()).thenReturn(bondedDevices);
 
         assertNull(
-                BleGattUtils.getBondedBluetoothDevice(
+                TakUtils.getBondedBluetoothDevice(
                         INVALID_MAC_ADDRESS_1, INVALID_MAC_ADDRESS_2, mMockInjector));
     }
 }

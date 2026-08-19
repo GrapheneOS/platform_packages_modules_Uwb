@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.server.ranging.blegatt;
+package com.android.server.ranging.tak;
 
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -32,9 +32,9 @@ import java.nio.ByteBuffer;
 import java.util.Set;
 import java.util.UUID;
 
-/** Utilities for BLE GATT. */
-public class BleGattUtils {
-    private static final String TAG = BleGattUtils.class.getSimpleName();
+/** Utilities for TAK. */
+public class TakUtils {
+    private static final String TAG = TakUtils.class.getSimpleName();
 
     /**
      * Checks if there is a bond with the user provided Bluetooth address or the peripheral provided

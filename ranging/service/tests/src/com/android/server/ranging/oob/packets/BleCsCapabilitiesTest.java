@@ -42,6 +42,8 @@ public final class BleCsCapabilitiesTest {
                     0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
             };
 
+    private static final short FAKE_L2CAP_PSM = 255;
+
     private static final BleCsCapabilitiesV1 CS_CAPABILITIES_V1 =
             new BleCsCapabilitiesV1.Builder()
                     .setSecurityLevels((byte) bitset(List.of(2, 4)))
@@ -53,8 +55,8 @@ public final class BleCsCapabilitiesTest {
                     .setSecurityLevels((byte) bitset(List.of(2, 4)))
                     .setAddress(macAddressToBytes(FAKE_MAC_ADDRESS))
                     .setGattServiceUuid(FAKE_GATT_SERVICE_UUID)
-                    .setGattCharacteristicUuid(new byte[16])
-                    .setGattInitiatorAuthToken(new byte[16])
+                    .setL2capPsm(FAKE_L2CAP_PSM)
+                    .setTakInitiatorAuthToken(new byte[16])
                     .setTakKey(new byte[16])
                     .setTakSupported(true)
                     .build();
@@ -72,10 +74,10 @@ public final class BleCsCapabilitiesTest {
                 // Technology Id
                 0x01,
                 // Size = 1 (security_levels) + 6 (address) + 16 (gatt_service_uuid)
-                // + 16 (gatt_characteristic_uuid) + 16 (gatt_initiator_auth_token)
+                // + 2 (l2cap_psm) + 16 (tak_initiator_auth_token)
                 // + 16 (tak_key) + 1 (tak_supported)
-                // + 2 (offset) = 74 (0x4A)
-                0x4A,
+                // + 2 (offset) = 60 (0x3C)
+                0x3C,
             };
 
     private static final byte[] unknownTechHeaderBytes =
@@ -103,8 +105,10 @@ public final class BleCsCapabilitiesTest {
             Bytes.concat(
                     csCapabilityV1Bytes,
                     FAKE_GATT_SERVICE_UUID,
-                    // gatt_characteristic_uuid (16), gatt_initiator_auth_token (16), tak_key (16)
-                    new byte[48],
+                    // l2cap_psm (2) [255 -> 0x00FF in little endian -> 0xFF, 0x00]
+                    new byte[] {(byte) 0xFF, 0x00},
+                    // tak_initiator_auth_token (16), tak_key (16)
+                    new byte[32],
                     new byte[] {0x01} // tak_supported (true)
                     );
 
