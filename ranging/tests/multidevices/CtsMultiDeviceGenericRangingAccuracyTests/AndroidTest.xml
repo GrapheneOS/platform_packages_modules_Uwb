@@ -19,7 +19,7 @@
     <option name="test-suite-tag" value="cts-v-host" />
     <option name="test-suite-tag" value="mts-uwb" />
 
-    <option name="config-descriptor:metadata" key="component" value="uwb" />
+    <option name="config-descriptor:metadata" key="component" value="systems" />
     <option name="config-descriptor:metadata" key="parameter" value="not_instant_app" />
     <option name="config-descriptor:metadata" key="parameter" value="not_multi_abi" />
 
