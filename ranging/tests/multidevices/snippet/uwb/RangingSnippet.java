@@ -21,6 +21,7 @@ import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.ranging.DlTdoaMeasurement;
 import android.ranging.DlTdoaMeasurement.AnchorLocation;
 import android.ranging.DlTdoaMeasurement.FloorElevation;
@@ -101,6 +102,12 @@ public class RangingSnippet implements Snippet {
 
     private void adoptShellPermission() {
         try {
+            // Workaround for Android 15+: Previous JVMs (like MBS) drop UiAutomation
+            // forcing an async teardown in the System Server's AccessibilityService.
+            // If we immediately request a new one, we hit "Already registered!"
+            // To prevent this race, we pause beforehand.
+            SystemClock.sleep(3000);
+
             UiAutomation uia = InstrumentationRegistry.getInstrumentation()
                     .getUiAutomation(UiAutomation.FLAG_DONT_USE_ACCESSIBILITY);
             if (uia != null) {
@@ -121,6 +128,13 @@ public class RangingSnippet implements Snippet {
             if (uia != null) {
                 try {
                     uia.dropShellPermissionIdentity();
+                    try {
+                        Method destroyMethod = android.app.UiAutomation.class.getDeclaredMethod(
+                            "destroy");
+                        destroyMethod.invoke(uia);
+                    } catch (Throwable e) {
+                        Log.e(TAG, "Failed to destroy UiAutomation", e);
+                    }
                 } catch (Throwable t) {
                     Log.e(TAG, "Failed to drop shell permission identity", t);
                 }

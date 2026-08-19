@@ -569,6 +569,13 @@ public class NativeUwbManager {
         }
     }
 
+    /** Clear cached capability information. */
+    public void clearCapsInfoCache() {
+        synchronized (mNativeLock) {
+            mCachedCapsInfo.clear();
+        }
+    }
+
     /**
      * Update Multicast list for the requested UWB session using V1 command.
      *
