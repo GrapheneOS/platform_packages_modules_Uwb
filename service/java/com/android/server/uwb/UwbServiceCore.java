@@ -164,8 +164,6 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
     private final RemoteCallbackList<IChannelUsageCallback>
             mChannelUsageCbList = new RemoteCallbackList<>();
     private final Handler mHandler;
-    private GenericSpecificationParams mCachedSpecificationParams;
-    private boolean mNeedCachedSpecParamsUpdate = true;
     private boolean mSetEnabled = false;
     private final Set<InitializationFailureListener> mListeners = new ArraySet<>();
 
@@ -558,7 +556,7 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
                 countryCode,
                 Optional.of(setCountryCodeStatus));
         Log.d(TAG, "Resetting cached specifications");
-        mNeedCachedSpecParamsUpdate = true;
+        mNativeUwbManager.clearCapsInfoCache();
     }
 
     public void registerAdapterStateCallbacks(IUwbAdapterStateCallbacks adapterStateCallbacks)
@@ -687,31 +685,9 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
         updateChannelStateIfNeeded();
     }
 
-    /**
-     * Get cached specification params
-     */
-    public GenericSpecificationParams getCachedSpecificationParams(String chipId) {
-        if (mCachedSpecificationParams != null && !mNeedCachedSpecParamsUpdate) {
-            return mCachedSpecificationParams;
-        }
-        // If nothing in cache, populate it.
-        getSpecificationInfo(chipId);
-        mNeedCachedSpecParamsUpdate = false;
-        return mCachedSpecificationParams;
-    }
-
-    /**
-     * Get cached CORE_GET_DEVICE_INFO response, for the given Uwb ChipId.
-     */
+    /** Get specification params for the given Uwb ChipId. */
     @Nullable
-    public UwbDeviceInfoResponse getCachedDeviceInfoResponse(String chipId) {
-        return mChipIdToDeviceInfoResponseMap.get(chipId);
-    }
-
-    /**
-     * Get specification info
-     */
-    public PersistableBundle getSpecificationInfo(String chipId) {
+    public GenericSpecificationParams getSpecificationParams(String chipId) {
         if (!isUwbEnabled()) {
             throw new IllegalStateException("Uwb is not enabled");
         }
@@ -725,7 +701,7 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
         if (specificationParams.first != UwbUciConstants.STATUS_CODE_OK
                 || specificationParams.second == null) {
             Log.e(TAG, "Failed to retrieve specification params");
-            return new PersistableBundle();
+            return null;
         }
         if (specificationParams.second.getFiraSpecificationParams() != null) {
             int uciVersion = Objects.requireNonNull(getCachedDeviceInfoResponse(
@@ -743,8 +719,26 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
                             .build();
             specificationParams.second.setFiraSpecificationParams(firaSpecificationParams);
         }
-        mCachedSpecificationParams = specificationParams.second;
-        return specificationParams.second.toBundle();
+        return specificationParams.second;
+    }
+
+    /** Get cached specification params */
+    public GenericSpecificationParams getCachedSpecificationParams(String chipId) {
+        return getSpecificationParams(chipId);
+    }
+
+    /** Get cached CORE_GET_DEVICE_INFO response, for the given Uwb ChipId. */
+    @Nullable
+    public UwbDeviceInfoResponse getCachedDeviceInfoResponse(String chipId) {
+        return mChipIdToDeviceInfoResponseMap.get(chipId);
+    }
+
+    /** Get specification info */
+    public PersistableBundle getSpecificationInfo(String chipId) {
+        GenericSpecificationParams specificationParams = getSpecificationParams(chipId);
+        return specificationParams != null
+                ? specificationParams.toBundle()
+                : new PersistableBundle();
     }
 
     /**
