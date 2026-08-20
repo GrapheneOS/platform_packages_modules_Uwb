@@ -53,7 +53,7 @@ public final class BluetoothGattMultiDevicesClient {
     private CountDownLatch mServicesDiscovered = null;
     private Integer mWaitForConnectionState = null;
 
-    private static final int CALLBACK_TIMEOUT_SEC = 5;
+    private static final int CALLBACK_TIMEOUT_SEC = 10;
 
     private BluetoothDevice mServer;
 
@@ -186,24 +186,22 @@ public final class BluetoothGattMultiDevicesClient {
     }
 
     public boolean disconnect(String uuid) {
-        if (!containsService(uuid)) {
-            Log.e(TAG, "Connected server does not contain the service with UUID: " + uuid);
-            return false;
+        if (mBluetoothGatt == null) {
+            return true;
         }
-        // Connect to the peer
-        mConnectionBlocker = new CountDownLatch(1);
-        mWaitForConnectionState = BluetoothProfile.STATE_DISCONNECTED;
-        mBluetoothGatt.disconnect();
-        boolean timeout = false;
         try {
-            timeout = !mConnectionBlocker.await(CALLBACK_TIMEOUT_SEC, SECONDS);
-        } catch (InterruptedException e) {
-            Log.e(TAG, "", e);
-            timeout = true;
-        }
-        if (timeout) {
-            Log.e(TAG, "Did not disconnect from server");
-            return false;
+            mConnectionBlocker = new CountDownLatch(1);
+            mWaitForConnectionState = BluetoothProfile.STATE_DISCONNECTED;
+            mBluetoothGatt.disconnect();
+            try {
+                mConnectionBlocker.await(CALLBACK_TIMEOUT_SEC, SECONDS);
+            } catch (InterruptedException e) {
+                Log.e(TAG, "Interrupted waiting for disconnect", e);
+            }
+        } finally {
+            mBluetoothGatt.close();
+            mBluetoothGatt = null;
+            mServer = null;
         }
         return true;
     }
