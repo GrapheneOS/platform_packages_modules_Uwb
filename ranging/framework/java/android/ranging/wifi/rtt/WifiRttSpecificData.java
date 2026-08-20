@@ -19,6 +19,7 @@ package android.ranging.wifi.rtt;
 import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
+import android.annotation.SystemApi;
 import android.net.wifi.WifiAnnotations;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -150,26 +151,28 @@ public final class WifiRttSpecificData implements Parcelable {
     }
 
     /**
-     * Gets the minimum time between measurements for IEEE 802.11az non-trigger
+     * Gets the minimum duration between measurements for IEEE 802.11az non-trigger
      * based ranging.
      *
-     * @return the minimum time between measurements
+     * @return the minimum duration between measurements
      */
     @NonNull
     @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
-    public Duration getNtbMinMeasurementTime() {
+    @SystemApi
+    public Duration getNtbMinMeasurementDuration() {
         return Duration.ofNanos(mNtbMinMeasurementTime * 1000);
     }
 
     /**
-     * Gets the maximum time between measurements for IEEE 802.11az non-trigger
+     * Gets the maximum duration between measurements for IEEE 802.11az non-trigger
      * based ranging.
      *
-     * @return the maximum time between measurements
+     * @return the maximum duration between measurements
      */
     @NonNull
     @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
-    public Duration getNtbMaxMeasurementTime() {
+    @SystemApi
+    public Duration getNtbMaxMeasurementDuration() {
         return Duration.ofNanos(mNtbMaxMeasurementTime * 1000);
     }
 
@@ -179,6 +182,7 @@ public final class WifiRttSpecificData implements Parcelable {
      * @return the LTF repetition count
      */
     @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @SystemApi
     public int getI2rTxLtfRepetitions() {
         return mI2rTxLtfRepetitions;
     }
@@ -189,6 +193,7 @@ public final class WifiRttSpecificData implements Parcelable {
      * @return the LTF repetition count
      */
     @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @SystemApi
     public int getR2iTxLtfRepetitions() {
         return mR2iTxLtfRepetitions;
     }
@@ -200,6 +205,7 @@ public final class WifiRttSpecificData implements Parcelable {
      * @return the number of transmit spatial streams
      */
     @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @SystemApi
     public int getNumTxSpatialStreams() {
         return mNumTxSpatialStreams;
     }
@@ -211,6 +217,7 @@ public final class WifiRttSpecificData implements Parcelable {
      * @return the number of receive spatial streams
      */
     @FlaggedApi(Flags.FLAG_RANGING_STACK_UPDATES_26_Q_4)
+    @SystemApi
     public int getNumRxSpatialStreams() {
         return mNumRxSpatialStreams;
     }
