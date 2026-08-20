@@ -31,6 +31,12 @@ public class DeviceConfigFacade {
     // Cached values of fields updated via updateDeviceConfigFlags()
     private String[] mTechnologyPreferenceList;
     private int mRttRangingRequestDelay;
+    private int mUwbEngineLowerSwapThresholdCm;
+    private int mUwbEngineUpperSwapThresholdCm;
+    private int mUwbEngineUwbStartTimeoutMs;
+    private int mUwbEngineAltStartTimeoutMs;
+    private int mUwbEngineUwbMinAllowedStreak;
+    private int mUwbEngineAltMinAllowedStreak;
 
     public DeviceConfigFacade(Handler handler, Context context) {
         mContext = context;
@@ -63,6 +69,42 @@ public class DeviceConfigFacade {
             mRttRangingRequestDelay = DeviceConfig.getInt(DeviceConfig.NAMESPACE_UWB,
                     "rtt_ranging_request_delay",
                     mContext.getResources().getInteger(R.integer.rtt_ranging_request_delay));
+            mUwbEngineLowerSwapThresholdCm =
+                    DeviceConfig.getInt(
+                            DeviceConfig.NAMESPACE_UWB,
+                            "uwb_engine_lower_swap_threshold_cm",
+                            mContext.getResources()
+                                    .getInteger(R.integer.uwb_engine_lower_swap_threshold_cm));
+            mUwbEngineUpperSwapThresholdCm =
+                    DeviceConfig.getInt(
+                            DeviceConfig.NAMESPACE_UWB,
+                            "uwb_engine_upper_swap_threshold_cm",
+                            mContext.getResources()
+                                    .getInteger(R.integer.uwb_engine_upper_swap_threshold_cm));
+            mUwbEngineUwbStartTimeoutMs =
+                    DeviceConfig.getInt(
+                            DeviceConfig.NAMESPACE_UWB,
+                            "uwb_engine_uwb_start_timeout_ms",
+                            mContext.getResources()
+                                    .getInteger(R.integer.uwb_engine_uwb_start_timeout_ms));
+            mUwbEngineAltStartTimeoutMs =
+                    DeviceConfig.getInt(
+                            DeviceConfig.NAMESPACE_UWB,
+                            "uwb_engine_alt_start_timeout_ms",
+                            mContext.getResources()
+                                    .getInteger(R.integer.uwb_engine_alt_start_timeout_ms));
+            mUwbEngineUwbMinAllowedStreak =
+                    DeviceConfig.getInt(
+                            DeviceConfig.NAMESPACE_UWB,
+                            "uwb_engine_uwb_min_allowed_streak",
+                            mContext.getResources()
+                                    .getInteger(R.integer.uwb_engine_uwb_min_allowed_streak));
+            mUwbEngineAltMinAllowedStreak =
+                    DeviceConfig.getInt(
+                            DeviceConfig.NAMESPACE_UWB,
+                            "uwb_engine_alt_min_allowed_streak",
+                            mContext.getResources()
+                                    .getInteger(R.integer.uwb_engine_alt_min_allowed_streak));
         } else {
             String[] tempArray = new String[4];
             tempArray[0] = "UWB";
@@ -72,6 +114,12 @@ public class DeviceConfigFacade {
             mTechnologyPreferenceList = tempArray;
 
             mRttRangingRequestDelay = 1000;
+            mUwbEngineLowerSwapThresholdCm = 600;
+            mUwbEngineUpperSwapThresholdCm = 800;
+            mUwbEngineUwbStartTimeoutMs = 5000;
+            mUwbEngineAltStartTimeoutMs = 5000;
+            mUwbEngineUwbMinAllowedStreak = -6;
+            mUwbEngineAltMinAllowedStreak = -6;
         }
     }
 
@@ -81,5 +129,29 @@ public class DeviceConfigFacade {
 
     public int getRttRangingRequestDelay() {
         return mRttRangingRequestDelay;
+    }
+
+    public int getUwbEngineLowerSwapThresholdCm() {
+        return mUwbEngineLowerSwapThresholdCm;
+    }
+
+    public int getUwbEngineUpperSwapThresholdCm() {
+        return mUwbEngineUpperSwapThresholdCm;
+    }
+
+    public int getUwbEngineUwbStartTimeoutMs() {
+        return mUwbEngineUwbStartTimeoutMs;
+    }
+
+    public int getUwbEngineAltStartTimeoutMs() {
+        return mUwbEngineAltStartTimeoutMs;
+    }
+
+    public int getUwbEngineUwbMinAllowedStreak() {
+        return mUwbEngineUwbMinAllowedStreak;
+    }
+
+    public int getUwbEngineAltMinAllowedStreak() {
+        return mUwbEngineAltMinAllowedStreak;
     }
 }
