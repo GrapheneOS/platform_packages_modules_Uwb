@@ -340,19 +340,13 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
             logging.error("Server did not disconnect %s", self.initiator.bt_addr)
 
   def _ble_bond(self):
-    """Create BLE GATT connection and bonding between initiator and responder.
-
-    """
-    # Start and advertise regular server
-    self.responder.ad.bluetooth.createAndAdvertiseServer(SERVICE_UUID)
+    """Create BLE GATT connection and bonding between initiator and responder."""
+    self._ble_connect()
     oob_data = self.responder.ad.bluetooth.generateServerLocalOobData()
     asserts.assert_true(oob_data, "OOB data not generated")
-    # Connect to the advertisement using OOB data generated on responder.
-    self.responder.bt_addr = self.initiator.ad.bluetooth.createBondOob(SERVICE_UUID, oob_data)
-    asserts.assert_true(self.responder.bt_addr, "Server not bonded")
-    connected_devices = self.responder.ad.bluetooth.getConnectedDevices()
-    asserts.assert_true(connected_devices, "No clients found connected to server")
-    self.initiator.bt_addr = connected_devices[0]
+    self.initiator.ad.bluetooth.createBondOob(SERVICE_UUID, oob_data)
+    responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+    asserts.assert_true(self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr), "Server not bonded")
 
   def _ble_unbond(self):
     if self.responder.bt_addr and self.initiator.ad.bluetooth.removeBond(self.responder.bt_addr) is False:
@@ -1518,10 +1512,11 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     # Ensure bluetooth bond provided and no ble gatt connection.
     self._enable_bt()
     responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
-    asserts.skip_if(
-        not self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr),
-        f"Responder is not bonded. Please bond manually.",
-    )
+    if not self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr):
+      try:
+        self._ble_bond()
+      except Exception as e:
+        asserts.skip(f"Failed to bond devices: {e}")
     self._ble_disconnect()
 
     oob_initiator_param_args = {
