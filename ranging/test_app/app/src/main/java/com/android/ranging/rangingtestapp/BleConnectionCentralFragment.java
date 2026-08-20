@@ -95,9 +95,13 @@ public class BleConnectionCentralFragment extends Fragment {
                         deviceList -> {
                             mConnectedBtDevicesArrayAdapterCentral.clear();
                             mConnectedBtDevicesArrayAdapterCentral.addAll(deviceList);
-                            if (mSpinnerBtAddressCentral.getSelectedItem() != null) {
+                            if (!deviceList.isEmpty()) {
                                 String selectedBtAddress =
-                                        mSpinnerBtAddressCentral.getSelectedItem().toString();
+                                        mSpinnerBtAddressCentral.getSelectedItem() != null
+                                                ? mSpinnerBtAddressCentral
+                                                        .getSelectedItem()
+                                                        .toString()
+                                                : deviceList.get(0);
                                 mViewModel.setTargetDevice(selectedBtAddress);
                             }
                         });
