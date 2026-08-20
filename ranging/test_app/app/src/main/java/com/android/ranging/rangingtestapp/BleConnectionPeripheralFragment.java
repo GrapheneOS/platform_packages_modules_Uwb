@@ -80,9 +80,13 @@ public class BleConnectionPeripheralFragment extends Fragment {
                         deviceList -> {
                             mConnectedBtDevicesArrayAdapterPeripheral.clear();
                             mConnectedBtDevicesArrayAdapterPeripheral.addAll(deviceList);
-                            if (mSpinnerBtAddressPeripheral.getSelectedItem() != null) {
+                            if (!deviceList.isEmpty()) {
                                 String selectedBtAddress =
-                                        mSpinnerBtAddressPeripheral.getSelectedItem().toString();
+                                        mSpinnerBtAddressPeripheral.getSelectedItem() != null
+                                                ? mSpinnerBtAddressPeripheral
+                                                        .getSelectedItem()
+                                                        .toString()
+                                                : deviceList.get(0);
                                 mViewModel.setTargetDevice(selectedBtAddress);
                             }
                         });

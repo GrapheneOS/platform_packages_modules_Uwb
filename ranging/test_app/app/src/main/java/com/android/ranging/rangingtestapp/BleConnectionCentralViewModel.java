@@ -22,8 +22,8 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCallback;
-import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
@@ -47,8 +47,8 @@ import androidx.lifecycle.ViewModelProvider;
 import com.android.ranging.rangingtestapp.Constants.GattState;
 
 import java.nio.ByteBuffer;
-import java.util.Arrays;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -173,20 +173,26 @@ public class BleConnectionCentralViewModel extends AndroidViewModel implements B
                         printLog(device.getName() + " is connected");
                         gatt.requestMtu(GATT_MTU_SIZE);
                         gatt.discoverServices();
-                        if (mTargetBtAddress.equals(device.getAddress())) {
-                            mTargetDevice.postValue(device);
-                        }
+                        mTargetBtAddress = device.getAddress();
+                        mTargetDevice.postValue(device);
                         mConnectedDevices.add(device);
                         mConnectedGatts.add(gatt);
                         mGattState.postValue(GattState.CONNECTED);
                     } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                         printLog("disconnected from " + device.getName());
                         gatt.close();
-                        if (mTargetBtAddress.equals(device.getAddress())) {
-                            mTargetDevice.postValue(null);
-                        }
                         mConnectedDevices.remove(device);
                         mConnectedGatts.remove(gatt);
+                        if (mTargetBtAddress.equals(device.getAddress())) {
+                            if (mConnectedDevices.isEmpty()) {
+                                mTargetBtAddress = "";
+                                mTargetDevice.postValue(null);
+                            } else {
+                                BluetoothDevice nextDevice = mConnectedDevices.iterator().next();
+                                mTargetBtAddress = nextDevice.getAddress();
+                                mTargetDevice.postValue(nextDevice);
+                            }
+                        }
                         if (mConnectedDevices.isEmpty()) {
                             mGattState.postValue(GattState.DISCONNECTED);
                         }
@@ -218,8 +224,7 @@ public class BleConnectionCentralViewModel extends AndroidViewModel implements B
                                 }
                                 gatt.setCharacteristicNotification(characteristic, true);
                                 BluetoothGattDescriptor descriptor =
-                                        characteristic.getDescriptor(
-                                                BleConnection.CCCD_UUID);
+                                        characteristic.getDescriptor(BleConnection.CCCD_UUID);
                                 if (descriptor != null) {
                                     descriptor.setValue(
                                             BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
@@ -235,10 +240,15 @@ public class BleConnectionCentralViewModel extends AndroidViewModel implements B
                 }
 
                 @Override
-                public void onCharacteristicChanged(BluetoothGatt gatt,
-                        BluetoothGattCharacteristic characteristic, byte[] data) {
-                    printLog("GATT characteristics changed: " + characteristic + ", data: "
-                                 + Arrays.toString(data));
+                public void onCharacteristicChanged(
+                        BluetoothGatt gatt,
+                        BluetoothGattCharacteristic characteristic,
+                        byte[] data) {
+                    printLog(
+                            "GATT characteristics changed: "
+                                    + characteristic
+                                    + ", data: "
+                                    + Arrays.toString(data));
                     if (characteristic.getUuid().equals(Constants.OOB_PSM_CHARACTERISTICS)) {
                         synchronized (mPsmLock) {
                             mPsm = ByteBuffer.wrap(data).getInt();

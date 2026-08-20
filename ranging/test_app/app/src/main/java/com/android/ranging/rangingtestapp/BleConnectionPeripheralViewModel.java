@@ -215,16 +215,23 @@ public class BleConnectionPeripheralViewModel extends AndroidViewModel implement
                         super.onConnectionStateChange(device, status, newState);
                         if (newState == BluetoothProfile.STATE_CONNECTED) {
                             printLog("Device connected: " + device.getName());
-                            if (mTargetBtAddress.equals(device.getAddress())) {
-                                mTargetDevice.postValue(device);
-                            }
+                            mTargetBtAddress = device.getAddress();
+                            mTargetDevice.postValue(device);
                             mConnectedDevices.add(device);
                         } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                             printLog("Device disconnected: " + device.getName());
-                            if (mTargetBtAddress.equals(device.getAddress())) {
-                                mTargetDevice.postValue(null);
-                            }
                             mConnectedDevices.remove(device);
+                            if (mTargetBtAddress.equals(device.getAddress())) {
+                                if (mConnectedDevices.isEmpty()) {
+                                    mTargetBtAddress = "";
+                                    mTargetDevice.postValue(null);
+                                } else {
+                                    BluetoothDevice nextDevice =
+                                            mConnectedDevices.iterator().next();
+                                    mTargetBtAddress = nextDevice.getAddress();
+                                    mTargetDevice.postValue(nextDevice);
+                                }
+                            }
                         }
                         updateConnectedDevices();
                     }
@@ -280,9 +287,7 @@ public class BleConnectionPeripheralViewModel extends AndroidViewModel implement
                             mBluetoothGattServer.sendResponse(
                                     device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value);
                         }
-                        if (descriptor
-                                .getUuid()
-                                .equals(BleConnection.CCCD_UUID)) {
+                        if (descriptor.getUuid().equals(BleConnection.CCCD_UUID)) {
                             if (value != null && value.length > 0 && value[0] == 0x01) {
                                 printLog(
                                         "Client subscribed to notifications! Pushing initial PSM: "

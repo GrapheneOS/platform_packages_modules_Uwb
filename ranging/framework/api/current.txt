@@ -962,17 +962,11 @@ package android.ranging.wifi.rtt {
   @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_2") public final class WifiRttSpecificData implements android.os.Parcelable {
     method public int describeContents();
     method public double getDistanceStandardDeviationMeters();
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public int getI2rTxLtfRepetitions();
     method @NonNull public byte[] getLci();
     method public int getMeasurementBandwidth();
     method public int getMeasurementChannelFrequencyMHz();
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public java.time.Duration getNtbMaxMeasurementTime();
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") @NonNull public java.time.Duration getNtbMinMeasurementTime();
     method public int getNumAttemptedMeasurements();
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public int getNumRxSpatialStreams();
     method public int getNumSuccessfulMeasurements();
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public int getNumTxSpatialStreams();
-    method @FlaggedApi("com.android.ranging.flags.ranging_stack_updates_26_q_4") public int getR2iTxLtfRepetitions();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.ranging.wifi.rtt.WifiRttSpecificData> CREATOR;
   }
