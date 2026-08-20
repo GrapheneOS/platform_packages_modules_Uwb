@@ -479,6 +479,7 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
                                             && providedBluetoothDevice.getTakStatus().getState()
                                                     == BluetoothDevice.TAK_STATE_ENCRYPTED))) {
                         Log.i(TAG, "Already connected and Bonded/TAK Encrypted. Skipping TAK");
+                        peer.mConnectedBluetoothDevice = providedBluetoothDevice;
                         processedResponses.put(
                                 device, FluentFuture.from(Futures.immediateFuture(responseData)));
                         return;

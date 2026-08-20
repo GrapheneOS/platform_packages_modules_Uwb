@@ -187,10 +187,7 @@ public class Utils {
                 BluetoothDevice device =
                         intent.getParcelableExtra(
                                 BluetoothDevice.EXTRA_DEVICE, BluetoothDevice.class);
-                Log.i(TAG, "onReceive: bondState=" + bondState);
-                if (device.equals(mRemoteAddress)
-                        && bondState == mWaitForBondState
-                        && mBondingBlocker != null) {
+                if (bondState == mWaitForBondState && mBondingBlocker != null) {
                     mBondingBlocker.countDown();
                 }
             }
