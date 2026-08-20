@@ -43,9 +43,9 @@ use uwb_core::params::{
     SetAppConfigResponse,
 };
 use uwb_uci_packets::{
-    AppConfigTlvType, CapTlv, Controlee, ControleePhaseList, Controlee_V2_0_16_Byte_Version,
-    Controlee_V2_0_32_Byte_Version, Controlees, MacAddressIndicator, PowerStats, ResetConfig,
-    SessionState, SessionType, StatusCode, UpdateMulticastListAction,
+    AppConfigTlvType, CapTlv, Controlee, Controlee_V2_0_16_Byte_Version,
+    Controlee_V2_0_32_Byte_Version, ControleePhaseList, Controlees, MacAddressIndicator,
+    PowerStats, ResetConfig, SessionState, SessionType, StatusCode, UpdateMulticastListAction,
 };
 
 /// Macro capturing the name of the function calling this macro.
@@ -1610,6 +1610,11 @@ fn native_send_raw_vendor_cmd<'local>(
     let uci_manager = Dispatcher::get_uci_manager(env, obj, chip_id)?;
     let payload =
         env.convert_byte_array(payload_jarray).map_err(|_| Error::ForeignFunctionInterface)?;
+    if mt == 0xFF && gid == 0xFF && oid == 0xFF {
+        let enable = payload.first().copied().unwrap_or(0) != 0;
+        uci_manager.set_uci_passthrough_mode(enable)?;
+        return Ok(RawUciMessage { gid: 0xFF, oid: 0xFF, payload: vec![] });
+    }
     uci_manager.raw_uci_cmd(mt as u32, gid as u32, oid as u32, payload)
 }
 

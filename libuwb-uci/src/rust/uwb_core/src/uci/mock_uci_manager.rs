@@ -22,12 +22,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tokio::sync::{mpsc, Notify};
+use tokio::sync::{Notify, mpsc};
 use tokio::time::timeout;
 
 use crate::error::{Error, Result};
 use crate::params::uci_packets::{
-    app_config_tlvs_eq, device_config_tlvs_eq, radar_config_tlvs_eq, rf_test_config_tlvs_eq,
     AndroidRadarConfigResponse, AppConfigTlv, AppConfigTlvType, CapTlv, ConnectId,
     ControleePhaseList, Controlees, ControllerPhaseList, CoreSetConfigResponse, CountryCode,
     CreateLogicalLinkResponse, DeviceConfigId, DeviceConfigTlv, GetDeviceInfoResponse,
@@ -35,6 +34,9 @@ use crate::params::uci_packets::{
     ResetConfig, RfTestConfigResponse, RfTestConfigTlv, SessionId, SessionState, SessionToken,
     SessionType, SessionUpdateControllerMulticastResponse, SessionUpdateDtTagRangingRoundsResponse,
     SetAppConfigResponse, UpdateMulticastListAction,
+};
+use crate::params::{
+    app_config_tlvs_eq, device_config_tlvs_eq, radar_config_tlvs_eq, rf_test_config_tlvs_eq,
 };
 use crate::uci::notification::{
     CoreNotification, DataRcvNotification, RadarDataRcvNotification, RfTestNotification,
@@ -449,6 +451,14 @@ impl MockUciManager {
             expected_payload,
             out,
         });
+    }
+
+    /// Prepare Mock to expect set_uci_passthrough_mode.
+    pub fn expect_set_uci_passthrough_mode(&mut self, expected_enable: bool, out: Result<()>) {
+        self.expected_calls
+            .lock()
+            .unwrap()
+            .push_back(ExpectedCall::SetUciPassthroughMode { expected_enable, out });
     }
 
     /// Prepare Mock to expect send_data_packet.
@@ -1585,10 +1595,31 @@ impl UciManager for MockUciManager {
             None => Err(Error::MockUndefined),
         }
     }
+
+    async fn set_uci_passthrough_mode(&self, enable: bool) -> Result<()> {
+        let mut expected_calls = self.expected_calls.lock().unwrap();
+        match expected_calls.pop_front() {
+            Some(ExpectedCall::SetUciPassthroughMode { expected_enable, out })
+                if expected_enable == enable =>
+            {
+                self.expect_call_consumed.notify_one();
+                out
+            }
+            Some(call) => {
+                expected_calls.push_front(call);
+                Err(Error::MockUndefined)
+            }
+            None => Err(Error::MockUndefined),
+        }
+    }
 }
 
 #[derive(Clone)]
 enum ExpectedCall {
+    SetUciPassthroughMode {
+        expected_enable: bool,
+        out: Result<()>,
+    },
     OpenHal {
         notfs: Vec<UciNotification>,
         out: Result<GetDeviceInfoResponse>,

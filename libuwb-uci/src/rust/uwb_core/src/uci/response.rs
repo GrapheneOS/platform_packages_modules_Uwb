@@ -66,6 +66,7 @@ pub(super) enum UciResponse {
     CreateLogicalLink(Result<CreateLogicalLinkResponse>),
     GetLogicalLinkParams(Result<GetLogicalLinkParamResponse>),
     CloseLogicalLink(Result<()>),
+    SetUciPassthroughMode(Result<()>),
 }
 
 impl UciResponse {
@@ -107,6 +108,7 @@ impl UciResponse {
             Self::CreateLogicalLink(result) => Self::matches_result_retry(result),
             Self::GetLogicalLinkParams(result) => Self::matches_result_retry(result),
             Self::CloseLogicalLink(result) => Self::matches_result_retry(result),
+            Self::SetUciPassthroughMode(result) => Self::matches_result_retry(result),
         }
     }
 

@@ -66,6 +66,7 @@ import com.android.server.uwb.data.UwbVendorUciResponse;
 import com.android.server.uwb.info.UwbPowerStats;
 import com.android.server.uwb.jni.INativeUwbManager;
 import com.android.server.uwb.jni.NativeUwbManager;
+import com.android.uwb.flags.Flags;
 
 import com.google.uwb.support.aliro.AliroOpenRangingParams;
 import com.google.uwb.support.aliro.AliroParams;
@@ -165,6 +166,7 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
             mChannelUsageCbList = new RemoteCallbackList<>();
     private final Handler mHandler;
     private boolean mSetEnabled = false;
+    private volatile boolean mIsUciPassthroughModeEnabled = false;
     private final Set<InitializationFailureListener> mListeners = new ArraySet<>();
 
     /**
@@ -767,6 +769,15 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
             String chipId) throws RemoteException {
         if (!isUwbEnabled()) {
             throw new IllegalStateException("Uwb is not enabled");
+        }
+        if (mIsUciPassthroughModeEnabled) {
+            Log.e(TAG, "openRanging - Passthrough mode enabled");
+            try {
+                rangingCallbacks.onRangingOpenFailed(sessionHandle,
+                        RangingChangeReason.SYSTEM_POLICY, new PersistableBundle());
+            } catch (RemoteException e) {
+            }
+            return;
         }
         int sessionId = 0;
         int sessionType = 0;
@@ -1661,6 +1672,27 @@ public class UwbServiceCore implements INativeUwbManager.DeviceNotification,
         } catch (Exception e) {
             e.printStackTrace();
             return null;
+        }
+    }
+
+    /**
+     * Set UCI passthrough mode.
+     */
+    public boolean setUciPassthroughMode(boolean enable, String chipId) {
+        if (!Flags.uciPassthroughMode()) {
+            Log.w(TAG, "setUciPassthroughMode: flag uci_passthrough_mode is disabled");
+            return false;
+        }
+        byte status = mNativeUwbManager.setUciPassthroughMode(enable, chipId);
+        if (status == STATUS_CODE_OK) {
+            mIsUciPassthroughModeEnabled = enable;
+            Log.i(TAG, "setUciPassthroughMode: successfully " + (enable ? "enabled" : "disabled")
+                    + " for chip " + chipId);
+            return true;
+        } else {
+            Log.e(TAG, "setUciPassthroughMode: failed to " + (enable ? "enable" : "disable")
+                    + " for chip " + chipId + " with status: " + status);
+            return false;
         }
     }
 }

@@ -97,6 +97,7 @@ import android.util.ArrayMap;
 import android.util.Log;
 import android.util.Pair;
 import android.uwb.IUwbRangingCallbacks;
+import android.uwb.IUwbVendorUciCallback;
 import android.uwb.LogicalLinkConnectionRequest;
 import android.uwb.LogicalLinkCreationParams;
 import android.uwb.RangingReport;
@@ -108,8 +109,10 @@ import androidx.annotation.Nullable;
 
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.BasicShellCommandHandler;
+import com.android.server.uwb.data.UwbVendorUciResponse;
 import com.android.server.uwb.jni.NativeUwbManager;
 import com.android.server.uwb.util.ArrayUtils;
+import com.android.uwb.flags.Flags;
 
 import com.google.common.base.Ascii;
 import com.google.common.io.BaseEncoding;
@@ -141,8 +144,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -2550,6 +2555,10 @@ public class UwbShellCommand extends BasicShellCommandHandler {
         final PrintWriter pw = getOutPrintWriter();
         try {
             switch (cmd) {
+                case "set-uci-passthrough-mode":
+                    return runSetUciPassthroughMode(pw);
+                case "send-raw-uci":
+                    return runSendRawUci(pw);
                 case "force-country-code": {
                     boolean enabled = getNextArgRequiredTrueOrFalse("enabled", "disabled");
                     FutureTask<Integer> task;
@@ -3157,6 +3166,169 @@ public class UwbShellCommand extends BasicShellCommandHandler {
         pw.println("    Get power stats");
         pw.println("  set-log-mode disabled|filtered|unfiltered");
         pw.println("    Sets the log mode for UCI packet capturing");
+        pw.println("  set-uci-passthrough-mode enable|disable [--chip-id <chip-id>]"
+                + " [--monitor] [--timeout-sec <timeout>]");
+        pw.println("    Sets UCI passthrough mode and optionally monitors raw UCI notifications");
+        pw.println("  send-raw-uci [--mt <msg-type>] --gid <gid> --oid <oid> [--payload <hex-payload>]"
+                + " [--chip-id <chip-id>]");
+        pw.println("    Sends a raw UCI command and prints the response");
+    }
+
+    private int runSetUciPassthroughMode(PrintWriter pw) {
+        if (!Flags.uciPassthroughMode()) {
+            pw.println("UCI passthrough mode is disabled by feature flag");
+            return -1;
+        }
+        String enableArg = getNextArgRequired();
+        boolean enable;
+        if (enableArg.equalsIgnoreCase("enable") || enableArg.equalsIgnoreCase("true")
+                || enableArg.equals("1")) {
+            enable = true;
+        } else if (enableArg.equalsIgnoreCase("disable") || enableArg.equalsIgnoreCase("false")
+                || enableArg.equals("0")) {
+            enable = false;
+        } else {
+            pw.println("Invalid argument: Expected enable|disable, but got " + enableArg);
+            return -1;
+        }
+
+        String chipId = mUwbInjector.getMultichipData().getDefaultChipId();
+        boolean monitor = false;
+        int timeoutSec = 0;
+
+        String opt;
+        while ((opt = getNextOption()) != null) {
+            switch (opt) {
+                case "--chip-id":
+                    chipId = getNextArgRequired();
+                    break;
+                case "--monitor":
+                    monitor = true;
+                    break;
+                case "--timeout-sec":
+                    timeoutSec = Integer.parseInt(getNextArgRequired());
+                    break;
+                default:
+                    pw.println("Unrecognized option: " + opt);
+                    return -1;
+            }
+        }
+
+        boolean success = mUwbServiceCore.setUciPassthroughMode(enable, chipId);
+        if (!success) {
+            pw.println("Failed to set UCI passthrough mode to " + (enable ? "enable" : "disable")
+                    + " for chip " + chipId);
+            return -1;
+        }
+        pw.println("UCI passthrough mode successfully " + (enable ? "enabled" : "disabled")
+                + " for chip " + chipId);
+
+        if (enable && monitor) {
+            return runMonitorRawUciNotifications(pw, chipId, timeoutSec);
+        }
+        return 0;
+    }
+
+    private int runMonitorRawUciNotifications(PrintWriter pw, String chipId, int timeoutSec) {
+        pw.println("Monitoring raw UCI notifications on chip " + chipId
+                + (timeoutSec > 0 ? " (timeout: " + timeoutSec + "s)" : "") + "...");
+        pw.flush();
+
+        CountDownLatch latch = new CountDownLatch(1);
+        IUwbVendorUciCallback callback = new IUwbVendorUciCallback.Stub() {
+            @Override
+            public void onVendorResponseReceived(int gid, int oid, byte[] payload) {
+                // Not used for notifications
+            }
+
+            @Override
+            public void onVendorNotificationReceived(int gid, int oid, byte[] payload) {
+                pw.println("Raw UCI Notification: GID=0x" + Integer.toHexString(gid)
+                        + ", OID=0x" + Integer.toHexString(oid)
+                        + ", Payload=" + (payload != null ? BaseEncoding.base16().encode(payload) : "[]"));
+                pw.flush();
+            }
+        };
+
+        try {
+            mUwbService.registerVendorExtensionCallback(callback);
+            if (timeoutSec > 0) {
+                latch.await(timeoutSec, TimeUnit.SECONDS);
+            } else {
+                latch.await();
+            }
+        } catch (RemoteException | InterruptedException e) {
+            pw.println("Monitoring interrupted");
+        } finally {
+            try {
+                mUwbService.unregisterVendorExtensionCallback(callback);
+            } catch (RemoteException e) {
+            }
+        }
+        return 0;
+    }
+
+    private int runSendRawUci(PrintWriter pw) {
+        if (!Flags.uciPassthroughMode()) {
+            pw.println("UCI passthrough mode is disabled by feature flag");
+            return -1;
+        }
+
+        int mt = 1; // Default to COMMAND (0x1)
+        int gid = -1;
+        int oid = -1;
+        byte[] payload = new byte[0];
+        String chipId = mUwbInjector.getMultichipData().getDefaultChipId();
+
+        String opt;
+        while ((opt = getNextOption()) != null) {
+            switch (opt) {
+                case "--mt":
+                    mt = parseHexOrDec(getNextArgRequired());
+                    break;
+                case "--gid":
+                    gid = parseHexOrDec(getNextArgRequired());
+                    break;
+                case "--oid":
+                    oid = parseHexOrDec(getNextArgRequired());
+                    break;
+                case "--payload":
+                    payload = BaseEncoding.base16().decode(getNextArgRequired().toUpperCase());
+                    break;
+                case "--chip-id":
+                    chipId = getNextArgRequired();
+                    break;
+                default:
+                    pw.println("Unrecognized option: " + opt);
+                    return -1;
+            }
+        }
+
+        if (gid == -1 || oid == -1) {
+            pw.println("Missing required --gid and/or --oid parameters");
+            return -1;
+        }
+
+        UwbVendorUciResponse response =
+                mNativeUwbManager.sendRawVendorCmd(mt, gid, oid, payload, chipId);
+        if (response == null) {
+            pw.println("Failed to send raw UCI command or null response received");
+            return -1;
+        }
+
+        pw.println("Raw UCI Response: Status=0x" + Integer.toHexString(response.status & 0xFF)
+                + ", GID=0x" + Integer.toHexString(response.gid)
+                + ", OID=0x" + Integer.toHexString(response.oid)
+                + ", Payload=" + (response.payload != null
+                        ? BaseEncoding.base16().encode(response.payload) : "[]"));
+        return response.status == 0 ? 0 : -1;
+    }
+
+    private static int parseHexOrDec(String val) {
+        if (val.startsWith("0x") || val.startsWith("0X")) {
+            return Integer.parseInt(val.substring(2), 16);
+        }
+        return Integer.parseInt(val);
     }
 
     @Override

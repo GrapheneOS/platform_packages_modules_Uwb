@@ -182,6 +182,9 @@ pub trait UciManager: 'static + Send + Sync + Clone {
         payload: Vec<u8>,
     ) -> Result<RawUciMessage>;
 
+    // Set UCI passthrough mode for raw testing/diagnostics.
+    async fn set_uci_passthrough_mode(&self, enable: bool) -> Result<()>;
+
     // Send a Data packet.
     async fn send_data_packet(
         &self,
@@ -703,6 +706,14 @@ impl UciManager for UciManagerImpl {
         }
     }
 
+    async fn set_uci_passthrough_mode(&self, enable: bool) -> Result<()> {
+        match self.send_cmd(UciManagerCmd::SetUciPassthroughMode { enable }).await {
+            Ok(UciResponse::SetUciPassthroughMode(resp)) => resp,
+            Ok(_) => Err(Error::Unknown),
+            Err(e) => Err(e),
+        }
+    }
+
     // Send a data packet to the UWBS (use the UciManagerActor).
     async fn send_data_packet(
         &self,
@@ -1020,6 +1031,9 @@ struct UciManagerActor<T: UciHal, U: UciLogger> {
     // Fira Logical Link version
     fira_ll_version: u8,
 
+    // Privileged UCI passthrough mode
+    uci_passthrough_mode: bool,
+
     #[cfg(target_os = "android")]
     system_suspend: Option<Strong<dyn ISystemSuspend>>,
     #[cfg(target_os = "android")]
@@ -1065,6 +1079,7 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
             is_multicast_list_ntf_v2_supported: false,
             is_multicast_list_rsp_v2_supported: false,
             fira_ll_version: FIRA_LOGICAL_LINK_VERSION_DEFAULT,
+            uci_passthrough_mode: false,
 
             #[cfg(target_os = "android")]
             system_suspend: None,
@@ -1265,6 +1280,11 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
                 self.rf_test_notf_sender = rf_test_notf_sender;
                 let _ = result_sender.send(Ok(UciResponse::SetNotification));
             }
+            UciManagerCmd::SetUciPassthroughMode { enable } => {
+                self.uci_passthrough_mode = enable;
+                let _ = result_sender.send(Ok(UciResponse::SetUciPassthroughMode(Ok(()))));
+            }
+
             UciManagerCmd::OpenHal => {
                 if self.is_hal_opened {
                     warn!("The UCI HAL is already opened, skip.");
@@ -1553,6 +1573,34 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
                 let rx_gid: u32 = packet.group_id().into();
                 let rx_oid: u32 = packet.opcode() as u32;
 
+                if self.uci_passthrough_mode {
+                    match packet.message_type() {
+                        MessageType::Response => {
+                            let resp = UciResponse::RawUciCmd(Ok(RawUciMessage {
+                                gid: rx_gid,
+                                oid: rx_oid,
+                                payload: packet.to_raw_payload(),
+                            }));
+                            let (tx_gid, tx_oid) = match self.last_raw_cmd.clone() {
+                                Some(cmd) => (cmd.gid.into(), cmd.oid.into()),
+                                None => (rx_gid, rx_oid),
+                            };
+                            self.handle_response(tx_gid, tx_oid, resp).await;
+                            self.last_raw_cmd = None;
+                        }
+                        MessageType::Notification => {
+                            let raw_msg = RawUciMessage {
+                                gid: rx_gid,
+                                oid: rx_oid,
+                                payload: packet.to_raw_payload(),
+                            };
+                            let _ = self.vendor_notf_sender.send(raw_msg);
+                        }
+                        _ => {}
+                    }
+                    return;
+                }
+
                 // Use a safe value of Fira 1.x as the UWBS UCI version.
                 let uci_fira_major_version = self.get_uwbs_uci_major_version().unwrap_or(1);
                 match (
@@ -1577,6 +1625,7 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
                     }
                 }
             }
+
             UciDefragPacket::Data(packet) => {
                 self.logger.log_uci_data(&packet);
                 self.handle_data_rcv(packet).await;
@@ -1981,6 +2030,7 @@ impl<T: UciHal, U: UciLogger> UciManagerActor<T, U> {
         self.is_hal_opened = false;
         self.packet_receiver = mpsc::unbounded_channel().1;
         self.last_raw_cmd = None;
+        self.uci_passthrough_mode = false;
     }
 
     fn is_waiting_resp(&self) -> bool {
@@ -2113,7 +2163,11 @@ enum UciManagerCmd {
     SetRfTestNotificationSender {
         rf_test_notf_sender: mpsc::UnboundedSender<RfTestNotification>,
     },
+    SetUciPassthroughMode {
+        enable: bool,
+    },
     OpenHal,
+
     CloseHal {
         force: bool,
     },
@@ -2131,7 +2185,13 @@ mod tests {
 
     use std::future::Future;
 
+    use bytes::{BufMut, BytesMut};
     use pdl_runtime::Packet;
+    use uwb_uci_packets::{
+        Controlee_V2_0_16_Byte_Version, Controlee_V2_0_32_Byte_Version, ControleeStatusV2,
+        SessionGetCountCmd, SessionGetCountRsp, SessionUpdateControllerMulticastListRspV1Payload,
+        SessionUpdateControllerMulticastListRspV2Payload,
+    };
 
     use crate::params::UwbAddress;
     use crate::params::uci_packets::{
@@ -2144,12 +2204,6 @@ mod tests {
     use crate::uci::notification::RadarSweepData;
     use crate::uci::uci_logger::NopUciLogger;
     use crate::utils::init_test_logging;
-    use bytes::{BufMut, BytesMut};
-    use uwb_uci_packets::{
-        Controlee_V2_0_16_Byte_Version, Controlee_V2_0_32_Byte_Version, ControleeStatusV2,
-        SessionGetCountCmd, SessionGetCountRsp, SessionUpdateControllerMulticastListRspV1Payload,
-        SessionUpdateControllerMulticastListRspV2Payload,
-    };
 
     fn into_uci_hal_packets<
         E: std::fmt::Debug,
@@ -5103,5 +5157,65 @@ mod tests {
 
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         assert!(hal.wait_expected_calls_done().await);
+    }
+
+    #[tokio::test]
+    async fn test_uci_passthrough_mode_response_and_notification() {
+        let (mut uci_manager, mut mock_hal) = setup_uci_manager_with_open_hal_nop_logger(
+            |_hal| async move {},
+            UciLoggerMode::Disabled,
+        )
+        .await;
+
+        let (vendor_notf_sender, mut vendor_notf_receiver) = mpsc::unbounded_channel();
+        uci_manager.set_vendor_notification_sender(vendor_notf_sender).await;
+
+        // Enable passthrough mode.
+        uci_manager.set_uci_passthrough_mode(true).await.unwrap();
+
+        // 1. Test sending raw command with standard FiRa GID and receiving response.
+        let mt = 0x1;
+        let gid = 0x1; // SESSION_CONFIG GID.
+        let oid = 0x3;
+        let cmd_payload = vec![0x11, 0x22, 0x33, 0x44];
+        let cmd_payload_clone = cmd_payload.clone();
+        let resp_payload = vec![0x00, 0x01, 0x07, 0x00];
+        let status = StatusCode::UciStatusOk;
+        let cfg_id = AppConfigTlvType::DstMacAddress;
+        let app_config = AppConfigStatus { cfg_id, status };
+        let cfg_status = vec![app_config];
+
+        let cmd = UciCommand::RawUciCmd { mt, gid, oid, payload: cmd_payload_clone };
+        let resp =
+            into_uci_hal_packets(uwb_uci_packets::SessionSetAppConfigRsp { status, cfg_status });
+        mock_hal.expected_send_command(cmd, resp, Ok(()));
+
+        let expected_result = RawUciMessage { gid, oid, payload: resp_payload };
+        let result = uci_manager.raw_uci_cmd(mt, gid, oid, cmd_payload).await.unwrap();
+        assert_eq!(result, expected_result);
+        assert!(mock_hal.wait_expected_calls_done().await);
+
+        // 2. Test receiving standard FiRa notification when in passthrough mode.
+        let session_id = 0x1234_5678;
+        let session_state = uwb_uci_packets::SessionState::SessionStateActive;
+        let reason_code = uwb_uci_packets::ReasonCode::StateChangeWithSessionManagementCommands;
+        let ntf = into_uci_hal_packets(uwb_uci_packets::SessionStatusNtf {
+            session_token: session_id,
+            session_state,
+            reason_code: reason_code.into(),
+        });
+        for packet in ntf {
+            mock_hal.receive_packet(packet).unwrap();
+        }
+
+        // The notification must be delivered to vendor_notf_receiver as RawUciMessage.
+        let received_notf =
+            tokio::time::timeout(Duration::from_millis(100), vendor_notf_receiver.recv())
+                .await
+                .unwrap()
+                .unwrap();
+
+        assert_eq!(received_notf.gid, 0x1); // SessionConfig GID
+        assert_eq!(received_notf.oid, 0x2); // SessionStatusNtf OID
     }
 }
