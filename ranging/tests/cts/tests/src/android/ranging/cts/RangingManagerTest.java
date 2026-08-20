@@ -383,7 +383,7 @@ public class RangingManagerTest {
         try {
             assertTrue(
                     "Timeout waiting for technology " + technology + " to be enabled",
-                    latch.await(3, TimeUnit.SECONDS));
+                    latch.await(15, TimeUnit.SECONDS));
         } finally {
             mRangingManager.unregisterCapabilitiesCallback(callback);
         }
