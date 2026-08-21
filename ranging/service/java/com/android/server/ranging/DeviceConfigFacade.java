@@ -37,6 +37,7 @@ public class DeviceConfigFacade {
     private int mUwbEngineAltStartTimeoutMs;
     private int mUwbEngineUwbMinAllowedStreak;
     private int mUwbEngineAltMinAllowedStreak;
+    private boolean mBleCsTakEnabled;
 
     public DeviceConfigFacade(Handler handler, Context context) {
         mContext = context;
@@ -105,6 +106,11 @@ public class DeviceConfigFacade {
                             "uwb_engine_alt_min_allowed_streak",
                             mContext.getResources()
                                     .getInteger(R.integer.uwb_engine_alt_min_allowed_streak));
+            mBleCsTakEnabled =
+                    DeviceConfig.getBoolean(
+                            DeviceConfig.NAMESPACE_UWB,
+                            "ble_cs_tak_enabled",
+                            mContext.getResources().getBoolean(R.bool.ble_cs_tak_enabled));
         } else {
             String[] tempArray = new String[4];
             tempArray[0] = "UWB";
@@ -120,6 +126,7 @@ public class DeviceConfigFacade {
             mUwbEngineAltStartTimeoutMs = 5000;
             mUwbEngineUwbMinAllowedStreak = -6;
             mUwbEngineAltMinAllowedStreak = -6;
+            mBleCsTakEnabled = true;
         }
     }
 
@@ -153,5 +160,9 @@ public class DeviceConfigFacade {
 
     public int getUwbEngineAltMinAllowedStreak() {
         return mUwbEngineAltMinAllowedStreak;
+    }
+
+    public boolean isBleCsTakEnabled() {
+        return mBleCsTakEnabled;
     }
 }

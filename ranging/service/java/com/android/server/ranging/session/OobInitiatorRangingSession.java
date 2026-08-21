@@ -377,10 +377,10 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
                         .call(() -> handleFailedFutures(pendingResponses), mOobExecutor));
     }
 
-    // Function is a NoOp if Bugfix 26Q4 flag is off
+    // Function is a NoOp if BLE CS TAK is disabled
     private FluentFuture<Map<RangingDevice, byte[]>> startTakOnDemand(
             Map<RangingDevice, byte[]> responses) {
-        if (!RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
+        if (!TakUtils.isBleCsTakEnabled(mInjector)) {
             return FluentFuture.from(Futures.immediateFuture(responses));
         }
 
