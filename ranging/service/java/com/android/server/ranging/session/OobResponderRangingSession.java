@@ -44,6 +44,7 @@ import com.android.server.ranging.oob.packets.LocationUpdate;
 import com.android.server.ranging.oob.packets.OobMessage;
 import com.android.server.ranging.oob.packets.StopRequest;
 import com.android.server.ranging.tak.TakServer;
+import com.android.server.ranging.tak.TakUtils;
 
 import com.google.common.util.concurrent.FluentFuture;
 import com.google.common.util.concurrent.FutureCallback;
@@ -117,8 +118,7 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
                             sendCapabilityResponse(request)
                                     .transform(
                                             unused -> {
-                                                if (RangingInjector.isFlagEnabled(
-                                                        "rangingBleCsTakBugFixUpdates26Q4")) {
+                                                if (TakUtils.isBleCsTakEnabled(mInjector)) {
                                                     startTakServer();
                                                 }
                                                 return null;
@@ -128,7 +128,7 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
                                             unused -> mOobConnection.receiveData(), mOobExecutor);
                     break;
                 case ConfigurationRequestV1 request:
-                    if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
+                    if (TakUtils.isBleCsTakEnabled(mInjector)) {
                         stopTakAdvertising();
                     }
                     OobResponderRangingSession.super.startAndKeepAliveUntilClosedExplicitly(
@@ -136,7 +136,7 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
                     nextFuture = mOobConnection.receiveData();
                     break;
                 case ConfigurationRequestV3 request:
-                    if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
+                    if (TakUtils.isBleCsTakEnabled(mInjector)) {
                         stopTakAdvertising();
                     }
                     OobResponderRangingSession.super.startAndKeepAliveUntilClosedExplicitly(
@@ -144,7 +144,7 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
                     nextFuture = mOobConnection.receiveData();
                     break;
                 case StopRequest request:
-                    if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
+                    if (TakUtils.isBleCsTakEnabled(mInjector)) {
                         stopTakServer();
                     }
                     OobResponderRangingSession.super.stopTechnologies(
@@ -216,7 +216,7 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
 
     @Override
     public void close() {
-        if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
+        if (TakUtils.isBleCsTakEnabled(mInjector)) {
             stopTakServer();
         }
         mOobConnection.close();

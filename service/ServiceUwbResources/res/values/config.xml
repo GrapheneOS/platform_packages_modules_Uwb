@@ -333,5 +333,10 @@
     <!-- The lowest streak allowed (most consecutive ranging round failures) before the alternate technology is deemed to have failed (Make-Before-Break). -->
     <integer name="uwb_engine_alt_min_allowed_streak">-6</integer>
 
+    <!-- Whether BLE CS TAK authentication is enabled or not.
+    If disabled, BLE CS will not use TAK over L2CAP.
+    -->
+    <bool name="ble_cs_tak_enabled">true</bool>
+
     <!-- ===== End of ranging stack overlay definitions ===== -->
 </resources>

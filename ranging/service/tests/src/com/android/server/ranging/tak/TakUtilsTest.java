@@ -18,16 +18,24 @@ package com.android.server.ranging.tak;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.Context;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.ranging.flags.Flags;
+import com.android.server.ranging.DeviceConfigFacade;
 import com.android.server.ranging.RangingInjector;
 
 import org.junit.Before;
@@ -54,17 +62,22 @@ public class TakUtilsTest {
     private static final String TEST_UUID_STRING = "00001101-0000-1000-8000-00805f9b34fb";
 
     @Rule public final MockitoRule mMockito = MockitoJUnit.rule();
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule =
+            DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Mock private Context mMockContext;
     @Mock private BluetoothManager mMockBluetoothManager;
     @Mock private BluetoothAdapter mMockBluetoothAdapter;
     @Mock private RangingInjector mMockInjector;
+    @Mock private DeviceConfigFacade mMockDeviceConfigFacade;
     @Mock private BluetoothDevice mMockDevice1;
     @Mock private BluetoothDevice mMockDevice2;
 
     @Before
     public void setUp() {
         when(mMockInjector.getContext()).thenReturn(mMockContext);
+        when(mMockInjector.getDeviceConfigFacade()).thenReturn(mMockDeviceConfigFacade);
         when(mMockContext.getSystemService(BluetoothManager.class))
                 .thenReturn(mMockBluetoothManager);
         when(mMockBluetoothManager.getAdapter()).thenReturn(mMockBluetoothAdapter);
@@ -181,5 +194,32 @@ public class TakUtilsTest {
         assertNull(
                 TakUtils.getBondedBluetoothDevice(
                         INVALID_MAC_ADDRESS_1, INVALID_MAC_ADDRESS_2, mMockInjector));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RANGING_BLE_CS_TAK_BUG_FIX_UPDATES_26_Q_4)
+    public void isBleCsTakEnabled_overlayEnabled_returnsTrue() {
+        when(mMockDeviceConfigFacade.isBleCsTakEnabled()).thenReturn(true);
+        assertTrue(TakUtils.isBleCsTakEnabled(mMockInjector));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RANGING_BLE_CS_TAK_BUG_FIX_UPDATES_26_Q_4)
+    public void isBleCsTakEnabled_overlayDisabled_returnsFalse() {
+        when(mMockDeviceConfigFacade.isBleCsTakEnabled()).thenReturn(false);
+        assertFalse(TakUtils.isBleCsTakEnabled(mMockInjector));
+    }
+
+    @Test
+    @RequiresFlagsDisabled(Flags.FLAG_RANGING_BLE_CS_TAK_BUG_FIX_UPDATES_26_Q_4)
+    public void isBleCsTakEnabled_flagDisabled_returnsFalse() {
+        when(mMockDeviceConfigFacade.isBleCsTakEnabled()).thenReturn(true);
+        assertFalse(TakUtils.isBleCsTakEnabled(mMockInjector));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RANGING_BLE_CS_TAK_BUG_FIX_UPDATES_26_Q_4)
+    public void isBleCsTakEnabled_nullInjector_returnsTrue() {
+        assertTrue(TakUtils.isBleCsTakEnabled(null));
     }
 }

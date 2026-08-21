@@ -112,7 +112,7 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
                         injector);
 
         // For encryption provided through TAK workflow, if any.
-        if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
+        if (TakUtils.isBleCsTakEnabled(injector)) {
             if (encryptedBluetoothDevice == null
                     && connectedBluetoothDevice != null
                     && (connectedBluetoothDevice.getBondState() == BluetoothDevice.BOND_BONDED
