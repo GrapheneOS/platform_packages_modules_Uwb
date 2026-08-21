@@ -1365,7 +1365,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       'android.ranging.BleSpecificData#hasRawConfidence',
       'android.ranging.BleSpecificData#getRawConfidence',
   ])
-  @CddTest(requirements = ['7.3.13/C-11-1,C-11-2'])
+  @CddTest(requirements = ['7.4.3/C-11-1,C-11-2'])
   def test_one_to_one_ble_cs_ranging(self):
     """
     Verifies cs ranging with peer device, devices range for 10 seconds.
@@ -1492,10 +1492,6 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
                       "Skipping BLE CS test on emulator")
     asserts.skip_if(self._is_watch(self.initiator.ad, self.responder.ad),
                           "Skipping the test on wearables")
-    asserts.skip_if(
-        not self.initiator.is_sdk_at_least("37.1"),
-        "Dynamic Ble Gatt is not supported on this device",
-    )
     asserts.skip_if(
         not self.initiator.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
         "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on initiator",
@@ -2406,7 +2402,11 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     asserts.skip_if(self._is_watch(self.initiator.ad, self.responder.ad),
                           "Skipping the test on wearables")
     asserts.skip_if(
-        not self.initiator.is_sdk_at_least("37.1"),
+        not self.initiator.is_sdk_at_least("37.2"),
+        "TAK is not supported on this device",
+    )
+    asserts.skip_if(
+        not self.responder.is_sdk_at_least("37.2"),
         "TAK is not supported on this device",
     )
     asserts.skip_if(
@@ -2494,7 +2494,11 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     asserts.skip_if(self._is_watch(self.initiator.ad, self.responder.ad),
                       "Skipping the test on wearables")
     asserts.skip_if(
-        not self.initiator.is_sdk_at_least("37.1"),
+        not self.initiator.is_sdk_at_least("37.2"),
+        "TAK is not supported on this device",
+    )
+    asserts.skip_if(
+        not self.responder.is_sdk_at_least("37.2"),
         "TAK is not supported on this device",
     )
     asserts.skip_if(
