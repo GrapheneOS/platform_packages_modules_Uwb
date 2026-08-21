@@ -55,6 +55,12 @@ public class BluetoothGattMultiDevicesSnippet implements Snippet {
 
     @Rpc(description = "Reset the state of client + server")
     public void reset() throws Throwable {
+        if (mGattServer != null) {
+            mGattServer.close();
+        }
+        if (mGattClient != null) {
+            mGattClient.disconnect(null);
+        }
         mGattServer = new BluetoothGattMultiDevicesServer(mContext, mBluetoothManager);
         mGattClient = new BluetoothGattMultiDevicesClient(mContext, mBluetoothManager);
     }

@@ -44,6 +44,7 @@ import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyByte;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -69,6 +70,7 @@ import android.os.PowerManager;
 import android.os.RemoteException;
 import android.os.test.TestLooper;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.util.Pair;
 import android.uwb.AdapterState;
 import android.uwb.IOnUwbActivityEnergyInfoListener;
@@ -78,6 +80,7 @@ import android.uwb.IUwbRangingCallbacks;
 import android.uwb.IUwbVendorUciCallback;
 import android.uwb.LogicalLinkConnectionParams;
 import android.uwb.LogicalLinkCreationParams;
+import android.uwb.RangingChangeReason;
 import android.uwb.SessionHandle;
 import android.uwb.StateChangeReason;
 import android.uwb.UwbAddress;
@@ -158,6 +161,8 @@ import java.util.concurrent.FutureTask;
 @SmallTest
 @Presubmit
 public class UwbServiceCoreTest {
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule
     public TemporaryFolder mTempFolder = TemporaryFolder.builder().build();
 
@@ -2436,5 +2441,57 @@ public class UwbServiceCoreTest {
                 eq(UwbManager.AdapterStateCallback.STATE_ENABLED_HW_IDLE),
                 anyInt());
         assertThat(mUwbServiceCore.getAdapterState()).isEqualTo(AdapterState.STATE_ENABLED_HW_IDLE);
+    }
+
+    @Test
+    public void testSetUciPassthroughMode_success() {
+        mSetFlagsRule.enableFlags(Flags.FLAG_UCI_PASSTHROUGH_MODE);
+        when(mNativeUwbManager.setUciPassthroughMode(true, TEST_DEFAULT_CHIP_ID))
+                .thenReturn((byte) UwbUciConstants.STATUS_CODE_OK);
+
+        assertThat(mUwbServiceCore.setUciPassthroughMode(true, TEST_DEFAULT_CHIP_ID)).isTrue();
+        verify(mNativeUwbManager).setUciPassthroughMode(true, TEST_DEFAULT_CHIP_ID);
+    }
+
+    @Test
+    public void testSetUciPassthroughMode_failed() {
+        mSetFlagsRule.enableFlags(Flags.FLAG_UCI_PASSTHROUGH_MODE);
+        when(mNativeUwbManager.setUciPassthroughMode(true, TEST_DEFAULT_CHIP_ID))
+                .thenReturn((byte) UwbUciConstants.STATUS_CODE_FAILED);
+
+        assertThat(mUwbServiceCore.setUciPassthroughMode(true, TEST_DEFAULT_CHIP_ID)).isFalse();
+        verify(mNativeUwbManager).setUciPassthroughMode(true, TEST_DEFAULT_CHIP_ID);
+    }
+
+    @Test
+    public void testSetUciPassthroughMode_flagDisabled() {
+        mSetFlagsRule.disableFlags(Flags.FLAG_UCI_PASSTHROUGH_MODE);
+
+        assertThat(mUwbServiceCore.setUciPassthroughMode(true, TEST_DEFAULT_CHIP_ID)).isFalse();
+        verify(mNativeUwbManager, never()).setUciPassthroughMode(anyBoolean(), anyString());
+    }
+
+    @Test
+    public void testOpenRanging_RejectedWhenPassthroughModeEnabled() throws Exception {
+        mSetFlagsRule.enableFlags(Flags.FLAG_UCI_PASSTHROUGH_MODE);
+        enableUwbWithCountryCodeChangedCallback();
+        requestHwEnabled(true, TEST_ATTRIBUTION_SOURCE);
+
+        when(mNativeUwbManager.setUciPassthroughMode(true, TEST_DEFAULT_CHIP_ID))
+                .thenReturn((byte) UwbUciConstants.STATUS_CODE_OK);
+        assertThat(mUwbServiceCore.setUciPassthroughMode(true, TEST_DEFAULT_CHIP_ID)).isTrue();
+
+        IUwbRangingCallbacks rangingCallbacks = mock(IUwbRangingCallbacks.class);
+        SessionHandle sessionHandle = mock(SessionHandle.class);
+        PersistableBundle params = mock(PersistableBundle.class);
+
+        mUwbServiceCore.openRanging(
+                TEST_ATTRIBUTION_SOURCE, sessionHandle, rangingCallbacks, params,
+                TEST_DEFAULT_CHIP_ID);
+
+        verify(rangingCallbacks).onRangingOpenFailed(
+                eq(sessionHandle), eq(RangingChangeReason.SYSTEM_POLICY), any());
+        verify(mUwbSessionManager, never()).initSession(
+                any(), any(), anyInt(), anyByte(), any(), any(), any(), any());
     }
 }

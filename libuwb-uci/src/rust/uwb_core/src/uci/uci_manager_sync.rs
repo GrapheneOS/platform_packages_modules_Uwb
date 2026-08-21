@@ -434,6 +434,11 @@ impl<U: UciManager> UciManagerSync<U> {
         self.runtime_handle.block_on(self.uci_manager.raw_uci_cmd(mt, gid, oid, payload))
     }
 
+    /// Set UCI passthrough mode.
+    pub fn set_uci_passthrough_mode(&self, enable: bool) -> Result<()> {
+        self.runtime_handle.block_on(self.uci_manager.set_uci_passthrough_mode(enable))
+    }
+
     /// Send a data packet
     pub fn send_data_packet(
         &self,

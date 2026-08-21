@@ -29,7 +29,9 @@ import static com.google.common.truth.Truth.assertThat;
 import static com.google.uwb.support.fira.FiraParams.RangeDataNtfConfigCapabilityFlag.HAS_RANGE_DATA_NTF_CONFIG_DISABLE;
 import static com.google.uwb.support.fira.FiraParams.RangeDataNtfConfigCapabilityFlag.HAS_RANGE_DATA_NTF_CONFIG_ENABLE;
 
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
@@ -58,6 +60,13 @@ import android.uwb.UwbTestUtils;
 import androidx.test.filters.SmallTest;
 import androidx.test.runner.AndroidJUnit4;
 
+import android.platform.test.flag.junit.SetFlagsRule;
+
+import com.android.server.uwb.data.UwbVendorUciResponse;
+import com.android.server.uwb.jni.NativeUwbManager;
+import com.android.server.uwb.multchip.UwbMultichipData;
+import com.android.uwb.flags.Flags;
+
 import com.google.uwb.support.aliro.AliroOpenRangingParams;
 import com.google.uwb.support.aliro.AliroSpecificationParams;
 import com.google.uwb.support.aliro.AliroStartRangingParams;
@@ -72,12 +81,14 @@ import com.google.uwb.support.radar.RadarOpenSessionParams;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
+import java.io.ByteArrayOutputStream;
 import java.io.FileDescriptor;
 import java.util.EnumSet;
 import java.util.List;
@@ -89,6 +100,8 @@ import java.util.concurrent.FutureTask;
 @RunWith(AndroidJUnit4.class)
 @SmallTest
 public class UwbShellCommandTest {
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
     private static final String TEST_PACKAGE = "com.android.test";
 
     @Mock UwbInjector mUwbInjector;
@@ -96,6 +109,8 @@ public class UwbShellCommandTest {
     @Mock UwbCountryCode mUwbCountryCode;
     @Mock Context mContext;
     @Mock UwbServiceCore mUwbServiceCore;
+    @Mock UwbMultichipData mUwbMultichipData;
+    @Mock NativeUwbManager mNativeUwbManager;
 
     UwbShellCommand mUwbShellCommand;
 
@@ -105,6 +120,9 @@ public class UwbShellCommandTest {
 
         when(mUwbInjector.getUwbCountryCode()).thenReturn(mUwbCountryCode);
         when(mUwbInjector.getUwbServiceCore()).thenReturn(mUwbServiceCore);
+        when(mUwbMultichipData.getDefaultChipId()).thenReturn("chip_id");
+        when(mUwbInjector.getMultichipData()).thenReturn(mUwbMultichipData);
+        when(mUwbInjector.getNativeUwbManager()).thenReturn(mNativeUwbManager);
         doAnswer(invocation -> {
             FutureTask t = invocation.getArgument(0);
             t.run();
@@ -612,5 +630,116 @@ public class UwbShellCommandTest {
         triggerAndVerifySessionStop(
                 new String[]{"stop-all-radar-sessions"},
                 cbAndSessionHandle.first, cbAndSessionHandle.second);
+    }
+
+    @Test
+    public void testSetUciPassthroughModeEnable_DefaultNoMonitor() throws Exception {
+        mSetFlagsRule.enableFlags(Flags.FLAG_UCI_PASSTHROUGH_MODE);
+        when(mUwbServiceCore.setUciPassthroughMode(true, "chip_id")).thenReturn(true);
+
+        BinderUtil.setUid(Process.ROOT_UID);
+        int ret = mUwbShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"set-uci-passthrough-mode", "enable"});
+
+        assertThat(ret).isEqualTo(0);
+        verify(mUwbServiceCore).setUciPassthroughMode(true, "chip_id");
+        verify(mUwbService, never()).registerVendorExtensionCallback(any());
+    }
+
+    @Test
+    public void testSetUciPassthroughModeEnable_WithTimeoutMonitoring() throws Exception {
+        mSetFlagsRule.enableFlags(Flags.FLAG_UCI_PASSTHROUGH_MODE);
+        when(mUwbServiceCore.setUciPassthroughMode(true, "chip_id")).thenReturn(true);
+
+        BinderUtil.setUid(Process.ROOT_UID);
+        int ret = mUwbShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"set-uci-passthrough-mode", "enable", "--monitor", "--timeout-sec", "1"});
+
+        assertThat(ret).isEqualTo(0);
+        verify(mUwbServiceCore).setUciPassthroughMode(true, "chip_id");
+        verify(mUwbService).registerVendorExtensionCallback(any());
+        verify(mUwbService).unregisterVendorExtensionCallback(any());
+    }
+
+    @Test
+    public void testSetUciPassthroughModeDisable() throws Exception {
+        mSetFlagsRule.enableFlags(Flags.FLAG_UCI_PASSTHROUGH_MODE);
+        when(mUwbServiceCore.setUciPassthroughMode(false, "chip_id")).thenReturn(true);
+
+        BinderUtil.setUid(Process.ROOT_UID);
+        int ret = mUwbShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"set-uci-passthrough-mode", "disable"});
+
+        assertThat(ret).isEqualTo(0);
+        verify(mUwbServiceCore).setUciPassthroughMode(false, "chip_id");
+    }
+
+    @Test
+    public void testSetUciPassthroughMode_FlagDisabled() throws Exception {
+        mSetFlagsRule.disableFlags(Flags.FLAG_UCI_PASSTHROUGH_MODE);
+
+        BinderUtil.setUid(Process.ROOT_UID);
+        int ret = mUwbShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"set-uci-passthrough-mode", "enable"});
+
+        assertThat(ret).isEqualTo(-1);
+        verify(mUwbServiceCore, never()).setUciPassthroughMode(anyBoolean(), anyString());
+    }
+
+    @Test
+    public void testSendRawUci_Success() throws Exception {
+        mSetFlagsRule.enableFlags(Flags.FLAG_UCI_PASSTHROUGH_MODE);
+        when(mNativeUwbManager.sendRawVendorCmd(eq(1), eq(0x1), eq(0x3), any(byte[].class), eq("chip_id")))
+                .thenReturn(new UwbVendorUciResponse((byte) 0, 0x1, 0x3, new byte[]{0x0, 0x1}));
+
+        BinderUtil.setUid(Process.ROOT_UID);
+        int ret = mUwbShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"send-raw-uci", "--gid", "0x1", "--oid", "0x3", "--payload", "AABB"});
+
+        assertThat(ret).isEqualTo(0);
+    }
+
+    @Test
+    public void testSendRawUci_FailureStatus() throws Exception {
+        mSetFlagsRule.enableFlags(Flags.FLAG_UCI_PASSTHROUGH_MODE);
+        when(mNativeUwbManager.sendRawVendorCmd(eq(1), eq(0x1), eq(0x3), any(byte[].class), eq("chip_id")))
+                .thenReturn(new UwbVendorUciResponse((byte) 1, 0x1, 0x3, new byte[]{}));
+
+        BinderUtil.setUid(Process.ROOT_UID);
+        int ret = mUwbShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"send-raw-uci", "--gid", "1", "--oid", "3"});
+
+        assertThat(ret).isEqualTo(-1);
+    }
+
+    @Test
+    public void testSendRawUci_MissingParams() throws Exception {
+        mSetFlagsRule.enableFlags(Flags.FLAG_UCI_PASSTHROUGH_MODE);
+
+        BinderUtil.setUid(Process.ROOT_UID);
+        int ret = mUwbShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"send-raw-uci", "--gid", "1"});
+
+        assertThat(ret).isEqualTo(-1);
+    }
+
+    @Test
+    public void testSendRawUci_FlagDisabled() throws Exception {
+        mSetFlagsRule.disableFlags(Flags.FLAG_UCI_PASSTHROUGH_MODE);
+
+        BinderUtil.setUid(Process.ROOT_UID);
+        int ret = mUwbShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"send-raw-uci", "--gid", "1", "--oid", "1"});
+
+        assertThat(ret).isEqualTo(-1);
+        verify(mNativeUwbManager, never()).sendRawVendorCmd(anyInt(), anyInt(), anyInt(), any(), any());
     }
 }

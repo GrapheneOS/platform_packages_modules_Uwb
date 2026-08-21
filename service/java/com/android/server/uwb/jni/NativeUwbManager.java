@@ -643,6 +643,18 @@ public class NativeUwbManager {
     }
 
     /**
+     * Set UCI passthrough mode.
+     */
+    public byte setUciPassthroughMode(boolean enable, String chipId) {
+        synchronized (mNativeLock) {
+            byte[] payload = new byte[] {(byte) (enable ? 1 : 0)};
+            UwbVendorUciResponse response =
+                    nativeSendRawVendorCmd(0xFF, 0xFF, 0xFF, payload, chipId);
+            return response != null ? response.status : UwbUciConstants.STATUS_CODE_FAILED;
+        }
+    }
+
+    /**
      * Receive payload data from a remote device in a UWB ranging session.
      */
     public void onDataReceived(long connectId, int linkLayerMode, int status, long sequenceNum,

@@ -80,6 +80,13 @@
           <!-- ===== Start of ranging stack overlay definitions ===== -->
           <item name="technology_preference_list" type="array" />
           <item name="rtt_ranging_request_delay" type="integer" />
+          <item name="uwb_engine_lower_swap_threshold_cm" type="integer" />
+          <item name="uwb_engine_upper_swap_threshold_cm" type="integer" />
+          <item name="uwb_engine_uwb_start_timeout_ms" type="integer" />
+          <item name="uwb_engine_alt_start_timeout_ms" type="integer" />
+          <item name="uwb_engine_uwb_min_allowed_streak" type="integer" />
+          <item name="uwb_engine_alt_min_allowed_streak" type="integer" />
+
           <!-- ===== End of ranging stack overlay definitions ===== -->
 
           <!-- Params from config.xml that can be overlaid -->

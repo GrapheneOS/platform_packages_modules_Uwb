@@ -57,8 +57,6 @@ import androidx.annotation.NonNull;
 
 import com.android.server.ranging.RangingInjector;
 import com.android.server.ranging.RangingTechnology;
-import com.android.server.ranging.blegatt.BleGattServerHelper;
-import com.android.server.ranging.blegatt.BleGattUtils;
 import com.android.server.ranging.common.EmptyTechnologyConfig;
 import com.android.server.ranging.location.LocationConfig;
 import com.android.server.ranging.oob.packets.BleCsCapabilitiesV1;
@@ -94,6 +92,8 @@ import com.android.server.ranging.oob.packets.WifiPdCapabilities;
 import com.android.server.ranging.oob.packets.WifiPdUnauthenticatedConfiguration;
 import com.android.server.ranging.rtt.RttConfig;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
+import com.android.server.ranging.tak.TakServer;
+import com.android.server.ranging.tak.TakUtils;
 import com.android.server.ranging.uwb.UwbConfig;
 import com.android.server.ranging.wifipd.WifiPdConfig;
 import com.android.server.ranging.wifipd.WifiPdConfigSelector;
@@ -115,7 +115,7 @@ public class OobResponderProtocol {
     private final UwbAddress mLocalUwbAddress;
     private Version mVersion = Version.Current;
 
-    private BleGattServerHelper.BleGattServerConfig mBleGattServerConfig;
+    private TakServer.TakServerConfig mTakServerConfig;
 
     public OobResponderProtocol(@NonNull RangingInjector injector) {
         mInjector = injector;
@@ -216,7 +216,7 @@ public class OobResponderProtocol {
                                         .build());
                     }
                     default -> {
-                        mBleGattServerConfig = new BleGattServerHelper.BleGattServerConfig();
+                        mTakServerConfig = new TakServer.TakServerConfig(bluetoothAdapter);
                         capabilities.add(
                                 new BleCsCapabilitiesV4.Builder()
                                         .setAddress(
@@ -226,16 +226,13 @@ public class OobResponderProtocol {
                                         .setSecurityLevels(
                                                 (byte) bitset(cs.getSupportedSecurityLevels()))
                                         .setGattServiceUuid(
-                                                BleGattUtils.uuidToBytes(
-                                                        mBleGattServerConfig.getServiceUuid()))
-                                        .setGattCharacteristicUuid(
-                                                BleGattUtils.uuidToBytes(
-                                                        mBleGattServerConfig
-                                                                .getCharacteristicUuid()))
-                                        .setGattInitiatorAuthToken(
-                                                mBleGattServerConfig.getGattInitiatorAuthToken())
-                                        .setTakKey(mBleGattServerConfig.getTakKey())
-                                        .setTakSupported(mBleGattServerConfig.isTakSupported())
+                                                TakUtils.uuidToBytes(
+                                                        mTakServerConfig.getServiceUuid()))
+                                        .setL2capPsm((short) mTakServerConfig.getL2capPsm())
+                                        .setTakInitiatorAuthToken(
+                                                mTakServerConfig.getTakInitiatorAuthToken())
+                                        .setTakKey(mTakServerConfig.getTakKey())
+                                        .setTakSupported(mTakServerConfig.isTakSupported())
                                         .build());
                     }
                 }
@@ -497,7 +494,7 @@ public class OobResponderProtocol {
         };
     }
 
-    public BleGattServerHelper.BleGattServerConfig getBleGattServerConfig() {
-        return mBleGattServerConfig;
+    public TakServer.TakServerConfig getTakServerConfig() {
+        return mTakServerConfig;
     }
 }

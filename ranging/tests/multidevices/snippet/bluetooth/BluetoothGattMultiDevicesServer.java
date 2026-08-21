@@ -31,6 +31,7 @@ import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.OobData;
 import android.bluetooth.le.AdvertiseData;
+import android.bluetooth.le.AdvertisingSet;
 import android.bluetooth.le.AdvertisingSetCallback;
 import android.bluetooth.le.AdvertisingSetParameters;
 import android.content.Context;
@@ -60,7 +61,33 @@ public final class BluetoothGattMultiDevicesServer {
         mBluetoothAdapter = manager.getAdapter();
     }
 
+    private AdvertisingSetCallback mAdvertisingCallback = new AdvertisingSetCallback() {};
+
+    /** Closes active advertising set and gatt server. */
+    public void close() {
+        if (mBluetoothAdapter != null
+                && mBluetoothAdapter.getBluetoothLeAdvertiser() != null
+                && mAdvertisingCallback != null) {
+            try {
+                mBluetoothAdapter
+                        .getBluetoothLeAdvertiser()
+                        .stopAdvertisingSet(mAdvertisingCallback);
+            } catch (Exception e) {
+                Log.w(TAG, "Error stopping advertising set", e);
+            }
+        }
+        if (mBluetoothGattServer != null) {
+            try {
+                mBluetoothGattServer.close();
+            } catch (Exception e) {
+                Log.w(TAG, "Error closing gatt server", e);
+            }
+            mBluetoothGattServer = null;
+        }
+    }
+
     public BluetoothGattServer createGattServer(String uuid) {
+        close();
         mBluetoothGattServer =
                 mBluetoothManager.openGattServer(mContext, new BluetoothGattServerCallback() {});
         var service = new BluetoothGattService(UUID.fromString(uuid), SERVICE_TYPE_PRIMARY);
@@ -97,8 +124,30 @@ public final class BluetoothGattMultiDevicesServer {
                         .addServiceUuid(new ParcelUuid(UUID.fromString(uuid)))
                         .build();
 
+        CountDownLatch latch = new CountDownLatch(1);
+        mAdvertisingCallback =
+                new AdvertisingSetCallback() {
+                    @Override
+                    public void onAdvertisingSetStarted(
+                            AdvertisingSet advertisingSet, int txPower, int status) {
+                        Log.i(TAG, "onAdvertisingSetStarted status=" + status);
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onAdvertisingEnabled(
+                            AdvertisingSet advertisingSet, boolean enable, int status) {
+                        latch.countDown();
+                    }
+                };
+
         bluetoothLeAdvertiser.startAdvertisingSet(
-                params, data, null, null, null, new AdvertisingSetCallback() {});
+                params, data, null, null, null, mAdvertisingCallback);
+        try {
+            latch.await(5, SECONDS);
+        } catch (InterruptedException e) {
+            Log.e(TAG, "Interrupted waiting for advertising set to start", e);
+        }
     }
 
     public void createAndAdvertiseIsolatedServer(String uuid) {
