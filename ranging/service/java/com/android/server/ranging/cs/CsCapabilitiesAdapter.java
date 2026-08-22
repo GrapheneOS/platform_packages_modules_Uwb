@@ -25,6 +25,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothStatusCodes;
+import android.bluetooth.le.DistanceMeasurementManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -198,23 +199,38 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
         }
     }
 
+    private BleCsRangingCapabilities mCapabilities = null;
+
     @Override
     public @Nullable BleCsRangingCapabilities getCapabilities() {
         if (getAvailability() == ENABLED) {
+            if (mCapabilities != null) {
+                return mCapabilities;
+            }
             try {
-                BluetoothAdapter btAdapter = mContext
-                        .getSystemService(BluetoothManager.class).getAdapter();
+                BluetoothAdapter btAdapter =
+                        mContext.getSystemService(BluetoothManager.class).getAdapter();
+                if (btAdapter == null) {
+                    return null;
+                }
+                DistanceMeasurementManager dmm = btAdapter.getDistanceMeasurementManager();
+                if (dmm == null) {
+                    return null;
+                }
 
-                return new BleCsRangingCapabilities.Builder()
-                        .setSupportedSecurityLevels(List.copyOf(btAdapter
-                                .getDistanceMeasurementManager()
-                                .getChannelSoundingSupportedSecurityLevels()))
-                        .build();
+                mCapabilities =
+                        new BleCsRangingCapabilities.Builder()
+                                .setSupportedSecurityLevels(
+                                        List.copyOf(
+                                                dmm.getChannelSoundingSupportedSecurityLevels()))
+                                .build();
+                return mCapabilities;
             } catch (UnsupportedOperationException | NullPointerException e) {
                 Log.e(TAG, "Failed to get channel sounding capabilities: " + e);
                 return null;
             }
         } else {
+            mCapabilities = null;
             return null;
         }
     }
@@ -245,16 +261,20 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
             mContext.unregisterReceiver(mReceiver);
             mReceiver = null;
         }
+        mCapabilities = null;
     }
 
     private class BluetoothStateChangeReceiver extends BroadcastReceiver {
         @Override
         public void onReceive(Context context, Intent intent) {
+            int availability = getAvailability();
+            if (availability != ENABLED) {
+                mCapabilities = null;
+            }
             TechnologyAvailabilityListener listener = getAvailabilityListener();
             if (listener != null) {
                 listener.onAvailabilityChange(
-                        getAvailability(),
-                        CapabilitiesProvider.AvailabilityChangedReason.SYSTEM_POLICY);
+                        availability, CapabilitiesProvider.AvailabilityChangedReason.SYSTEM_POLICY);
             }
         }
     }
