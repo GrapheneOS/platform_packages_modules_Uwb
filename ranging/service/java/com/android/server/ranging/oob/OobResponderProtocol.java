@@ -202,7 +202,7 @@ public class OobResponderProtocol {
             String localBluetoothAddress = (bluetoothAdapter != null) ?
                     bluetoothAdapter.getAddress() : FAKE_BLE_ADDRESS;
 
-            if (RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
+            if (TakUtils.isBleCsTakEnabled(mInjector)) {
                 int oobVersionInt = Byte.toUnsignedInt(mVersion.toByte());
                 switch (oobVersionInt) {
                     case 1, 2, 3 -> {

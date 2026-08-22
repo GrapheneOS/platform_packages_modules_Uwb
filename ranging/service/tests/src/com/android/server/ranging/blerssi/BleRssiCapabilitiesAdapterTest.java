@@ -26,6 +26,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -144,10 +145,8 @@ public class BleRssiCapabilitiesAdapterTest {
                 ArgumentCaptor.forClass(BroadcastReceiver.class);
 
         verify(mMockContext)
-                .registerReceiver(
-                        receiverCaptor.capture(),
-                        any(IntentFilter.class),
-                        eq(Context.RECEIVER_NOT_EXPORTED));
+                .registerReceiverForAllUsers(
+                        receiverCaptor.capture(), any(IntentFilter.class), isNull(), isNull());
 
         BroadcastReceiver receiver = receiverCaptor.getValue();
         Intent intent = new Intent(BluetoothAdapter.ACTION_STATE_CHANGED);

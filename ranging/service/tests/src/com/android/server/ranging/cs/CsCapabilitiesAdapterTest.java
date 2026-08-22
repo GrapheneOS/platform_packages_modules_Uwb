@@ -23,8 +23,12 @@ import static android.ranging.RangingCapabilities.NOT_SUPPORTED;
 import static junit.framework.Assert.assertEquals;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -34,12 +38,14 @@ import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.TakStatus;
+import android.bluetooth.le.DistanceMeasurementManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.ranging.RangingDevice;
+import android.ranging.ble.cs.BleCsRangingCapabilities;
 
 import androidx.test.filters.SmallTest;
 
@@ -94,6 +100,7 @@ public class CsCapabilitiesAdapterTest {
     private BluetoothDevice mMockBluetoothDevice;
     @Mock private TakStatus mMockTakStatus;
     @Mock private RangingDevice mMockRangingDevice;
+    @Mock private DistanceMeasurementManager mMockDistanceMeasurementManager;
     private BleCsCapabilitiesV4 mCsCaps;
     private CsCapabilitiesAdapter mAdapter;
 
@@ -291,8 +298,66 @@ public class CsCapabilitiesAdapterTest {
     }
 
     @Test
-    public void testShutdown_unregistersReceiver() {
+    public void testBleCsGetCapabilities_cached() {
+        when(mMockBluetoothAdapter.getState()).thenReturn(BluetoothAdapter.STATE_ON);
+        when(mMockBluetoothAdapter.getDistanceMeasurementManager())
+                .thenReturn(mMockDistanceMeasurementManager);
+        when(mMockDistanceMeasurementManager.getChannelSoundingSupportedSecurityLevels())
+                .thenReturn(Set.of(1));
+
+        BleCsRangingCapabilities caps1 = mAdapter.getCapabilities();
+        assertNotNull(caps1);
+        assertEquals(Set.of(1), caps1.getSupportedSecurityLevels());
+
+        BleCsRangingCapabilities caps2 = mAdapter.getCapabilities();
+        assertSame(caps1, caps2);
+
+        verify(mMockDistanceMeasurementManager, times(1))
+                .getChannelSoundingSupportedSecurityLevels();
+    }
+
+    @Test
+    public void testBleCsGetCapabilities_invalidatedWhenDisabled() {
+        when(mMockBluetoothAdapter.getState()).thenReturn(BluetoothAdapter.STATE_ON);
+        when(mMockBluetoothAdapter.getDistanceMeasurementManager())
+                .thenReturn(mMockDistanceMeasurementManager);
+        when(mMockDistanceMeasurementManager.getChannelSoundingSupportedSecurityLevels())
+                .thenReturn(Set.of(1));
+
+        BleCsRangingCapabilities caps1 = mAdapter.getCapabilities();
+        assertNotNull(caps1);
+
+        when(mMockBluetoothAdapter.getState()).thenReturn(BluetoothAdapter.STATE_OFF);
+        BleCsRangingCapabilities capsOff = mAdapter.getCapabilities();
+        assertNull(capsOff);
+
+        when(mMockBluetoothAdapter.getState()).thenReturn(BluetoothAdapter.STATE_ON);
+        BleCsRangingCapabilities caps3 = mAdapter.getCapabilities();
+        assertNotNull(caps3);
+
+        verify(mMockDistanceMeasurementManager, times(2))
+                .getChannelSoundingSupportedSecurityLevels();
+    }
+
+    @Test
+    public void testShutdown_unregistersReceiverAndClearsCapabilities() {
+        when(mMockBluetoothAdapter.getState()).thenReturn(BluetoothAdapter.STATE_ON);
+        when(mMockBluetoothAdapter.getDistanceMeasurementManager())
+                .thenReturn(mMockDistanceMeasurementManager);
+        when(mMockDistanceMeasurementManager.getChannelSoundingSupportedSecurityLevels())
+                .thenReturn(Set.of(1));
+
+        BleCsRangingCapabilities caps = mAdapter.getCapabilities();
+        assertNotNull(caps);
+
         mAdapter.shutdown();
         verify(mMockContext).unregisterReceiver(any());
+
+        when(mMockBluetoothAdapter.getState()).thenReturn(BluetoothAdapter.STATE_ON);
+        BleCsRangingCapabilities capsAfterShutdown = mAdapter.getCapabilities();
+        assertNotNull(capsAfterShutdown);
+
+        verify(mMockDistanceMeasurementManager, times(2))
+                .getChannelSoundingSupportedSecurityLevels();
     }
 }

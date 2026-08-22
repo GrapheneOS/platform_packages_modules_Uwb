@@ -62,7 +62,7 @@ public class BleRssiCapabilitiesAdapter extends CapabilitiesProvider.Capabilitie
             mBluetoothManager = mContext.getSystemService(BluetoothManager.class);
             mReceiver = new BluetoothStateChangeReceiver();
             IntentFilter filter = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
-            mContext.registerReceiver(mReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            mContext.registerReceiverForAllUsers(mReceiver, filter, null, null);
         } else {
             mBluetoothManager = null;
         }

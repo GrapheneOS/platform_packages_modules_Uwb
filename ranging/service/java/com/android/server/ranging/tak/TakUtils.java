@@ -139,4 +139,19 @@ public class TakUtils {
                 .map(DeviceHandle::getBluetoothDevice)
                 .orElse(null);
     }
+
+    /**
+     * Returns true if BLE CS TAK feature is enabled via aconfig flag and DeviceConfig / overlay.
+     */
+    public static boolean isBleCsTakEnabled(@Nullable RangingInjector injector) {
+        if (!RangingInjector.isFlagEnabled("rangingBleCsTakBugFixUpdates26Q4")) {
+            return false;
+        }
+        if (injector != null
+                && injector.getDeviceConfigFacade() != null
+                && !injector.getDeviceConfigFacade().isBleCsTakEnabled()) {
+            return false;
+        }
+        return true;
+    }
 }
