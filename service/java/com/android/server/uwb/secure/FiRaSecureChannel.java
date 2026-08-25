@@ -248,11 +248,10 @@ public abstract class FiRaSecureChannel {
 
     @VisibleForTesting
     void processRemoteCommandOrResponse(@NonNull byte[] data) {
-        if (preprocessRemoteCommand(data)) {
-            return;
-        }
-
         try {
+            if (preprocessRemoteCommand(data)) {
+                return;
+            }
             if (!mSecureElementChannel.isOpened()) {
                 throw new IllegalStateException("the SE is not opened to handle command.");
             }
@@ -271,7 +270,7 @@ public abstract class FiRaSecureChannel {
                 }
                 handleDispatchResponseForSc(response);
             }
-        } catch (IOException | IllegalStateException e) {
+        } catch (IOException | RuntimeException e) {
             logw("Dispatch command failed for " + e);
             if (mStatus != Status.ESTABLISHED) {
                 mSecureChannelCallback.onSetUpError(SetupError.DISPATCH);

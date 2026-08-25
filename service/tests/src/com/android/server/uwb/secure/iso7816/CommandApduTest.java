@@ -160,6 +160,19 @@ public class CommandApduTest {
                         .setExpected(StatusWord.fromInt(0x1111)).build();
     }
 
+    @Test
+    public void testParse_tooShort_throwsIllegalArgumentException() {
+        thrown.expect(IllegalArgumentException.class);
+        CommandApdu.parse(new byte[] {0x00, 0x01});
+    }
+
+    @Test
+    public void testParse_lcExceedsRemainingBytes_throwsIllegalArgumentException() {
+        thrown.expect(IllegalArgumentException.class);
+        // Header (4 bytes) + Lc=10 (1 byte) + only 2 data bytes
+        CommandApdu.parse(new byte[] {0x00, (byte) 0xA4, 0x04, 0x00, 0x0A, 0x01, 0x02});
+    }
+
     private void generateData(byte[] cdata) {
         for (int i = 0; i < cdata.length; ++i) {
             cdata[i] = (byte) (i % 255);

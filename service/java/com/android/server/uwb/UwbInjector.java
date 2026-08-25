@@ -119,6 +119,8 @@ public class UwbInjector {
     public UwbInjector(@NonNull UwbContext context) {
         // Create UWB service thread.
         HandlerThread uwbHandlerThread = new HandlerThread("UwbService");
+        uwbHandlerThread.setUncaughtExceptionHandler(
+                (t, e) -> Log.wtf("UwbService", "Uncaught exception on UwbService thread", e));
         uwbHandlerThread.start();
         mLooper = uwbHandlerThread.getLooper();
 

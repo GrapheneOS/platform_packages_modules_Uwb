@@ -249,4 +249,16 @@ public class ResponderSecureChannelTest {
         mResponderSecureChannel.tunnelToRemoteDevice(new byte[0], mock(
                 FiRaSecureChannel.ExternalRequestCallback.class));
     }
+
+    @Test
+    public void processRemoteCommand_shortApdu_doesNotThrow() {
+        doInit(mock(RunningProfileSessionInfo.class));
+        // Verify that empty or short packets (<4 bytes) are safely handled and do not throw
+        mResponderSecureChannel.processRemoteCommandOrResponse(new byte[0]);
+        mResponderSecureChannel.processRemoteCommandOrResponse(
+                new byte[] {(byte) 0x82, (byte) 0x00});
+        mTestLooper.dispatchAll();
+        assertThat(mResponderSecureChannel.getStatus())
+                .isEqualTo(FiRaSecureChannel.Status.INITIALIZED);
+    }
 }

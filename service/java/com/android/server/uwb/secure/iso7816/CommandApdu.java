@@ -289,6 +289,9 @@ public class CommandApdu {
      * standard length APDU's.
      */
     public static CommandApdu parse(byte[] command) {
+        Preconditions.checkArgument(
+                command != null && command.length >= 4,
+                "Command APDU must be at least 4 bytes (CLA INS P1 P2)");
         ByteBuffer buf = ByteBuffer.wrap(Preconditions.checkNotNull(command));
         byte cla = buf.get();
         byte ins = buf.get();
@@ -303,6 +306,10 @@ public class CommandApdu {
             if (!buf.hasRemaining()) {
                 builder.setLe(lc);
             } else {
+                if (buf.remaining() < lc) {
+                    throw new IllegalArgumentException(
+                            "Lc (" + lc + ") exceeds remaining bytes (" + buf.remaining() + ")");
+                }
                 byte[] cdata = new byte[lc];
                 buf.get(cdata);
                 builder.setCdata(cdata);
