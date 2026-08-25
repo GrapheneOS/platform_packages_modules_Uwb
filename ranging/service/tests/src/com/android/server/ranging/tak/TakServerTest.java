@@ -193,13 +193,13 @@ public class TakServerTest {
     @Test
     public void acceptL2capConnection_takNotSupported_exitsLoop() throws Exception {
         when(mMockConfig.isTakSupported()).thenReturn(false);
-        when(mMockServerSocket.accept()).thenReturn(mMockSocket);
 
         assertTrue(mTakServer.startServer());
 
-        // It should accept the connection, check takSupported, and return out of the while loop.
-        // Thus it will only call accept once.
-        verify(mMockServerSocket, timeout(1000).times(1)).accept();
+        // If TAK is not supported, the server should return immediately without listening.
+        // Thus it should never call accept(). We wait a short duration to ensure the background
+        // thread has executed and returned without calling accept.
+        verify(mMockServerSocket, org.mockito.Mockito.after(500).never()).accept();
         verify(mMockSocket, never()).getInputStream();
     }
 
