@@ -117,7 +117,8 @@ public class CsCapabilitiesAdapter extends CapabilitiesAdapter {
             if (encryptedBluetoothDevice == null
                     && connectedBluetoothDevice != null
                     && (connectedBluetoothDevice.getBondState() == BluetoothDevice.BOND_BONDED
-                            || (connectedBluetoothDevice.getTakStatus() != null
+                            || (TakUtils.isTakSupported()
+                                    && connectedBluetoothDevice.getTakStatus() != null
                                     && connectedBluetoothDevice.getTakStatus().getState()
                                             == BluetoothDevice.TAK_STATE_ENCRYPTED))) {
                 encryptedBluetoothDevice = connectedBluetoothDevice;

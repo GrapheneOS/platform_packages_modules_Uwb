@@ -44,15 +44,21 @@ import android.bluetooth.le.ScanSettings;
 import android.content.AttributionSource;
 import android.content.Context;
 import android.os.ParcelUuid;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.ranging.flags.Flags;
 import com.android.server.ranging.RangingInjector;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -71,6 +77,9 @@ import java.util.concurrent.TimeUnit;
 @RunWith(JUnit4.class)
 @SmallTest
 public class TakClientTest {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private static final UUID SERVICE_UUID = UUID.randomUUID();
     private static final int L2CAP_PSM = 123;
     private static final byte[] INITIATOR_AUTH_TOKEN = new byte[] {0x01, 0x02};
@@ -272,7 +281,10 @@ public class TakClientTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RANGING_BLE_CS_TAK_BUG_FIX_UPDATES_26_Q_4)
     public void startTak_peerSupportsTak_performsHandshakeAndStartsTakSession() throws Exception {
+        Assume.assumeTrue(TakUtils.isTakSupported());
+
         when(mMockBluetoothManager.getConnectionState(mMockBluetoothDevice, BluetoothProfile.GATT))
                 .thenReturn(BluetoothProfile.STATE_CONNECTED);
 
@@ -303,6 +315,23 @@ public class TakClientTest {
         takCallbackCaptor.getValue().onTakSessionStatusChanged(mMockBluetoothDevice, mockTakStatus);
 
         takFuture.get(2, TimeUnit.SECONDS);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RANGING_BLE_CS_TAK_BUG_FIX_UPDATES_26_Q_4)
+    public void startTak_takNotSupportedOnDevice_returnsSuccess() throws Exception {
+        Assume.assumeFalse(TakUtils.isTakSupported());
+
+        when(mMockBluetoothManager.getConnectionState(mMockBluetoothDevice, BluetoothProfile.GATT))
+                .thenReturn(BluetoothProfile.STATE_CONNECTED);
+
+        ListenableFuture<BluetoothDevice> connectFuture = mTakClient.connect(mMockBluetoothDevice);
+        connectFuture.get(2, TimeUnit.SECONDS);
+
+        ListenableFuture<Void> takFuture = mTakClient.startTak();
+        takFuture.get(2, TimeUnit.SECONDS);
+
+        verify(mMockBluetoothSocket, never()).getOutputStream();
     }
 
     @Test
