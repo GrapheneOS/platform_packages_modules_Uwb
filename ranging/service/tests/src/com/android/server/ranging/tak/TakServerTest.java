@@ -41,12 +41,18 @@ import android.bluetooth.le.AdvertisingSetCallback;
 import android.bluetooth.le.BluetoothLeAdvertiser;
 import android.content.AttributionSource;
 import android.content.Context;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.ranging.flags.Flags;
 import com.android.server.ranging.RangingInjector;
 
+import org.junit.Assume;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -65,6 +71,8 @@ import java.util.concurrent.TimeUnit;
 @RunWith(JUnit4.class)
 @SmallTest
 public class TakServerTest {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Mock private Context mMockContext;
     @Mock private AttributionSource mMockAttributionSource;
@@ -193,18 +201,20 @@ public class TakServerTest {
     @Test
     public void acceptL2capConnection_takNotSupported_exitsLoop() throws Exception {
         when(mMockConfig.isTakSupported()).thenReturn(false);
-        when(mMockServerSocket.accept()).thenReturn(mMockSocket);
 
         assertTrue(mTakServer.startServer());
 
-        // It should accept the connection, check takSupported, and return out of the while loop.
-        // Thus it will only call accept once.
-        verify(mMockServerSocket, timeout(1000).times(1)).accept();
+        // If TAK is not supported, the server should return immediately without listening.
+        // Thus it should never call accept(). We wait a short duration to ensure the background
+        // thread has executed and returned without calling accept.
+        verify(mMockServerSocket, org.mockito.Mockito.after(500).never()).accept();
         verify(mMockSocket, never()).getInputStream();
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RANGING_BLE_CS_TAK_BUG_FIX_UPDATES_26_Q_4)
     public void acceptL2capConnection_takSupported_authSucceeds() throws Exception {
+        Assume.assumeTrue(TakUtils.isTakSupported());
         when(mMockConfig.isTakSupported()).thenReturn(true);
         byte[] token = new byte[] {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
         when(mMockConfig.getTakInitiatorAuthToken()).thenReturn(token);
@@ -233,6 +243,7 @@ public class TakServerTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_RANGING_BLE_CS_TAK_BUG_FIX_UPDATES_26_Q_4)
     public void acceptL2capConnection_takSupported_authFails() throws Exception {
         when(mMockConfig.isTakSupported()).thenReturn(true);
         byte[] correctToken = new byte[] {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};

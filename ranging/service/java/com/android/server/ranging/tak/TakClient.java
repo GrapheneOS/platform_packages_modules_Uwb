@@ -290,12 +290,13 @@ public class TakClient {
             mTakAuthFuture = future;
 
             if (mDevice.getBondState() == BluetoothDevice.BOND_BONDED
-                    || (mDevice.getTakStatus() != null
+                    || (TakUtils.isTakSupported()
+                            && mDevice.getTakStatus() != null
                             && mDevice.getTakStatus().getState()
                                     == BluetoothDevice.TAK_STATE_ENCRYPTED)) {
                 Log.i(TAG, "Peer already bonded or TAK encrypted, skipping TAK.");
                 future.set(null);
-            } else if (mPeerTakSupported) {
+            } else if (mPeerTakSupported && TakUtils.isTakSupported()) {
                 mState = State.TAK_AUTHENTICATING;
                 Log.i(TAG, "Starting TAK session...");
                 scheduleTimeoutLocked();
@@ -338,7 +339,10 @@ public class TakClient {
                     completeTakWithFailure();
                 }
             } else {
-                Log.i(TAG, "Peer does not support TAK, skipping TAK.");
+                Log.i(
+                        TAG,
+                        "Peer does not support TAK or local device does not support TAK,"
+                                + " skipping TAK.");
                 future.set(null);
             }
             return future;

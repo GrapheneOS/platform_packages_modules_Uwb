@@ -73,10 +73,14 @@ public class TakServer {
     @GuardedBy("mLock")
     private BluetoothSocket mSocket;
 
-    private volatile boolean mIsRunning = false;
+    public enum State {
+        STOPPED,
+        PERMISSION_CHECK,
+        ADVERTISING,
+        SESSION_ACTIVE
+    }
 
-    @GuardedBy("mLock")
-    private boolean mIsPermissionCheckInProgress = false;
+    private volatile State mState = State.STOPPED;
 
     private boolean mBtConnectPermissionStarted = false;
     private boolean mBtAdvertisePermissionStarted = false;
@@ -99,8 +103,8 @@ public class TakServer {
     /** Start BLE L2CAP Server and BLE advertising */
     public boolean startServer() {
         synchronized (mLock) {
-            if (mIsRunning || mIsPermissionCheckInProgress) {
-                Log.w(TAG, "Server is already running or starting");
+            if (mState != State.STOPPED) {
+                Log.w(TAG, "Server is already in progress. State: " + mState);
                 return true;
             }
 
@@ -114,7 +118,7 @@ public class TakServer {
                 return false;
             }
 
-            mIsPermissionCheckInProgress = true;
+            mState = State.PERMISSION_CHECK;
         }
 
         boolean btConnectGranted = false;
@@ -135,7 +139,7 @@ public class TakServer {
             mBtConnectPermissionStarted = btConnectGranted;
             mBtAdvertisePermissionStarted = btAdvertiseGranted;
             // Check if stopServer() was called while we were doing permission check
-            if (!mIsPermissionCheckInProgress) {
+            if (mState != State.PERMISSION_CHECK) {
                 Log.w(TAG, "Helper was stopped during permission check. Aborting.");
                 if (mBtConnectPermissionStarted) {
                     mRangingInjector.finishBtConnectPermissionForDataDelivery(mAttributionSource);
@@ -146,7 +150,7 @@ public class TakServer {
                 return false;
             }
 
-            mIsPermissionCheckInProgress = false;
+
 
             if (!mBtConnectPermissionStarted || !mBtAdvertisePermissionStarted) {
                 Log.e(TAG, "Failed to start TakServer, check caller permission.");
@@ -155,7 +159,7 @@ public class TakServer {
             }
 
             Log.i(TAG, "Starting BLE L2CAP Server & Advertiser...");
-            mIsRunning = true;
+            mState = State.ADVERTISING;
 
             if (mL2capExecutor == null || mL2capExecutor.isShutdown()) {
                 mL2capExecutor = Executors.newSingleThreadExecutor();
@@ -168,7 +172,7 @@ public class TakServer {
             mAdvertiser = mBluetoothAdapter.getBluetoothLeAdvertiser();
             if (mAdvertiser == null) {
                 Log.e(TAG, "Failed to get BLE advertiser.");
-                mIsRunning = false;
+
                 stopServer();
                 return false;
             }
@@ -199,28 +203,27 @@ public class TakServer {
     }
 
     private void acceptL2capConnection() {
-        while (mIsRunning) {
+        if (!mConfig.isTakSupported()) {
+            Log.i(TAG, "TAK not supported. Skipping TAK session and handshake on server.");
+            return;
+        }
+
+        while (mState == State.ADVERTISING) {
             BluetoothSocket socket = null;
             try {
                 Log.i(TAG, "Waiting for L2CAP connection on PSM " + mConfig.getL2capPsm());
                 socket = mConfig.getServerSocket().accept();
 
+                // Advertising phase completed. Any valid connection should already be done.
                 synchronized (mLock) {
-                    if (!mIsRunning) {
+                    if (mState != State.ADVERTISING) {
                         socket.close();
                         return;
                     }
                     mSocket = socket;
                 }
 
-                Log.i(TAG, "L2CAP client connected.");
-
-                if (!mConfig.isTakSupported()) {
-                    Log.i(TAG, "TAK not supported. Skipping TAK session and handshake on server.");
-                    return; // Done accepting, we have our connection
-                }
-
-                Log.i(TAG, "Reading TAK auth token...");
+                Log.i(TAG, "L2CAP client connected. Start Pre-TAK authentication.");
                 // Start a timeout task for the read
                 final BluetoothSocket currentSocket = socket;
 
@@ -254,34 +257,36 @@ public class TakServer {
                         && Arrays.equals(receivedToken, mConfig.getTakInitiatorAuthToken())) {
                     Log.i(TAG, "Pre-TAK initiator authentication succeeds.");
                     Log.i(TAG, "Starting TAK session on server...");
-                    ParcelUuid dummyUuid =
+                    ParcelUuid takSessionUuid =
                             new ParcelUuid(
                                     UUID.nameUUIDFromBytes(mConfig.getTakInitiatorAuthToken()));
                     socket.getRemoteDevice()
                             .startTakSession(
-                                    mConfig.getTakKey(), dummyUuid, mExecutor, mTakCallback);
+                                    mConfig.getTakKey(), takSessionUuid, mExecutor, mTakCallback);
 
                     OutputStream os = socket.getOutputStream();
                     os.write(0x01);
                     os.flush();
                     return; // Done accepting, successful TAK setup
-                } else {
-                    if (cancelled) {
-                        Log.e(TAG, "Pre-TAK initiator authentication failed or short read.");
-                        try {
-                            OutputStream os = socket.getOutputStream();
-                            os.write(0x00);
-                            os.flush();
-                        } catch (Exception e) {
-                            Log.e(TAG, "Fail to write auth fail to socket", e);
-                        }
-                    }
-                    socket.close();
-                    synchronized (mLock) {
-                        if (mSocket == socket) mSocket = null;
-                    }
-                    // Loop back to accept again
                 }
+                // If the connection was not from our intended peer, close the connection and loop
+                // again to wait for intended TakClient
+                if (cancelled) {
+                    Log.e(TAG, "Pre-TAK initiator authentication failed or short read.");
+                    try {
+                        OutputStream os = socket.getOutputStream();
+                        os.write(0x00);
+                        os.flush();
+                    } catch (Exception e) {
+                        Log.e(TAG, "Fail to write auth fail to socket", e);
+                    }
+                }
+                socket.close();
+                synchronized (mLock) {
+                    if (mSocket == socket) mSocket = null;
+                }
+                // Loop back to accept again
+                SystemClock.sleep(100);
 
             } catch (Exception e) {
                 Log.e(TAG, "L2CAP accept/read failed", e);
@@ -292,27 +297,42 @@ public class TakServer {
                         Log.e(TAG, "In L2CAP accept/read failed: Fail to close socket", e2);
                     }
                 }
+                if (mState != State.ADVERTISING) {
+                    Log.i(TAG, "L2CAP server socket closed, stopping accept loop.");
+                    return;
+                }
                 synchronized (mLock) {
                     if (mSocket == socket) mSocket = null;
                 }
                 // If it wasn't a shutdown, wait a bit before retrying to prevent hot loops
-                if (mIsRunning) {
-                    SystemClock.sleep(100);
-                }
+                SystemClock.sleep(100);
             }
         }
     }
 
-    /** Stop BLE advertising */
+    /** Stop BLE advertising and L2CAP server socket listening */
     public void stopAdvertising() {
         BluetoothLeAdvertiser advertiserToStop = null;
         AdvertisingSetCallback callback = mAdvertisingSetCallback;
         synchronized (mLock) {
+            if (mState == State.ADVERTISING) {
+                mState = State.SESSION_ACTIVE;
+            }
+
             if (mAdvertiser != null && mAdvertisingSet != null && mBluetoothAdapter.isEnabled()) {
                 advertiserToStop = mAdvertiser;
             }
             mAdvertisingSet = null;
             mAdvertiser = null;
+        }
+        // Upon calling this function, either the connection is done or no l2cap needed
+        // Always close l2cap BluetoothServerSocket
+        if (mConfig.getServerSocket() != null) {
+            try {
+                mConfig.getServerSocket().close();
+            } catch (IOException e) {
+                Log.e(TAG, "In stopAdvertising: Fail to close server socket", e);
+            }
         }
         if (advertiserToStop != null) {
             try {
@@ -327,36 +347,26 @@ public class TakServer {
     /** Stop L2CAP server */
     public void stopServer() {
         synchronized (mLock) {
-            mIsPermissionCheckInProgress = false;
+            if (mState == State.STOPPED) return;
+            mState = State.STOPPED;
 
-            if (mIsRunning) {
-                Log.i(TAG, "Stopping L2CAP Server & LE Advertiser...");
-                stopAdvertising();
+            Log.i(TAG, "Stopping L2CAP Server & LE Advertiser...");
+            stopAdvertising();
 
-                if (mConfig.getServerSocket() != null) {
-                    try {
-                        mConfig.getServerSocket().close();
-                    } catch (IOException e) {
-                        Log.e(TAG, "In stopServer: Fail to close server socket", e);
-                    }
+            if (mSocket != null) {
+                try {
+                    mSocket.close();
+                } catch (IOException e) {
+                    Log.e(TAG, "In stopServer: Fail to close socket", e);
                 }
-
-                if (mSocket != null) {
-                    try {
-                        mSocket.close();
-                    } catch (IOException e) {
-                        Log.e(TAG, "In stopServer: Fail to close socket", e);
-                    }
-                    mSocket = null;
-                }
-
-                if (mL2capExecutor != null) {
-                    mL2capExecutor.shutdownNow();
-                }
-
-                mIsRunning = false;
-                Log.i(TAG, "Server stopped and resources cleaned up.");
+                mSocket = null;
             }
+
+            if (mL2capExecutor != null) {
+                mL2capExecutor.shutdownNow();
+            }
+
+            Log.i(TAG, "Server stopped and resources cleaned up.");
 
             if (mBtConnectPermissionStarted) {
                 mRangingInjector.finishBtConnectPermissionForDataDelivery(mAttributionSource);
@@ -377,10 +387,10 @@ public class TakServer {
                     Log.i(TAG, "onAdvertisingSetStarted: status=" + status);
                     synchronized (mLock) {
                         if (status == AdvertisingSetCallback.ADVERTISE_SUCCESS) {
-                            if (!mIsRunning || mAdvertiser == null) {
-                                Log.i(
-                                        TAG,
-                                        "Advertising started but server was stopped. Stopping..");
+                            if (mState == State.STOPPED
+                                    || mState == State.SESSION_ACTIVE
+                                    || mAdvertiser == null) {
+                                Log.i(TAG, "Advertising already completed. Cleaning up...");
                                 BluetoothLeAdvertiser advertiser =
                                         mBluetoothAdapter.getBluetoothLeAdvertiser();
                                 if (advertiser != null) {
@@ -411,7 +421,7 @@ public class TakServer {
                 @Override
                 public void onTakSessionStatusChanged(BluetoothDevice device, TakStatus takStatus) {
                     synchronized (mLock) {
-                        if (!mIsRunning) return;
+                        if (mState == State.STOPPED) return;
 
                         if (takStatus.getStatusCode() == BluetoothStatusCodes.SUCCESS) {
                             if (takStatus.getState() == BluetoothDevice.TAK_STATE_ENCRYPTED) {

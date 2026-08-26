@@ -475,7 +475,8 @@ public class OobInitiatorRangingSession extends BaseRangingSession implements Ra
                                     == BluetoothProfile.STATE_CONNECTED
                             && (providedBluetoothDevice.getBondState()
                                             == BluetoothDevice.BOND_BONDED
-                                    || (providedBluetoothDevice.getTakStatus() != null
+                                    || (TakUtils.isTakSupported()
+                                            && providedBluetoothDevice.getTakStatus() != null
                                             && providedBluetoothDevice.getTakStatus().getState()
                                                     == BluetoothDevice.TAK_STATE_ENCRYPTED))) {
                         Log.i(TAG, "Already connected and Bonded/TAK Encrypted. Skipping TAK");

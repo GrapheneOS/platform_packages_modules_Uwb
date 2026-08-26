@@ -190,6 +190,11 @@ public class UwbServiceImpl extends IUwbAdapter.Stub {
         pw.println();
         mUwbInjector.getUwbConfigStore().dump(fd, pw, args);
         pw.println();
+        try {
+            pw.println("UWB specification: " + getSpecificationInfo(null));
+        } catch (RemoteException e) {
+            pw.println("Exception while getting UWB specification: " + e);
+        }
         if (isUwbEnabled() && (mUwbServiceCore.getAdapterState()
                 != UwbManager.AdapterStateCallback.STATE_DISABLED
                     && mUwbServiceCore.getAdapterState() != STATE_ENABLED_HW_IDLE)) {

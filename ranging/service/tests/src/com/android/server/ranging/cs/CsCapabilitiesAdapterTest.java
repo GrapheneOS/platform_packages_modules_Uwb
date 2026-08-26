@@ -56,7 +56,9 @@ import com.android.server.ranging.oob.packets.BleCsCapabilitiesV4;
 import com.android.server.ranging.oob.packets.BleRssiCapabilities;
 import com.android.server.ranging.oob.packets.Capabilities;
 import com.android.server.ranging.oob.packets.Technology;
+import com.android.server.ranging.tak.TakUtils;
 
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -248,6 +250,7 @@ public class CsCapabilitiesAdapterTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_RANGING_BLE_CS_TAK_BUG_FIX_UPDATES_26_Q_4)
     public void testFilterPeerCsCapabilities_notBondedAndTakEncrypted() {
+        Assume.assumeTrue(TakUtils.isTakSupported());
         when(mMockBluetoothDevice.getBondState()).thenReturn(BluetoothDevice.BOND_NONE);
         when(mMockBluetoothDevice.getTakStatus()).thenReturn(mMockTakStatus);
         when(mMockTakStatus.getState()).thenReturn(BluetoothDevice.TAK_STATE_ENCRYPTED);
@@ -274,6 +277,7 @@ public class CsCapabilitiesAdapterTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_RANGING_BLE_CS_TAK_BUG_FIX_UPDATES_26_Q_4)
     public void testFilterPeerCsCapabilities_notBondedAndNotTakEncrypted() {
+        Assume.assumeTrue(TakUtils.isTakSupported());
         when(mMockBluetoothDevice.getBondState()).thenReturn(BluetoothDevice.BOND_NONE);
         when(mMockBluetoothDevice.getTakStatus()).thenReturn(mMockTakStatus);
         when(mMockTakStatus.getState()).thenReturn(BluetoothDevice.TAK_STATE_NONE);
