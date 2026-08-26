@@ -101,12 +101,16 @@ class ResponderSecureChannel extends FiRaSecureChannel {
     }
 
     private boolean isSelectApdu(@NonNull byte[] data) {
+        if (data.length < 4) {
+            return false;
+        }
         try {
             CommandApdu command = CommandApdu.parse(data);
             return command.getCla() == (byte) 0x00
                     && command.getIns() == INS_SELECT
                     && command.getP1() == P1_SELECT_BY_DEDICATED_FILE_NAME;
-        } catch (IllegalArgumentException e) {
+        } catch (RuntimeException e) {
+            // CommandApdu.parse throws IllegalArgumentException and BufferUnderflowException.
             return false;
         }
     }
