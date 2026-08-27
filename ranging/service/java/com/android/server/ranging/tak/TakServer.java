@@ -297,6 +297,10 @@ public class TakServer {
                         Log.e(TAG, "In L2CAP accept/read failed: Fail to close socket", e2);
                     }
                 }
+                if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled()) {
+                    Log.i(TAG, "Bluetooth disabled while advertising. Stopping accept loop");
+                    return;
+                }
                 if (mState != State.ADVERTISING) {
                     Log.i(TAG, "L2CAP server socket closed, stopping accept loop.");
                     return;
