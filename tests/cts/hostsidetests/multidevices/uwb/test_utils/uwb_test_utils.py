@@ -69,6 +69,16 @@ def get_uwb_state(ad: android_device.AndroidDevice) -> bool:
   return uwb_state
 
 
+def set_uwb_state(ad: android_device.AndroidDevice, state: bool):
+  """Sets or requests UWB state to on or off.
+
+  Args:
+    ad: android device object.
+    state: bool, True for UWB on, False for off.
+  """
+  ad.uwb.setUwbEnabled(state)
+
+
 def set_uwb_state_and_verify(
     ad: android_device.AndroidDevice,
     state: bool,
@@ -82,7 +92,7 @@ def set_uwb_state_and_verify(
     handler: callback_handler.
   """
   failure_msg = "enabled" if state else "disabled"
-  ad.uwb.setUwbEnabled(state)
+  set_uwb_state(ad, state)
   event_str = "Inactive" if state else "Disabled"
   asserts.assert_true(verify_uwb_state_callback(ad, event_str, handler),
                       "Uwb is not %s" % failure_msg)
@@ -210,6 +220,7 @@ def initialize_uwb_country_code_if_not_set(
 
 def request_hw_enable_if_required(
     ad: android_device.AndroidDevice,
+    enable: bool = True,
 ):
   """For wearable kind of devices, request UWB HW.
 
@@ -220,6 +231,7 @@ def request_hw_enable_if_required(
 
   Args:
     ad: android device object.
+    enable: bool, True for UWB HW enable, False for UWB HW disable.
   """
   if ad.uwb.isUwbHwIdleTurnOffEnabled():
-    ad.uwb.requestUwbHwEnabled(True)
+    ad.uwb.requestUwbHwEnabled(enable)
