@@ -78,6 +78,31 @@ class RangingSession:
 
     return self
 
+  def start_and_assert_open_fails_during_oob(self, check_responders: bool = True):
+    """Starts the session and pumps initial OOB messages until a runtime failure occurs."""
+    self.devices[self.initiator_id].start_ranging(self.handle, self.preferences[self.initiator_id])
+
+    for id in self.responder_ids:
+      self.devices[id].start_ranging(self.handle, self.preferences[id])
+
+    # Route Capability Request
+    self._oob_initiator_broadcast_to_responders(
+        Event.OOB_SEND_CAPABILITIES_REQUEST
+    )
+    # Route Capability Response
+    self._oob_responders_all_send_to_initiator(
+        Event.OOB_SEND_CAPABILITIES_RESPONSE
+    )
+
+    # After capabilities are exchanged, the runtime permission check should fail the session
+    self.devices[self.initiator_id].assert_ranging_event_received(self.handle, Event.OPEN_FAILED)
+
+    if check_responders:
+      for id in self.responder_ids:
+        self.devices[id].assert_ranging_event_received(self.handle, Event.OPEN_FAILED)
+
+    return self
+
   def assert_received_data(self, technologies: Set[RangingTechnology] = None, check_responders: bool = True):
     if technologies is None:
       self._assert_received_data_using_any_technologies(check_responders)

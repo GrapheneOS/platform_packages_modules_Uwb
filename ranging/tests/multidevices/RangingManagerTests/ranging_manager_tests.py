@@ -49,8 +49,10 @@ _TEST_CASES = [
     "test_one_to_one_ble_cs_ranging",
     "test_one_to_one_uwb_ranging_with_oob",
     "test_one_to_one_uwb_ranging_4ab_with_oob",
+    "test_ble_cs_ranging_bonded_connected_no_bt_permission_allowed",
     "test_one_to_one_ble_cs_ranging_with_oob_from_user",
     "test_one_to_one_ble_cs_ranging_with_oob_from_peripheral",
+    "test_ble_cs_ranging_bonded_not_connected_no_bt_permission_denied",
     "test_one_to_one_ble_cs_ranging_bonded_not_connected_with_oob",
     "test_uwb_ranging_measurement_limit",
     "test_ble_rssi_ranging_measurement_limit",
@@ -75,6 +77,7 @@ _TEST_CASES = [
     "test_location_ranging_location_disabled",
     "test_multi_technology_fused_oob_ranging",
     "test_one_to_one_uwb_ranging_4ab",
+    "test_ble_cs_ranging_not_bonded_connected_no_bt_permission_denied",
     "test_one_to_one_ble_cs_ranging_not_bonded_connected_with_oob",
     "test_one_to_one_ble_cs_ranging_not_bonded_not_connected_with_oob",
 ]
@@ -1454,6 +1457,47 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         ranging_mode=RangingMode.HIGH_ACCURACY,
     )
 
+  def test_ble_cs_ranging_bonded_connected_no_bt_permission_allowed(self):
+    """Asserts that OOB CS ranging succeeds when devices are bonded and connected, even if BT permissions are missing."""
+    asserts.skip_if(self.initiator.ad.is_emulator,
+                      "Skipping BLE CS test on emulator")
+    asserts.skip_if(self._is_watch(self.initiator.ad, self.responder.ad),
+                          "Skipping the test on wearables")
+
+    permissions_to_test = [
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_ADVERTISE",
+    ]
+
+    for permission in permissions_to_test:
+      # Revoke permission cleanly by reloading snippet process
+      self.initiator.ad.unload_snippet("ranging")
+      self.initiator.ad.adb.shell(f"pm revoke com.google.snippet.ranging {permission}")
+      self.initiator.ad.load_snippet("ranging", "com.google.snippet.ranging")
+
+      if permission == "android.permission.BLUETOOTH_ADVERTISE":
+        self.responder.ad.unload_snippet("ranging")
+        self.responder.ad.adb.shell(f"pm revoke com.google.snippet.ranging {permission}")
+        self.responder.ad.load_snippet("ranging", "com.google.snippet.ranging")
+
+      try:
+        self._test_one_to_one_ranging_with_oob(
+            technology=RangingTechnology.BLE_CS,
+            ranging_mode=RangingMode.HIGH_ACCURACY_PREFERRED,
+            check_responders=False,
+        )
+      finally:
+        # Restore permission cleanly by reloading snippet process
+        self.initiator.ad.unload_snippet("ranging")
+        self.initiator.ad.adb.shell(f"pm grant com.google.snippet.ranging {permission}")
+        self.initiator.ad.load_snippet("ranging", "com.google.snippet.ranging")
+
+        if permission == "android.permission.BLUETOOTH_ADVERTISE":
+          self.responder.ad.unload_snippet("ranging")
+          self.responder.ad.adb.shell(f"pm grant com.google.snippet.ranging {permission}")
+          self.responder.ad.load_snippet("ranging", "com.google.snippet.ranging")
+
   @CddTest(requirements = ['7.4.3/C-11-1,C-11-2'])
   def test_one_to_one_ble_cs_ranging_with_oob_from_user(self):
     """Verifies BLE CS ranging with OOB."""
@@ -1484,6 +1528,101 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         check_responders=False,
         bt_address_source=cs.PeerBtAddressSource.FROM_PERIPHERAL,
     )
+
+  def test_ble_cs_ranging_bonded_not_connected_no_bt_permission_denied(self):
+    """Verifies BLE CS ranging with dynamic bt connection through OOB fails when BT permissions are missing."""
+    asserts.skip_if(self.initiator.ad.is_emulator,
+                      "Skipping BLE CS test on emulator")
+    asserts.skip_if(self._is_watch(self.initiator.ad, self.responder.ad),
+                          "Skipping the test on wearables")
+    asserts.skip_if(
+        not self.initiator.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
+        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on initiator",
+    )
+    asserts.skip_if(
+        not self.responder.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
+        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on responder",
+    )
+
+    technology = RangingTechnology.BLE_CS
+    asserts.skip_if(
+        not self.responder.is_ranging_technology_supported(technology),
+        f"{technology.name} not supported by responder",
+    )
+    asserts.skip_if(
+        not self.initiator.is_ranging_technology_supported(technology),
+        f"{technology.name} not supported by initiator",
+    )
+
+    # Testing dynamic Ble Gatt connection establishment when CS requested with OOB w/o TAK
+    # Ensure bluetooth bond provided and no ble gatt connection.
+    self._enable_bt()
+    responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+    if not self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr):
+      try:
+        self._ble_bond()
+      except Exception as e:
+        asserts.skip(f"Failed to bond devices: {e}")
+    self._ble_disconnect()
+
+    oob_initiator_param_args = {
+      "peer_ids": [self.responder.id],
+      "ranging_mode": RangingMode.HIGH_ACCURACY_PREFERRED,
+      "ranging_technology_filter": [technology],
+      "peer_bluetooth_addresses": [None],
+    }
+    oob_responder_param_args = {
+      "peer_id": self.initiator.id,
+      "peer_bluetooth_address": None,
+    }
+
+    initiator_preference = RangingPreference(
+        device_role=DeviceRole.INITIATOR,
+        ranging_params=OobInitiatorRangingParams(**oob_initiator_param_args),
+        enable_range_data_notifications=True,
+    )
+
+    responder_preference = RangingPreference(
+        device_role=DeviceRole.RESPONDER,
+        ranging_params=OobResponderRangingParams(**oob_responder_param_args),
+        enable_range_data_notifications=True,
+    )
+
+    permissions_to_test = [
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_ADVERTISE",
+    ]
+
+    for permission in permissions_to_test:
+      # Revoke permission cleanly by reloading snippet process
+      self.initiator.ad.unload_snippet("ranging")
+      self.initiator.ad.adb.shell(f"pm revoke com.google.snippet.ranging {permission}")
+      self.initiator.ad.load_snippet("ranging", "com.google.snippet.ranging")
+
+      if permission == "android.permission.BLUETOOTH_ADVERTISE":
+        self.responder.ad.unload_snippet("ranging")
+        self.responder.ad.adb.shell(f"pm revoke com.google.snippet.ranging {permission}")
+        self.responder.ad.load_snippet("ranging", "com.google.snippet.ranging")
+
+      session = RangingSession()
+      session.set_initiator(self.initiator, initiator_preference)
+      session.add_responder(self.responder, responder_preference)
+
+      try:
+        # Because BT checks are runtime permission check, we need to assert open fails after
+        # OOB starts up
+        session.start_and_assert_open_fails_during_oob(check_responders=False)
+      finally:
+        # Restore permission cleanly by reloading snippet process
+        self.initiator.ad.unload_snippet("ranging")
+        self.initiator.ad.adb.shell(f"pm grant com.google.snippet.ranging {permission}")
+        self.initiator.ad.load_snippet("ranging", "com.google.snippet.ranging")
+
+        if permission == "android.permission.BLUETOOTH_ADVERTISE":
+          self.responder.ad.unload_snippet("ranging")
+          self.responder.ad.adb.shell(f"pm grant com.google.snippet.ranging {permission}")
+          self.responder.ad.load_snippet("ranging", "com.google.snippet.ranging")
 
   @CddTest(requirements = ['7.4.3/C-11-1,C-11-2'])
   def test_one_to_one_ble_cs_ranging_bonded_not_connected_with_oob(self):
@@ -2391,6 +2530,121 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         ranging_mode=RangingMode.AUTO,
         check_responders=True,
     )
+
+  # Must be placed after tests that rely on bluetooth bonding (i.e all other CS related tests)
+  # This test removes bluetooth bonding between devices
+  @CddTest(requirements = ['7.4.3/C-11-1,C-11-2'])
+  def test_ble_cs_ranging_not_bonded_connected_no_bt_permission_denied(self):
+    """Verifies BLE CS ranging with TAK through OOB fails when BT permissions are missing."""
+    asserts.skip_if(self.initiator.ad.is_emulator,
+                      "Skipping BLE CS test on emulator")
+    asserts.skip_if(self._is_watch(self.initiator.ad, self.responder.ad),
+                          "Skipping the test on wearables")
+    asserts.skip_if(
+        not self.initiator.is_sdk_at_least("37.2"),
+        "TAK is not supported on this device",
+    )
+    asserts.skip_if(
+        not self.responder.is_sdk_at_least("37.2"),
+        "TAK is not supported on this device",
+    )
+    asserts.skip_if(
+        not self.initiator.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
+        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on initiator",
+    )
+    asserts.skip_if(
+        not self.responder.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
+        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on responder",
+    )
+
+    technology = RangingTechnology.BLE_CS
+    asserts.skip_if(
+        not self.responder.is_ranging_technology_supported(technology),
+        f"{technology.name} not supported by responder",
+    )
+    asserts.skip_if(
+        not self.initiator.is_ranging_technology_supported(technology),
+        f"{technology.name} not supported by initiator",
+    )
+
+    # Testing TAK connected -- not bonded case
+    # Ensure no bluetooth bond and ble gatt connection is present.
+    self._enable_bt()
+
+    initiator_bt_addr = self.initiator.ad.bluetooth.getBluetoothAddress()
+    responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+    if self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr):
+      self.initiator.ad.bluetooth.removeBond(responder_bt_addr)
+    if self.responder.ad.bluetooth.isDeviceBonded(initiator_bt_addr):
+      self.responder.ad.bluetooth.removeBond(initiator_bt_addr)
+
+    try:
+        self._ble_connect()
+    except Exception as e:
+        asserts.skip("Failed to create ble connection", str(e))
+
+    time.sleep(3)
+    initiator_bt_addr = self.initiator.bt_addr
+    responder_bt_addr = self.responder.bt_addr
+
+    oob_initiator_param_args = {
+      "peer_ids": [self.responder.id],
+      "ranging_mode": RangingMode.HIGH_ACCURACY_PREFERRED,
+      "ranging_technology_filter": [technology],
+      "peer_bluetooth_addresses": [responder_bt_addr],
+    }
+    oob_responder_param_args = {
+      "peer_id": self.initiator.id,
+      "peer_bluetooth_address": initiator_bt_addr,
+    }
+
+    initiator_preference = RangingPreference(
+        device_role=DeviceRole.INITIATOR,
+        ranging_params=OobInitiatorRangingParams(**oob_initiator_param_args),
+        enable_range_data_notifications=True,
+    )
+
+    responder_preference = RangingPreference(
+        device_role=DeviceRole.RESPONDER,
+        ranging_params=OobResponderRangingParams(**oob_responder_param_args),
+        enable_range_data_notifications=True,
+    )
+
+    permissions_to_test = [
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_ADVERTISE",
+    ]
+
+    for permission in permissions_to_test:
+      # Revoke permission cleanly by reloading snippet process
+      self.initiator.ad.unload_snippet("ranging")
+      self.initiator.ad.adb.shell(f"pm revoke com.google.snippet.ranging {permission}")
+      self.initiator.ad.load_snippet("ranging", "com.google.snippet.ranging")
+
+      if permission == "android.permission.BLUETOOTH_ADVERTISE":
+        self.responder.ad.unload_snippet("ranging")
+        self.responder.ad.adb.shell(f"pm revoke com.google.snippet.ranging {permission}")
+        self.responder.ad.load_snippet("ranging", "com.google.snippet.ranging")
+
+      session = RangingSession()
+      session.set_initiator(self.initiator, initiator_preference)
+      session.add_responder(self.responder, responder_preference)
+
+      try:
+        session.start_and_assert_open_fails_during_oob(check_responders=False)
+      finally:
+        # Restore permission cleanly by reloading snippet process
+        self.initiator.ad.unload_snippet("ranging")
+        self.initiator.ad.adb.shell(f"pm grant com.google.snippet.ranging {permission}")
+        self.initiator.ad.load_snippet("ranging", "com.google.snippet.ranging")
+
+        if permission == "android.permission.BLUETOOTH_ADVERTISE":
+          self.responder.ad.unload_snippet("ranging")
+          self.responder.ad.adb.shell(f"pm grant com.google.snippet.ranging {permission}")
+          self.responder.ad.load_snippet("ranging", "com.google.snippet.ranging")
+
+    self._ble_disconnect()
 
   # Must be placed after tests that rely on bluetooth bonding (i.e all other CS related tests)
   # This test removes bluetooth bonding between devices
