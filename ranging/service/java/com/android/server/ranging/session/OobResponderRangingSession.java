@@ -168,16 +168,26 @@ public class OobResponderRangingSession extends BaseRangingSession implements Ra
         public void onFailure(Throwable t) {
             switch (t) {
                 case ConnectionClosedException e
-                    when e.getReason() == ConnectionClosedException.Reason.REQUESTED ->
+                        when e.getReason() == ConnectionClosedException.Reason.REQUESTED -> {
                         Log.i(TAG, "No longer listening for OOB messages- OOB connection closed by"
                                 + " local request");
+                    if (TakUtils.isBleCsTakEnabled(mInjector)) {
+                        stopTakServer();
+                    }
+                }
                 case ConnectionClosedException e -> {
                     Log.w(TAG, "Stopping session due to unexpected OOB connection closure with "
                             + "reason " + e.getReason());
+                    if (TakUtils.isBleCsTakEnabled(mInjector)) {
+                        stopTakServer();
+                    }
                     stop(InternalReason.NO_PEERS_FOUND);
                 }
                 default -> {
                     Log.e(TAG, "Stopping session due to OOB connection failure " + t);
+                    if (TakUtils.isBleCsTakEnabled(mInjector)) {
+                        stopTakServer();
+                    }
                     stop(InternalReason.INTERNAL_ERROR);
                 }
             }
