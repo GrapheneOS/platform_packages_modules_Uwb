@@ -172,6 +172,11 @@ public class BluetoothGattMultiDevicesSnippet implements Snippet {
                 });
     }
 
+    @Rpc(description = "Check if currently connected as a GATT client to any server")
+    public boolean isConnected() throws Throwable {
+        return runWithShellPermission(() -> mGattClient != null && mGattClient.isConnected());
+    }
+
     @Rpc(description = "Remove bond with the remote device")
     public boolean removeBond(String remoteAddress) throws Throwable {
         return runWithShellPermission(() -> removeBondImpl(remoteAddress));

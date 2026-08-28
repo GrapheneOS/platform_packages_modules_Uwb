@@ -47,7 +47,7 @@ import java.util.concurrent.Executors;
 
 public final class BluetoothGattMultiDevicesServer {
     private static final String TAG = "BluetoothGattMultiDevicesServer";
-    private static final int CALLBACK_TIMEOUT_SEC = 1;
+    private static final int CALLBACK_TIMEOUT_SEC = 10;
 
     private Context mContext;
     private BluetoothManager mBluetoothManager;
