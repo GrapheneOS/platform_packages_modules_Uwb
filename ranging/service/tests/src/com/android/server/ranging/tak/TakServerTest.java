@@ -269,4 +269,32 @@ public class TakServerTest {
         verify(mMockOutputStream, timeout(1000)).write(0x00);
         verify(mMockSocket, timeout(1000)).close();
     }
+
+    @Test
+    public void startServer_advertisingTimeout_stopsServer() throws Exception {
+        ArgumentCaptor<Runnable> timeoutCaptor = ArgumentCaptor.forClass(Runnable.class);
+        ArgumentCaptor<AdvertisingSetCallback> advCaptor =
+                ArgumentCaptor.forClass(AdvertisingSetCallback.class);
+        when(mMockServerSocket.accept()).thenThrow(new IOException());
+
+        assertTrue(mTakServer.startServer());
+
+        verify(mMockAdvertiser)
+                .startAdvertisingSet(
+                        any(), any(), any(), any(), any(), eq(0), eq(0), advCaptor.capture());
+        AdvertisingSet mockSet = mock(AdvertisingSet.class);
+        advCaptor
+                .getValue()
+                .onAdvertisingSetStarted(mockSet, 0, AdvertisingSetCallback.ADVERTISE_SUCCESS);
+
+        verify(mMockExecutor)
+                .schedule(timeoutCaptor.capture(), eq(15000L), eq(TimeUnit.MILLISECONDS));
+
+        timeoutCaptor.getValue().run();
+
+        verify(mMockAdvertiser).stopAdvertisingSet(any(AdvertisingSetCallback.class));
+        verify(mMockServerSocket).close();
+        verify(mMockRangingInjector).finishBtConnectPermissionForDataDelivery(any());
+        verify(mMockRangingInjector).finishBtAdvertisePermissionForDataDelivery(any());
+    }
 }
