@@ -43,6 +43,7 @@ import androidx.test.runner.AndroidJUnit4;
 import com.google.common.util.concurrent.MoreExecutors;
 import com.google.uwb.support.fira.FiraOpenSessionParams;
 import com.google.uwb.support.dltdoa.DlTDoAMeasurement;
+import com.google.uwb.support.dltdoa.DlTDoARangingRoundsUpdate;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -435,6 +436,46 @@ public class RangingTagTest {
 
         List<DlTdoaMeasurement> capturedMeasurements = measurementCaptor.getAllValues();
         assertEquals(0, capturedMeasurements.size());
+    }
+
+    @Test
+    public void testUpdateRangingRounds_withValidIndexes() {
+        // Verifies that updateRangingRounds correctly packs and forwards valid ranging round
+        // indexes
+        // to the underlying RangingSession.
+        setupRangingParameters();
+        mRangingTag.startRanging(mRangingSessionCallback);
+
+        byte[] rangingRoundIndexes = new byte[] {1, 2, 3};
+        mRangingTag.updateRangingRounds(rangingRoundIndexes);
+
+        ArgumentCaptor<PersistableBundle> bundleCaptor =
+                ArgumentCaptor.forClass(PersistableBundle.class);
+        // Captured twice: once during startRanging() and once during updateRangingRounds()
+        verify(mRangingSession, times(2)).updateRangingRoundsDtTag(bundleCaptor.capture());
+
+        DlTDoARangingRoundsUpdate update =
+                DlTDoARangingRoundsUpdate.fromBundle(bundleCaptor.getValue());
+        assertEquals(3, update.getNoOfRangingRounds());
+        assertArrayEquals(rangingRoundIndexes, update.getRangingRoundIndexes());
+    }
+
+    @Test
+    public void testUpdateRangingRounds_withNullOrEmptyIndexes_defaultsToZero() {
+        // Verifies that passing null or empty indexes defaults to a single round index {0}.
+        setupRangingParameters();
+        mRangingTag.startRanging(mRangingSessionCallback);
+
+        mRangingTag.updateRangingRounds(null);
+
+        ArgumentCaptor<PersistableBundle> bundleCaptor =
+                ArgumentCaptor.forClass(PersistableBundle.class);
+        verify(mRangingSession, times(2)).updateRangingRoundsDtTag(bundleCaptor.capture());
+
+        DlTDoARangingRoundsUpdate update =
+                DlTDoARangingRoundsUpdate.fromBundle(bundleCaptor.getValue());
+        assertEquals(1, update.getNoOfRangingRounds());
+        assertArrayEquals(new byte[] {0}, update.getRangingRoundIndexes());
     }
 
     private void setupRangingParameters() {

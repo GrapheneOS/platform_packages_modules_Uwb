@@ -344,19 +344,42 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
 
   def _ble_bond(self):
     """Create BLE GATT connection and bonding between initiator and responder."""
-    self.responder.ad.bluetooth.createAndAdvertiseServer(SERVICE_UUID)
-    oob_data = self.responder.ad.bluetooth.generateServerLocalOobData()
-    asserts.assert_true(oob_data, "OOB data not generated")
-    device_json = self.initiator.ad.bluetooth.createBondOob(SERVICE_UUID, oob_data)
-    asserts.assert_true(device_json, "createBondOob failed")
-    responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
     bonded = False
-    for _ in range(20):
-      if self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr) or self.initiator.ad.bluetooth.isRemoteDeviceBonded():
-        bonded = True
+    for attempt in range(5):
+      self.responder.ad.bluetooth.createAndAdvertiseServer(SERVICE_UUID)
+      oob_data = self.responder.ad.bluetooth.generateServerLocalOobData()
+      if not oob_data:
+        self.responder.ad.bluetooth.reset()
+        continue
+
+      device_json = self.initiator.ad.bluetooth.createBondOob(SERVICE_UUID, oob_data)
+      if not device_json:
+        self.initiator.ad.bluetooth.reset()
+        self.responder.ad.bluetooth.reset()
+        continue
+
+      responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+      self.responder.bt_addr = responder_bt_addr
+      for _ in range(20):
+        if self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr) or self.initiator.ad.bluetooth.isRemoteDeviceBonded():
+          bonded = True
+          break
+        time.sleep(0.5)
+
+      if bonded:
         break
-      time.sleep(0.5)
-    asserts.assert_true(bonded, "Server not bonded")
+
+      # If we reached here, bonding timed out or failed. Reset and retry.
+      logging.info("Bonding attempt %d failed, unbonding and resetting...", attempt)
+      responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+      self.responder.bt_addr = responder_bt_addr
+      if self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr):
+        self.initiator.ad.bluetooth.removeBond(responder_bt_addr)
+      self.initiator.ad.bluetooth.reset()
+      self.responder.ad.bluetooth.reset()
+      time.sleep(1)
+
+    asserts.assert_true(bonded, "Server not bonded after 5 attempts")
 
   def _ble_unbond(self):
     if self.responder.bt_addr and self.initiator.ad.bluetooth.removeBond(self.responder.bt_addr) is False:
@@ -387,16 +410,22 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     responder_bt_addr = None
     if technology in [RangingTechnology.BLE_CS, RangingTechnology.BLE_RSSI]:
       self._enable_bt()
-      try:
-        self._ble_connect()
-      except Exception as e:
-        asserts.skip("Failed to create ble connection", str(e))
 
       if technology == RangingTechnology.BLE_CS:
-        asserts.skip_if(
-            not self.initiator.ad.bluetooth.isRemoteDeviceBonded(),
-            f"Responder is not bonded. Please bond manually.",
-        )
+        responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+        self.responder.bt_addr = responder_bt_addr
+        if not self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr):
+          try:
+            self._ble_bond()
+          except Exception as e:
+            asserts.skip(f"Failed to bond devices: {e} Please manually bond devices")
+
+      if not self.initiator.ad.bluetooth.isConnected():
+        try:
+          self._ble_connect()
+        except Exception as e:
+          asserts.skip("Failed to create ble connection", str(e))
+
       # Defaults to use bluetooth address provided by user (DeviceHandle) for oob test
       # Provide bt_address_source = PeerBtAddressSource.FROM_PERIPHERAL in argument for peripheral
       if bt_address_source == cs.PeerBtAddressSource.FROM_USER:
@@ -812,15 +841,19 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
           f"BLE_CS not supported by initiator",
       )
       self._enable_bt()
-      try:
-          self._ble_connect()
-      except Exception as e:
-          asserts.skip("Failed to create ble connection", str(e))
+      responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+      self.responder.bt_addr = responder_bt_addr
+      if not self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr):
+        try:
+          self._ble_bond()
+        except Exception as e:
+          asserts.skip(f"Failed to bond devices: {e} Please manually bond devices")
 
-      asserts.skip_if(
-          not self.initiator.ad.bluetooth.isRemoteDeviceBonded(),
-          f"Responder is not bonded. Please bond manually.",
-      )
+      if not self.initiator.ad.bluetooth.isConnected():
+        try:
+          self._ble_connect()
+        except Exception as e:
+          asserts.skip("Failed to create ble connection", str(e))
 
       try:
           initiator_preference = RangingPreference(
@@ -1390,15 +1423,19 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         f"BLE CS not supported by initiator",
     )
     self._enable_bt()
-    try:
-        self._ble_connect()
-    except Exception as e:
-        asserts.skip("Failed to create ble connection", str(e))
+    responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+    self.responder.bt_addr = responder_bt_addr
+    if not self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr):
+        try:
+            self._ble_bond()
+        except Exception as e:
+            asserts.skip(f"Failed to bond devices: {e} Please manually bond devices")
 
-    asserts.skip_if(
-        not self.initiator.ad.bluetooth.isRemoteDeviceBonded(),
-        f"Responder is not bonded. Please bond manually.",
-    )
+    if not self.initiator.ad.bluetooth.isConnected():
+        try:
+            self._ble_connect()
+        except Exception as e:
+            asserts.skip("Failed to create ble connection", str(e))
 
     try:
       initiator_preference = RangingPreference(
@@ -1558,6 +1595,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     # Ensure bluetooth bond provided and no ble gatt connection.
     self._enable_bt()
     responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+    self.responder.bt_addr = responder_bt_addr
     if not self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr):
       try:
         self._ble_bond()
@@ -1654,6 +1692,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     # Ensure bluetooth bond provided and no ble gatt connection.
     self._enable_bt()
     responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+    self.responder.bt_addr = responder_bt_addr
     if not self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr):
       try:
         self._ble_bond()
@@ -1716,15 +1755,19 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
           f"BLE CS not supported by initiator",
       )
       self._enable_bt()
-      try:
-          self._ble_connect()
-      except Exception as e:
-          asserts.skip("Failed to create ble connection", str(e))
+      responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+      self.responder.bt_addr = responder_bt_addr
+      if not self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr):
+        try:
+            self._ble_bond()
+        except Exception as e:
+            asserts.skip(f"Failed to bond devices: {e}")
 
-      asserts.skip_if(
-          not self.initiator.ad.bluetooth.isRemoteDeviceBonded(),
-          f"Responder is not bonded. Please bond manually.",
-      )
+      if not self.initiator.ad.bluetooth.isConnected():
+        try:
+            self._ble_connect()
+        except Exception as e:
+            asserts.skip("Failed to create ble connection", str(e))
 
       try:
         initiator_preference = RangingPreference(
@@ -1749,6 +1792,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
 
       finally:
         self._ble_disconnect()
+
   @CddTest(requirements = ['7.4.2.5/C-1-1,C-1-2'])
   def test_one_to_one_wifi_rtt_ranging_with_oob(self):
     """Verifies WiFi RTT ranging with OOB."""
@@ -2573,15 +2617,16 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
 
     initiator_bt_addr = self.initiator.ad.bluetooth.getBluetoothAddress()
     responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+    self.responder.bt_addr = responder_bt_addr
     if self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr):
       self.initiator.ad.bluetooth.removeBond(responder_bt_addr)
     if self.responder.ad.bluetooth.isDeviceBonded(initiator_bt_addr):
       self.responder.ad.bluetooth.removeBond(initiator_bt_addr)
 
     try:
-        self._ble_connect()
+      self._ble_connect()
     except Exception as e:
-        asserts.skip("Failed to create ble connection", str(e))
+      asserts.skip("Failed to create ble connection", str(e))
 
     time.sleep(3)
     initiator_bt_addr = self.initiator.bt_addr
@@ -2688,6 +2733,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
 
     initiator_bt_addr = self.initiator.ad.bluetooth.getBluetoothAddress()
     responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+    self.responder.bt_addr = responder_bt_addr
     if self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr):
       self.initiator.ad.bluetooth.removeBond(responder_bt_addr)
     if self.responder.ad.bluetooth.isDeviceBonded(initiator_bt_addr):
@@ -2780,6 +2826,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
 
     initiator_bt_addr = self.initiator.ad.bluetooth.getBluetoothAddress()
     responder_bt_addr = self.responder.ad.bluetooth.getBluetoothAddress()
+    self.responder.bt_addr = responder_bt_addr
     if self.initiator.ad.bluetooth.isDeviceBonded(responder_bt_addr):
       self.initiator.ad.bluetooth.removeBond(responder_bt_addr)
     if self.responder.ad.bluetooth.isDeviceBonded(initiator_bt_addr):

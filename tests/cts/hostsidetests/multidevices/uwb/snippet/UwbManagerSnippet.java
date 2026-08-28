@@ -21,8 +21,12 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.PersistableBundle;
 import android.os.SystemClock;
+import android.uwb.AngleMeasurement;
+import android.uwb.AngleOfArrivalMeasurement;
+import android.uwb.DistanceMeasurement;
 import android.uwb.LogicalLinkConnectionParams;
 import android.uwb.LogicalLinkConnectionRequest;
 import android.uwb.LogicalLinkCreationParams;
@@ -299,6 +303,14 @@ public class UwbManagerSnippet implements Snippet {
             mEventCache.postEvent(event);
         }
 
+        private void handleEvent(Event e, RangingReport report) {
+            Log.d(TAG + "RangingSessionCallback#handleEvent() for " + e.toString());
+            SnippetEvent event = new SnippetEvent(mId, "RangingSessionCallback");
+            event.getData().putString("rangingSessionEvent", e.toString());
+            event.getData().putBundle("rangingReport", getRangingReportBundle(report));
+            mEventCache.postEvent(event);
+        }
+
         @Override
         public void onOpened(RangingSession session) {
             Log.d(TAG + "RangingSessionCallback#onOpened() called");
@@ -372,7 +384,7 @@ public class UwbManagerSnippet implements Snippet {
         public void onReportReceived(RangingReport report) {
             Log.d(TAG + "RangingSessionCallback#onReportReceived() called");
             rangingReport = report;
-            handleEvent(Event.ReportReceived);
+            handleEvent(Event.ReportReceived, report);
         }
 
         @Override
@@ -1741,6 +1753,72 @@ public class UwbManagerSnippet implements Snippet {
             return getReverseBytes(data);
         }
         return data;
+    }
+
+    private static Bundle getRangingReportBundle(RangingReport report) {
+        Bundle bundle = new Bundle();
+        ArrayList<Bundle> measurements = new ArrayList<>();
+        for (RangingMeasurement measurement : report.getMeasurements()) {
+            measurements.add(getMeasurementBundle(measurement));
+        }
+        bundle.putParcelableArrayList("measurements", measurements);
+        return bundle;
+    }
+
+    private static Bundle getMeasurementBundle(RangingMeasurement measurement) {
+        Bundle bundle = new Bundle();
+        bundle.putByteArray("remoteDeviceAddress", measurement.getRemoteDeviceAddress().toBytes());
+        bundle.putInt("status", measurement.getStatus());
+        bundle.putLong("elapsedRealtimeNanos", measurement.getElapsedRealtimeNanos());
+        bundle.putBundle("distanceMeasurement",
+                getDistanceMeasurementBundle(measurement.getDistanceMeasurement()));
+        bundle.putBundle("angleOfArrivalMeasurement",
+                getAngleOfArrivalMeasurementBundle(measurement.getAngleOfArrivalMeasurement()));
+        bundle.putBundle(
+                "destinationAngleOfArrivalMeasurement",
+                getAngleOfArrivalMeasurementBundle(
+                        measurement.getDestinationAngleOfArrivalMeasurement()));
+        bundle.putInt("lineOfSight", measurement.getLineOfSight());
+        bundle.putInt("rssiDbm", measurement.getRssiDbm());
+        bundle.putLong("husPrimarySessionId", measurement.getHusPrimarySessionId());
+        bundle.putInt("measurementFocus", measurement.getMeasurementFocus());
+        // TODO: add fields for measurement.getRangingMeasurementMetadata()
+        return bundle;
+    }
+
+    private static Bundle getDistanceMeasurementBundle(DistanceMeasurement distanceMeasurement) {
+        if (distanceMeasurement == null) {
+            return null;
+        }
+        Bundle bundle = new Bundle();
+        bundle.putDouble("meters", distanceMeasurement.getMeters());
+        bundle.putDouble("errorMeters", distanceMeasurement.getErrorMeters());
+        bundle.putDouble("confidenceLevel", distanceMeasurement.getConfidenceLevel());
+        return bundle;
+    }
+
+    private static Bundle getAngleOfArrivalMeasurementBundle(
+            AngleOfArrivalMeasurement angleOfArrivalMeasurement) {
+        if (angleOfArrivalMeasurement == null) {
+            return null;
+        }
+        Bundle bundle = new Bundle();
+        bundle.putBundle("azimuth",
+                getAngleMeasurementBundle(angleOfArrivalMeasurement.getAzimuth()));
+        bundle.putBundle("altitude",
+                getAngleMeasurementBundle(angleOfArrivalMeasurement.getAltitude()));
+        return bundle;
+    }
+
+    private static Bundle getAngleMeasurementBundle(AngleMeasurement angleMeasurement) {
+        if (angleMeasurement == null) {
+            return null;
+        }
+        Bundle bundle = new Bundle();
+        bundle.putDouble("radians", angleMeasurement.getRadians());
+        bundle.putDouble("errorRadians", angleMeasurement.getErrorRadians());
+        bundle.putDouble("confidenceLevel", angleMeasurement.getConfidenceLevel());
+        return bundle;
     }
 
     public void runWithShellPermission(Runnable action) throws Throwable {

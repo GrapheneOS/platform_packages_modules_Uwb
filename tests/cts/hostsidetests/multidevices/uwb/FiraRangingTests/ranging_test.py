@@ -136,6 +136,7 @@ class RangingTest(uwb_base_test.UwbBaseTest):
       peer_addr: address of uwb device.
       session: Session key to use.
       verify_on_initiator: Whether to verify on initiator.
+      timeout: timeout for peer to be found.
     """
     responder.open_fira_ranging(responder_params, session=session)
     initiator.open_fira_ranging(initiator_params, session=session)
