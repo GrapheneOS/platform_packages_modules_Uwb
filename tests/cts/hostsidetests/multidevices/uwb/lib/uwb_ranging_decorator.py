@@ -1,11 +1,16 @@
 """Decorator for UWB ranging methods."""
 # pylint: skip-file
 
+import collections
+from collections.abc import Callable
 import time
+from typing import Any
 from typing import List
 from lib import uwb_ranging_params
 from mobly.controllers import android_device
+from mobly.controllers.android_device_lib import callback_handler_v2
 from mobly.controllers.android_device_lib import jsonrpc_client_base
+from mobly.snippet import callback_event
 from mobly.snippet import errors
 
 CALLBACK_WAIT_TIME_SEC = 3
@@ -59,35 +64,91 @@ class UwbRangingDecorator():
     handler = self._event_handlers[ranging_session_id]
     handler.getAll("RangingSessionCallback")
 
-  def verify_callback_received(self,
-                               ranging_event: str,
-                               session: int = 0,
-                               timeout: int = CALLBACK_WAIT_TIME_SEC):
-    """Verifies if the expected callback is received.
+  def get_snippet_event(self,
+                        handler: callback_handler_v2.CallbackHandlerV2,
+                        event_name: str,
+                        predicate: Callable[
+                            [callback_event.CallbackEvent],
+                            bool] = lambda _: True,
+                        timeout: int = CALLBACK_WAIT_TIME_SEC):
+    """Gets the expected callback event.
+
+    Args:
+      handler: callback handler.
+      event_name: Expected event name.
+      predicate: Predicate function to filter the event.
+      session: ranging session.
+      timeout: callback timeout.
+
+    Returns:
+      The event received from the callback. Returns None if the event is not
+      received within the timeout.
+    """
+    start_time = time.time()
+    while time.time() - start_time < timeout:
+      try:
+        event = handler.waitAndGet(event_name, timeout=timeout)
+        if predicate(event):
+          return event
+      except errors.CallbackHandlerTimeoutError as e:
+        self.log.warn("Failed to receive '%s' event", event_name)
+    return None
+
+  def get_ranging_session_event(self,
+                                ranging_event: str,
+                                session: int = 0,
+                                timeout: int = CALLBACK_WAIT_TIME_SEC):
+    """Gets the first matched RangingSessionCallback event within the timeout.
 
     Args:
       ranging_event: Expected ranging event.
       session: ranging session.
       timeout: callback timeout.
 
+    Returns:
+      The event received from the callback. Returns None if the event is not
+      received within the timeout.
+    """
+    start_time = time.time()
+    handler = self._event_handlers[session]
+    event_name = "RangingSessionCallback"
+    subtype_field = "rangingSessionEvent"
+
+    def _is_expected_ranging_event(event: callback_event.CallbackEvent) -> bool:
+      subtype_name = event.data[subtype_field]
+      self.log.debug("Received event - %s", subtype_name)
+      if subtype_name == ranging_event:
+        self.ad.log.debug("Received the '%s' callback in %ss" %
+                          (ranging_event, round(time.time() - start_time, 2)))
+      return subtype_name == ranging_event
+
+    return self.get_snippet_event(
+        handler, event_name, _is_expected_ranging_event, timeout
+    )
+
+  def verify_callback_received(self,
+                               ranging_event: str,
+                               session: int = 0,
+                               timeout: int = CALLBACK_WAIT_TIME_SEC,
+                               clear_events: bool = True):
+    """Verifies if the expected callback is received.
+
+    Args:
+      ranging_event: Expected ranging event.
+      session: ranging session.
+      timeout: callback timeout.
+      clear_events: Whether to clear the events after successful verification.
+
     Raises:
       TimeoutError: if the expected callback event is not received.
     """
-    handler = self._event_handlers[session]
-    start_time = time.time()
-    while time.time() - start_time < timeout:
-      try:
-        event = handler.waitAndGet("RangingSessionCallback", timeout=timeout)
-        event_received = event.data["rangingSessionEvent"]
-        self.ad.log.debug("Received event - %s" % event_received)
-        if event_received == ranging_event:
-          self.ad.log.debug("Received the '%s' callback in %ss" %
-                            (ranging_event, round(time.time() - start_time, 2)))
-          self.clear_ranging_session_callback_events(session)
-          return
-      except errors.CallbackHandlerTimeoutError as e:
-        self.log.warn("Failed to receive 'RangingSessionCallback' event")
-    raise TimeoutError("Failed to receive '%s' event" % ranging_event)
+    event = self.get_ranging_session_event(ranging_event, session, timeout)
+
+    if event is None:
+      raise TimeoutError("Failed to receive '%s' event" % ranging_event)
+
+    if clear_events:
+      self.clear_ranging_session_callback_events(session)
 
   def open_fira_ranging(self,
                         params: uwb_ranging_params.UwbRangingParams,
@@ -309,7 +370,7 @@ class UwbRangingDecorator():
       params: uwb_ranging_params.UwbRangingControleeParams,
       session: int = 0,
   ):
-    """Reconfigures Fira ranging to add controlee.
+    """Reconfigures Fira ranging to remove controlee.
 
     Args:
       params: UWB controlee params.
@@ -320,8 +381,51 @@ class UwbRangingDecorator():
     )
     self.verify_callback_received("ControleeRemoved", session)
 
-  def is_uwb_peer_found(self, addr: List[int], session: int = 0, timeout: int = CALLBACK_WAIT_TIME_SEC) -> bool:
-    """Verifies if the UWB peer is found.
+  def get_ranging_measurements(
+      self,
+      addresses: List[tuple[int, int]],
+      session: int = 0,
+      timeout: int = CALLBACK_WAIT_TIME_SEC
+  ) -> collections.defaultdict[tuple[int, int], List[dict[str, Any]]]:
+    """Returns successful ranging measurements for the given addresses.
+
+    Args:
+      addresses: List of peer addresses.
+      session: ranging session.
+      timeout: timeout for ranging measurements.
+
+    Returns:
+      A dictionary of ranging measurements for the given addresses, where the
+      key is the peer address and the value is a list of ranging measurements.
+    """
+    target_addresses = set(addresses)
+    remaining_addresses = set(addresses)
+    measurements = collections.defaultdict(list)
+
+    start_time = time.time()
+    while time.time() - start_time < timeout and remaining_addresses:
+      remaining_time = max(0, timeout - (time.time() - start_time))
+      event = self.get_ranging_session_event(
+          "ReportReceived", session, timeout=remaining_time)
+      if event is None:
+        continue
+      for measurement in event.data["rangingReport"]["measurements"]:
+        address = tuple(measurement["remoteDeviceAddress"])
+        status = measurement["status"]
+        # Note: RangingMeasurement.RANGING_STATUS_SUCCESS = 0
+        if address in target_addresses and status == 0:
+          measurements[address].append(measurement)
+          if address in remaining_addresses:
+            remaining_addresses.remove(address)
+    return measurements
+
+  def is_uwb_peer_found(
+      self,
+      addr: List[int],
+      session: int = 0,
+      timeout: int = CALLBACK_WAIT_TIME_SEC,
+  ) -> bool:
+    """Verifies if the UWB peer is found with timeout.
 
     Args:
       addr: peer address.
@@ -330,8 +434,11 @@ class UwbRangingDecorator():
     Returns:
       True if peer is found, False if not.
     """
-    self.verify_callback_received("ReportReceived", session, timeout=timeout)
-    return self.ad.uwb.isUwbPeerFound(self._callback_keys[session], addr)
+    address = tuple(addr)
+    measurements = self.get_ranging_measurements(
+        addresses=[address], session=session, timeout=timeout
+    )
+    return address in measurements
 
   def get_distance_measurement(self,
                                addr: List[int],
