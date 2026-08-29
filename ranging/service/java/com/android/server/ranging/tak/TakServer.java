@@ -53,6 +53,7 @@ import java.util.concurrent.TimeUnit;
 
 public class TakServer {
     private static final String TAG = TakServer.class.getSimpleName();
+    private static final long ADVERTISING_TIMEOUT_MS = 15000;
 
     private final Object mLock = new Object();
 
@@ -72,6 +73,9 @@ public class TakServer {
 
     @GuardedBy("mLock")
     private BluetoothSocket mSocket;
+
+    @GuardedBy("mLock")
+    private ScheduledFuture<?> mTimeoutTask;
 
     public enum State {
         STOPPED,
@@ -160,6 +164,7 @@ public class TakServer {
 
             Log.i(TAG, "Starting BLE L2CAP Server & Advertiser...");
             mState = State.ADVERTISING;
+            scheduleTimeoutLocked();
 
             if (mL2capExecutor == null || mL2capExecutor.isShutdown()) {
                 mL2capExecutor = Executors.newSingleThreadExecutor();
@@ -314,11 +319,41 @@ public class TakServer {
         }
     }
 
+    @GuardedBy("mLock")
+    private void scheduleTimeoutLocked() {
+        if (mExecutor == null) {
+            Log.e(TAG, "Cannot schedule timeout, executor is null");
+            return;
+        }
+        if (mTimeoutTask != null && !mTimeoutTask.isDone()) {
+            mTimeoutTask.cancel(false);
+        }
+        mTimeoutTask =
+                mExecutor.schedule(
+                        () -> {
+                            synchronized (mLock) {
+                                if (mState == State.ADVERTISING) {
+                                    Log.w(
+                                            TAG,
+                                            "TakServer advertising / accept timed out in state: "
+                                                    + mState);
+                                    stopServer();
+                                }
+                            }
+                        },
+                        ADVERTISING_TIMEOUT_MS,
+                        TimeUnit.MILLISECONDS);
+    }
+
     /** Stop BLE advertising and L2CAP server socket listening */
     public void stopAdvertising() {
         BluetoothLeAdvertiser advertiserToStop = null;
         AdvertisingSetCallback callback = mAdvertisingSetCallback;
         synchronized (mLock) {
+            if (mTimeoutTask != null && !mTimeoutTask.isDone()) {
+                mTimeoutTask.cancel(false);
+                mTimeoutTask = null;
+            }
             if (mState == State.ADVERTISING) {
                 mState = State.SESSION_ACTIVE;
             }
@@ -351,6 +386,10 @@ public class TakServer {
     /** Stop L2CAP server */
     public void stopServer() {
         synchronized (mLock) {
+            if (mTimeoutTask != null && !mTimeoutTask.isDone()) {
+                mTimeoutTask.cancel(false);
+                mTimeoutTask = null;
+            }
             if (mState == State.STOPPED) return;
             mState = State.STOPPED;
 
