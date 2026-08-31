@@ -69,6 +69,7 @@ public class LocationCapabilitiesAdapter extends CapabilitiesProvider.Capabiliti
             IntentFilter filter = new IntentFilter();
             filter.addAction(LocationManager.MODE_CHANGED_ACTION);
             filter.addAction(UserManager.ACTION_USER_RESTRICTIONS_CHANGED);
+            filter.addAction(Intent.ACTION_USER_SWITCHED);
             mContext.registerReceiverForAllUsers(mReceiver, filter, null, null);
         }
     }
@@ -85,7 +86,8 @@ public class LocationCapabilitiesAdapter extends CapabilitiesProvider.Capabiliti
         @Override
         public void onReceive(Context context, Intent intent) {
             if (LocationManager.MODE_CHANGED_ACTION.equals(intent.getAction())
-                    || UserManager.ACTION_USER_RESTRICTIONS_CHANGED.equals(intent.getAction())) {
+                    || UserManager.ACTION_USER_RESTRICTIONS_CHANGED.equals(intent.getAction())
+                    || Intent.ACTION_USER_SWITCHED.equals(intent.getAction())) {
                 Log.i(TAG, "Location mode or restriction change broadcast received.");
                 TechnologyAvailabilityListener listener = getAvailabilityListener();
                 if (listener != null) {

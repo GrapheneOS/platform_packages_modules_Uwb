@@ -303,6 +303,9 @@ public class RangingManagerTest {
         if (!locationManager.isLocationEnabledForUser(android.os.UserHandle.CURRENT)) {
             locationManager.setLocationEnabledForUser(true, android.os.UserHandle.CURRENT);
         }
+        if (!locationManager.isLocationEnabledForUser(mContext.getUser())) {
+            locationManager.setLocationEnabledForUser(true, mContext.getUser());
+        }
         if (!locationManager.isLocationEnabledForUser(android.os.UserHandle.SYSTEM)) {
             locationManager.setLocationEnabledForUser(true, android.os.UserHandle.SYSTEM);
         }
