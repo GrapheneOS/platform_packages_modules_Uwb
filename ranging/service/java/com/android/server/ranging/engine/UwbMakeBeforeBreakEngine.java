@@ -196,7 +196,8 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
                                                             + mAlt
                                                             + " ranging round success/failure: "
                                                             + count);
-                                            return count <= mAltMinAllowedStreak;
+                                            return mAltMinAllowedStreak != 0
+                                                    && count <= mAltMinAllowedStreak;
                                         }));
         mUwbFailure =
                 mEventFactory.when(
@@ -209,7 +210,8 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
                                                     "Count of consecutive UWB ranging round"
                                                             + " success/failure: "
                                                             + count);
-                                            return count <= mUwbMinAllowedStreak;
+                                            return mAltMinAllowedStreak != 0
+                                                    && count <= mUwbMinAllowedStreak;
                                         }));
 
         startUwbFailureListener();
@@ -329,6 +331,9 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
     }
 
     private void startUwbFailureListener() {
+        if (mUwbStartTimeout.isZero()) {
+            return;
+        }
         mUwbStreakCounter.onStart(mUwbStartTimeout);
         mUwbFailure.onNextOccurrence(unused ->
                 mListener.stopTechnologies(
@@ -336,6 +341,9 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
     }
 
     private void startAltFailureListener() {
+        if (mAltStartTimeout.isZero()) {
+            return;
+        }
         mAltStreakCounter.onStart(mAltStartTimeout);
         mAltFailure.onNextOccurrence(unused ->
                 mListener.stopTechnologies(Set.of(mAlt), InternalReason.SYSTEM_POLICY));

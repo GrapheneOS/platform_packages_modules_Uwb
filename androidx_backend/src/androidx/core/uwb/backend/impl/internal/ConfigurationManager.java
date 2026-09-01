@@ -23,10 +23,10 @@ import static androidx.core.uwb.backend.impl.internal.Utils.CONFIG_PROVISIONED_I
 import static androidx.core.uwb.backend.impl.internal.Utils.CONFIG_PROVISIONED_MULTICAST_DS_TWR;
 import static androidx.core.uwb.backend.impl.internal.Utils.CONFIG_PROVISIONED_UNICAST_DS_TWR;
 import static androidx.core.uwb.backend.impl.internal.Utils.CONFIG_PROVISIONED_UNICAST_DS_TWR_NO_AOA;
-import static androidx.core.uwb.backend.impl.internal.Utils.CONFIG_UNICAST_DS_TWR;
-import static androidx.core.uwb.backend.impl.internal.Utils.CONFIG_UNICAST_DS_TWR_NO_AOA;
 import static androidx.core.uwb.backend.impl.internal.Utils.CONFIG_PROVISIONED_UNICAST_DS_TWR_NO_RESULT_REPORT_PHASE;
 import static androidx.core.uwb.backend.impl.internal.Utils.CONFIG_PROVISIONED_UNICAST_DS_TWR_NO_RESULT_REPORT_PHASE_HPRF;
+import static androidx.core.uwb.backend.impl.internal.Utils.CONFIG_UNICAST_DS_TWR;
+import static androidx.core.uwb.backend.impl.internal.Utils.CONFIG_UNICAST_DS_TWR_NO_AOA;
 import static androidx.core.uwb.backend.impl.internal.Utils.STATIC_STS_SESSION_KEY_INFO_SIZE;
 import static androidx.core.uwb.backend.impl.internal.Utils.VENDOR_ID_SIZE;
 import static androidx.core.uwb.backend.impl.internal.Utils.getRangingTimingParams;
@@ -62,6 +62,7 @@ import com.google.uwb.support.fira.FiraOpenSessionParams;
 import com.google.uwb.support.fira.FiraParams;
 import com.google.uwb.support.fira.FiraRangingReconfigureParams;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Map;
 
@@ -518,11 +519,13 @@ public final class ConfigurationManager {
                         .setDeviceType(deviceType)
                         .setDeviceRole(deviceRole)
                         .setSessionId(rangingParameters.getSessionId())
-                        .setDeviceAddress(Conversions.convertUwbAddress(localAddress,
-                                featureFlags.isReversedByteOrderFiraParams()))
-                        .setAoaResultRequest(rangingParameters.isAoaDisabled()
-                                ? AOA_RESULT_REQUEST_MODE_NO_AOA_REPORT :
-                                configuration.getAoaResultRequestMode())
+                        .setDeviceAddress(
+                                Conversions.convertUwbAddress(
+                                        localAddress, featureFlags.isReversedByteOrderFiraParams()))
+                        .setAoaResultRequest(
+                                rangingParameters.isAoaDisabled()
+                                        ? AOA_RESULT_REQUEST_MODE_NO_AOA_REPORT
+                                        : configuration.getAoaResultRequestMode())
                         .setChannelNumber(rangingParameters.getComplexChannel().getChannel())
                         .setPreambleCodeIndex(
                                 rangingParameters.getComplexChannel().getPreambleIndex())
@@ -544,11 +547,15 @@ public final class ConfigurationManager {
                                 rangingParameters.getUwbRangeDataNtfConfig().getNtfProximityFar())
                         .setInBandTerminationAttemptCount(3)
                         .setStsConfig(configuration.getStsConfig())
-                        .setRangingErrorStreakTimeoutMs(10_000L)
-                        .setMaxNumberOfMeasurements(rangingParameters
-                                .getUwbRangeLimitsConfig().getRangeMaxNumberOfMeasurements())
-                        .setMaxRangingRoundRetries(rangingParameters
-                                .getUwbRangeLimitsConfig().getRangeMaxRangingRoundRetries());
+                        .setRangingErrorStreakTimeoutMs(Duration.ofSeconds(3).toMillis())
+                        .setMaxNumberOfMeasurements(
+                                rangingParameters
+                                        .getUwbRangeLimitsConfig()
+                                        .getRangeMaxNumberOfMeasurements())
+                        .setMaxRangingRoundRetries(
+                                rangingParameters
+                                        .getUwbRangeLimitsConfig()
+                                        .getRangeMaxRangingRoundRetries());
 
         if (configuration.getStsConfig() == FiraParams.STS_CONFIG_STATIC) {
             byte[] staticStsIv =

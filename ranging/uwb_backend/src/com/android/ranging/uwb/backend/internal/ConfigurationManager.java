@@ -57,6 +57,7 @@ import com.google.uwb.support.fira.FiraOpenSessionParams;
 import com.google.uwb.support.fira.FiraParams;
 import com.google.uwb.support.fira.FiraRangingReconfigureParams;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Map;
 
@@ -67,6 +68,7 @@ import java.util.Map;
 public final class ConfigurationManager {
     private static final String TAG = "ConfigurationManager";
     private static final Map<Integer, UwbConfiguration> sConfigs = new ArrayMap<>();
+    private static final long sRangingErrorStreakTimeout = Duration.ofSeconds(3).toMillis();
 
     static {
         // ID_1 properties.
@@ -332,11 +334,13 @@ public final class ConfigurationManager {
                         .setDeviceType(deviceType)
                         .setDeviceRole(deviceRole)
                         .setSessionId(rangingParameters.getSessionId())
-                        .setDeviceAddress(Conversions.convertUwbAddress(localAddress,
-                                featureFlags.isReversedByteOrderFiraParams()))
-                        .setAoaResultRequest(rangingParameters.isAoaDisabled()
-                                ? AOA_RESULT_REQUEST_MODE_NO_AOA_REPORT :
-                                configuration.getAoaResultRequestMode())
+                        .setDeviceAddress(
+                                Conversions.convertUwbAddress(
+                                        localAddress, featureFlags.isReversedByteOrderFiraParams()))
+                        .setAoaResultRequest(
+                                rangingParameters.isAoaDisabled()
+                                        ? AOA_RESULT_REQUEST_MODE_NO_AOA_REPORT
+                                        : configuration.getAoaResultRequestMode())
                         .setChannelNumber(rangingParameters.getComplexChannel().getChannel())
                         .setPreambleCodeIndex(
                                 rangingParameters.getComplexChannel().getPreambleIndex())
@@ -358,15 +362,20 @@ public final class ConfigurationManager {
                                 rangingParameters.getUwbRangeDataNtfConfig().getNtfProximityFar())
                         .setInBandTerminationAttemptCount(3)
                         .setStsConfig(configuration.getStsConfig())
-                        .setRangingErrorStreakTimeoutMs(10_000L)
+                        .setRangingErrorStreakTimeoutMs(sRangingErrorStreakTimeout)
                         .setFilterType(FILTER_TYPE_NONE)
-                        .setMaxNumberOfMeasurements(rangingParameters
-                                .getUwbRangeLimitsConfig().getRangeMaxNumberOfMeasurements())
-                        .setMaxRangingRoundRetries(rangingParameters
-                                .getUwbRangeLimitsConfig().getRangeMaxRangingRoundRetries())
+                        .setMaxNumberOfMeasurements(
+                                rangingParameters
+                                        .getUwbRangeLimitsConfig()
+                                        .getRangeMaxNumberOfMeasurements())
+                        .setMaxRangingRoundRetries(
+                                rangingParameters
+                                        .getUwbRangeLimitsConfig()
+                                        .getRangeMaxRangingRoundRetries())
                         .setAntennaMode(
-                                (byte) Utils.convertToFiraAntennaMode(
-                                        rangingParameters.getAntennaMode()));
+                                (byte)
+                                        Utils.convertToFiraAntennaMode(
+                                                rangingParameters.getAntennaMode()));
 
         if (rangingParameters.getUwb4abParameters() != null) {
             builder.set4abNbMmsNbChannel(rangingParameters.getUwb4abParameters().getNbChannel())
@@ -527,13 +536,15 @@ public final class ConfigurationManager {
                         .setDlTdoaMeasurementVersion(rangingParameters.getMeasurementVersion())
                         .setInBandTerminationAttemptCount(3)
                         .setStsConfig(FiraParams.STS_CONFIG_STATIC)
-                        .setRangingErrorStreakTimeoutMs(10_000L)
+                        .setRangingErrorStreakTimeoutMs(sRangingErrorStreakTimeout)
                         .setFilterType(FILTER_TYPE_NONE)
                         .setMaxNumberOfMeasurements(
-                                rangingParameters.getUwbRangeLimitsConfig()
+                                rangingParameters
+                                        .getUwbRangeLimitsConfig()
                                         .getRangeMaxNumberOfMeasurements())
                         .setMaxRangingRoundRetries(
-                                rangingParameters.getUwbRangeLimitsConfig()
+                                rangingParameters
+                                        .getUwbRangeLimitsConfig()
                                         .getRangeMaxRangingRoundRetries());
 
         byte[] staticStsIv =
