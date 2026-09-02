@@ -598,12 +598,12 @@ public class UwbManagerSnippet implements Snippet {
                     + " uwbTimestampUs=" + event.getUwbTimestampUs()
                     + " status=" + status);
             if (status != TimesyncEvent.STATUS_SUCCESS) {
-                Log.d(TAG + "Skipping post event due to failure status: " + status);
-                return;
+                Log.w(TAG + "TimesyncEvent failure status: " + status);
             }
             SnippetEvent snippetEvent = new SnippetEvent(mId, "TimesyncCallback");
             snippetEvent.getData().putString("timesyncEvent", "onTimesyncEvent");
             snippetEvent.getData().putString("macAddress", event.getMacAddress());
+            snippetEvent.getData().putInt("status", status);
             snippetEvent.getData().putInt("event", event.getEvent());
             snippetEvent.getData().putInt("direction", event.getDirection());
             snippetEvent.getData().putLong("uwbTimestampUs", event.getUwbTimestampUs());

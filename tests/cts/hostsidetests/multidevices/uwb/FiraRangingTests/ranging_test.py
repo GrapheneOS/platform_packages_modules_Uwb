@@ -2638,6 +2638,11 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     self.initiator.log.info("Waiting for first onTimesyncEvent on initiator...")
     event = self.initiator.verify_timesync_callback_received("onTimesyncEvent", timeout=5)
     self.initiator.log.info("Received first timesync event: %s" % event.data)
+    asserts.assert_equal(
+        event.data.get("status", 0),
+        0,
+        f"First timesync event failed with status {event.data.get('status')}",
+    )
 
     # 500ms delay provides a safe buffer for initial LL control procedures
     # to complete while keeping the test fast.
@@ -2650,6 +2655,11 @@ class RangingTest(uwb_base_test.UwbBaseTest):
     self.initiator.log.info("Waiting for second onTimesyncEvent on initiator...")
     event = self.initiator.verify_timesync_callback_received("onTimesyncEvent", timeout=5)
     self.initiator.log.info("Received second timesync event: %s" % event.data)
+    asserts.assert_equal(
+        event.data.get("status", 0),
+        0,
+        f"Second timesync event failed with status {event.data.get('status')}",
+    )
 
     self.initiator.ad.bluetooth.disconnectGatt(uuid)
     self.initiator.unregister_timesync_callback()
