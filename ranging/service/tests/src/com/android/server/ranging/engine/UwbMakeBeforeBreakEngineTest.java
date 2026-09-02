@@ -20,7 +20,6 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -118,9 +117,9 @@ public class UwbMakeBeforeBreakEngineTest {
         RangeHeuristicEvent okToStopUwb = mEngine.getOkToStopUwb();
         okToStopUwb.complete(okToStopUwb);
 
-        mListenerInOrder
-                .verify(mListener, never())
-                .stopTechnologies(eq(Set.of(RangingTechnology.UWB)), anyInt());
+        mListenerInOrder.verify(mListener, timeout(TIMEOUT_MS))
+                .stopTechnologies(eq(Set.of(RangingTechnology.UWB)),
+                                  eq(InternalReason.ENGINE_REQUEST));
     }
 
     @Test
@@ -144,6 +143,8 @@ public class UwbMakeBeforeBreakEngineTest {
         // Start and move to ALT_ONLY
         mEngine.start(Set.of(mUwbConfig, mAltConfig));
         mEngine.getOkToStopUwb().complete(mEngine.getOkToStopUwb());
+        mListenerInOrder.verify(mListener, timeout(TIMEOUT_MS))
+                .stopTechnologies(eq(Set.of(RangingTechnology.UWB)), anyInt());
 
         // Now in ALT_ONLY state. mNextEvent should be mStartUwb.
         RangeHeuristicEvent startUwb = mEngine.getStartUwb();
@@ -174,6 +175,8 @@ public class UwbMakeBeforeBreakEngineTest {
         // Start and move to ALT_ONLY
         mEngine.start(Set.of(mUwbConfig, mAltConfig));
         mEngine.getOkToStopUwb().complete(mEngine.getOkToStopUwb());
+        mListenerInOrder.verify(mListener, timeout(TIMEOUT_MS))
+                .stopTechnologies(eq(Set.of(RangingTechnology.UWB)), anyInt());
 
         // Simulate Alt failure
         mEngine.onTechnologyStopped(ALT_TECH, InternalReason.UNSUPPORTED);
