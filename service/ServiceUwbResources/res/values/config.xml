@@ -340,7 +340,7 @@
     <!-- Whether BLE CS TAK authentication is enabled or not.
     If disabled, BLE CS will not use TAK over L2CAP.
     -->
-    <bool name="ble_cs_tak_enabled">true</bool>
+    <bool name="ble_cs_tak_enabled">false</bool>
 
     <!-- ===== End of ranging stack overlay definitions ===== -->
 </resources>
