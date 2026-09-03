@@ -68,7 +68,7 @@ import java.util.Map;
 public final class ConfigurationManager {
     private static final String TAG = "ConfigurationManager";
     private static final Map<Integer, UwbConfiguration> sConfigs = new ArrayMap<>();
-    private static final long sRangingErrorStreakTimeout = Duration.ofSeconds(3).toMillis();
+    private static final long sRangingErrorStreakTimeout = Duration.ofMinutes(3).toMillis();
 
     static {
         // ID_1 properties.
