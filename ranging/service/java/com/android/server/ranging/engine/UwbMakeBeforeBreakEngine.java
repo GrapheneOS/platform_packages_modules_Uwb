@@ -196,7 +196,8 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
                                                             + mAlt
                                                             + " ranging round success/failure: "
                                                             + count);
-                                            return count <= mAltMinAllowedStreak;
+                                            return mAltMinAllowedStreak != 0
+                                                    && count <= mAltMinAllowedStreak;
                                         }));
         mUwbFailure =
                 mEventFactory.when(
@@ -209,7 +210,8 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
                                                     "Count of consecutive UWB ranging round"
                                                             + " success/failure: "
                                                             + count);
-                                            return count <= mUwbMinAllowedStreak;
+                                            return mAltMinAllowedStreak != 0
+                                                    && count <= mUwbMinAllowedStreak;
                                         }));
 
         startUwbFailureListener();
@@ -238,20 +240,21 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
         mStateMachine.setState(State.SWAPPING);
 
         mNextEvent = mEventFactory.whenAny(mOkToStopUwb, mOkToStopAlt);
-        mNextEvent.onNextOccurrence(any -> {
-            synchronized (UwbMakeBeforeBreakEngine.this) {
-                if (any == mOkToStopUwb) {
-                    mUwbFailure.cancel();
-                    mListener.stopTechnologies(
-                            Set.of(RangingTechnology.UWB), InternalReason.ENGINE_REQUEST);
-                    altOnly();
-                } else if (any == mOkToStopAlt) {
-                    mAltFailure.cancel();
-                    mListener.stopTechnologies(Set.of(mAlt), InternalReason.ENGINE_REQUEST);
-                    uwbOnly();
-                }
-            }
-        });
+        mNextEvent.onNextOccurrence(
+                any -> {
+                    synchronized (UwbMakeBeforeBreakEngine.this) {
+                        if (any == mOkToStopUwb) {
+                            mUwbFailure.cancel();
+                            // Instead of stopping UWB explicitly, wait for it to fail on its own.
+                            // This ensures we use it for as long as it's available.
+                            altOnly();
+                        } else if (any == mOkToStopAlt) {
+                            mAltFailure.cancel();
+                            mListener.stopTechnologies(Set.of(mAlt), InternalReason.ENGINE_REQUEST);
+                            uwbOnly();
+                        }
+                    }
+                });
     }
 
     private synchronized void altOnly() {
@@ -328,6 +331,9 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
     }
 
     private void startUwbFailureListener() {
+        if (mUwbStartTimeout.isZero()) {
+            return;
+        }
         mUwbStreakCounter.onStart(mUwbStartTimeout);
         mUwbFailure.onNextOccurrence(unused ->
                 mListener.stopTechnologies(
@@ -335,6 +341,9 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
     }
 
     private void startAltFailureListener() {
+        if (mAltStartTimeout.isZero()) {
+            return;
+        }
         mAltStreakCounter.onStart(mAltStartTimeout);
         mAltFailure.onNextOccurrence(unused ->
                 mListener.stopTechnologies(Set.of(mAlt), InternalReason.SYSTEM_POLICY));

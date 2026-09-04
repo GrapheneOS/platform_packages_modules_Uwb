@@ -21,9 +21,9 @@ import android.ranging.RangingData;
 import androidx.annotation.NonNull;
 
 import com.android.server.ranging.RangingInjector;
+import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.common.TimeoutListener;
 import com.android.server.ranging.heuristic.RangeHeuristic.HeuristicThreshold;
-import com.android.server.ranging.RangingTechnology;
 import com.android.server.ranging.session.ConfigurationManager.TechnologyConfig;
 
 import com.google.common.util.concurrent.AtomicDouble;
@@ -32,7 +32,6 @@ import java.time.Duration;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.function.DoubleUnaryOperator;
-
 
 /**
  * Manages one or more {@link Streak} heuristics that track the same technology and therefore share
@@ -159,6 +158,10 @@ public class StreakCounter {
         return count;
     }
 
+    /**
+     * Begin tracking a provided {@code startTimeout}. If this timeout expires before data is
+     * received, the streak is set to {@link Double#NEGATIVE_INFINITY}.
+     */
     public void onStart(Duration startTimeout) {
         mIntervalTimeout.cancel();
         mStartTimeout.reset(startTimeout);
