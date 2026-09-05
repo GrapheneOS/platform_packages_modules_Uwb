@@ -586,7 +586,12 @@ public class UwbManagerSnippet implements Snippet {
 
         @Override
         public void onTimesyncEvent(TimesyncEvent event) {
-            int status = event.getEventStatus();
+            int status = TimesyncEvent.STATUS_SUCCESS;
+            try {
+                status = event.getEventStatus();
+            } catch (NoSuchMethodError e) { //This catch can be removed in 27Q2
+                Log.i(TAG + "TimesyncEvent.getEventStatus() not available on this device", e);
+            }
             Log.d(TAG + "onTimesyncEvent: mac=" + event.getMacAddress() + " type="
                     + event.getAddressType()
                     + " event=" + event.getEvent() + " direction=" + event.getDirection()
