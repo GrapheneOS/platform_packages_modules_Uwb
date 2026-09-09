@@ -2150,9 +2150,9 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       logging.info("Flooding BLE RSSI and letting UWB link time out to trigger ALT_ONLY state...")
       ble_data_list = [{
           "ranging_technology": RangingTechnology.BLE_RSSI,
-          "distance": {"measurement": round(7.5 + i * 0.5, 1), "confidence": 2},
+          "distance": {"measurement": round(14.0 + i * 0.5, 1), "confidence": 2},
           "timestamp_millis": int(time.time() * 1000) + i * 500,
-      } for i in range(6)]
+      } for i in range(8)]
       self.initiator.inject_ranging_data(session.handle, self.responder.id, ble_data_list)
 
       # Expect UWB to be stopped (State -> ALT_ONLY)
@@ -2245,7 +2245,7 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
       logging.info("Flooding BLE RSSI measurements to trigger ALT_ONLY state...")
       ble_data_list = [{
           "ranging_technology": RangingTechnology.BLE_RSSI,
-          "distance": {"measurement": round(6.0 + i * 0.3, 1), "confidence": 2},
+          "distance": {"measurement": round(14.0 + i * 0.4, 1), "confidence": 2},
           "timestamp_millis": int(time.time() * 1000) + i * 500,
       } for i in range(10)]
       self.initiator.inject_ranging_data(session.handle, self.responder.id, ble_data_list)
