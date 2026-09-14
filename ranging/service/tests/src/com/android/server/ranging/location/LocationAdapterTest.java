@@ -89,6 +89,8 @@ public class LocationAdapterTest {
         when(mMockContext.getSystemService(LocationManager.class)).thenReturn(mMockLocationManager);
         when(mMockContext.getSystemService(AppOpsManager.class)).thenReturn(mMockAppOpsManager);
         when(mMockContext.getSystemService(UserManager.class)).thenReturn(mMockUserManager);
+        when(mMockContext.createContextAsUser(any(), anyInt())).thenReturn(mMockContext);
+        when(mMockContext.createAttributionContext(anyString())).thenReturn(mMockContext);
         when(mMockContext.getMainExecutor())
                 .thenReturn(
                         new Executor() {

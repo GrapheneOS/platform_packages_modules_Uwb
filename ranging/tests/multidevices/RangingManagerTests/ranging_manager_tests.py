@@ -1573,12 +1573,12 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     asserts.skip_if(self._is_watch(self.initiator.ad, self.responder.ad),
                           "Skipping the test on wearables")
     asserts.skip_if(
-        not self.initiator.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
-        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on initiator",
+        not self.initiator.is_ble_cs_tak_enabled(),
+        "BLE CS TAK is disabled on initiator",
     )
     asserts.skip_if(
-        not self.responder.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
-        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on responder",
+        not self.responder.is_ble_cs_tak_enabled(),
+        "BLE CS TAK is disabled on responder",
     )
 
     technology = RangingTechnology.BLE_CS
@@ -1670,12 +1670,12 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
     asserts.skip_if(self._is_watch(self.initiator.ad, self.responder.ad),
                           "Skipping the test on wearables")
     asserts.skip_if(
-        not self.initiator.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
-        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on initiator",
+        not self.initiator.is_ble_cs_tak_enabled(),
+        "BLE CS TAK is disabled on initiator",
     )
     asserts.skip_if(
-        not self.responder.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
-        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on responder",
+        not self.responder.is_ble_cs_tak_enabled(),
+        "BLE CS TAK is disabled on responder",
     )
 
     technology = RangingTechnology.BLE_CS
@@ -2593,12 +2593,12 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         "TAK is not supported on this device",
     )
     asserts.skip_if(
-        not self.initiator.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
-        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on initiator",
+        not self.initiator.is_ble_cs_tak_enabled(),
+        "BLE CS TAK is disabled on initiator",
     )
     asserts.skip_if(
-        not self.responder.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
-        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on responder",
+        not self.responder.is_ble_cs_tak_enabled(),
+        "BLE CS TAK is disabled on responder",
     )
 
     technology = RangingTechnology.BLE_CS
@@ -2709,12 +2709,12 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         "TAK is not supported on this device",
     )
     asserts.skip_if(
-        not self.initiator.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
-        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on initiator",
+        not self.initiator.is_ble_cs_tak_enabled(),
+        "BLE CS TAK is disabled on initiator",
     )
     asserts.skip_if(
-        not self.responder.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
-        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on responder",
+        not self.responder.is_ble_cs_tak_enabled(),
+        "BLE CS TAK is disabled on responder",
     )
 
     technology = RangingTechnology.BLE_CS
@@ -2802,12 +2802,12 @@ class RangingManagerTest(ranging_base_test.RangingBaseTest):
         "TAK is not supported on this device",
     )
     asserts.skip_if(
-        not self.initiator.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
-        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on initiator",
+        not self.initiator.is_ble_cs_tak_enabled(),
+        "BLE CS TAK is disabled on initiator",
     )
     asserts.skip_if(
-        not self.responder.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"),
-        "ranging_ble_cs_tak_bug_fix_updates_26_q_4 flag is disabled on responder",
+        not self.responder.is_ble_cs_tak_enabled(),
+        "BLE CS TAK is disabled on responder",
     )
 
     technology = RangingTechnology.BLE_CS

@@ -303,8 +303,8 @@ public class RangingManagerTest {
         if (!locationManager.isLocationEnabledForUser(android.os.UserHandle.CURRENT)) {
             locationManager.setLocationEnabledForUser(true, android.os.UserHandle.CURRENT);
         }
-        if (!locationManager.isLocationEnabledForUser(android.os.UserHandle.SYSTEM)) {
-            locationManager.setLocationEnabledForUser(true, android.os.UserHandle.SYSTEM);
+        if (!locationManager.isLocationEnabledForUser(mContext.getUser())) {
+            locationManager.setLocationEnabledForUser(true, mContext.getUser());
         }
         for (int i = 0; i < 10 && !locationManager.isLocationEnabled(); i++) {
             SystemClock.sleep(500);
@@ -878,6 +878,8 @@ public class RangingManagerTest {
             assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
             assertThat(callback.mOnPeerAdded.await(2, TimeUnit.SECONDS)).isTrue();
 
+            setMockLocation(locationManager);
+
             // Verify that the local device sends its location via OOB
             Log.i(TAG, "Waiting for local location update to be sent via OOB");
             assertThat(transportHandle.mSendDataCalled.await(5, TimeUnit.SECONDS)).isTrue();
@@ -985,6 +987,8 @@ public class RangingManagerTest {
 
             assertThat(callback.mOnOpenedCalled.await(4, TimeUnit.SECONDS)).isTrue();
             assertThat(callback.mOnPeerAdded.await(3, TimeUnit.SECONDS)).isTrue();
+
+            setMockLocation(locationManager);
 
             // Verify that the local device sends its location via BOTH OOB transports
             Log.i(TAG, "Waiting for local location updates to be sent via both OOBs");
@@ -2985,7 +2989,10 @@ public class RangingManagerTest {
                 Criteria.POWER_LOW,
                 Criteria.ACCURACY_FINE);
         locationManager.setTestProviderEnabled(LocationManager.FUSED_PROVIDER, true);
+        setMockLocation(locationManager);
+    }
 
+    private void setMockLocation(LocationManager locationManager) {
         Location mockLocation = new Location(LocationManager.FUSED_PROVIDER);
         mockLocation.setLatitude(37.4220);
         mockLocation.setLongitude(-122.0841);

@@ -2,6 +2,7 @@
 import copy
 import dataclasses
 from enum import IntEnum, StrEnum
+import logging
 from typing import Set, Dict
 from uuid import uuid4
 from lib.dltdoa import MessageType
@@ -158,6 +159,31 @@ class RangingDecorator:
   def is_flag_enabled(self, flag_name: str) -> bool:
     """Checks whether a specific ranging aconfig flag is enabled."""
     return self.ad.ranging.isRangingFlagEnabled(flag_name)
+
+  def is_ble_cs_tak_enabled(self) -> bool:
+    """Checks whether BLE CS TAK feature is enabled via aconfig flag and DeviceConfig / overlay."""
+    if not self.is_flag_enabled("rangingBleCsTakBugFixUpdates26Q4"):
+      return False
+
+    packages_to_check = [
+        "com.google.android.uwb.resources",
+        "com.android.uwb.resources",
+    ]
+
+    for pkg in packages_to_check:
+      try:
+        res = self.ad.adb.shell(["cmd", "overlay", "lookup", pkg, f"{pkg}:bool/ble_cs_tak_enabled"])
+        if isinstance(res, bytes):
+          res = res.decode("utf-8")
+        res = res.strip().lower()
+        if res == "true":
+          return True
+        elif res == "false":
+          return False
+      except Exception as e:
+        logging.warning("Failed to look up ble_cs_tak_enabled for %s: %s", pkg, e)
+
+    return False
 
   def stop_ranging(self, session_handle: str):
     self.ad.ranging.stopRanging(session_handle)

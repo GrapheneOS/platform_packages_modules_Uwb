@@ -240,21 +240,20 @@ public class UwbMakeBeforeBreakEngine implements RangingEngine {
         mStateMachine.setState(State.SWAPPING);
 
         mNextEvent = mEventFactory.whenAny(mOkToStopUwb, mOkToStopAlt);
-        mNextEvent.onNextOccurrence(
-                any -> {
-                    synchronized (UwbMakeBeforeBreakEngine.this) {
-                        if (any == mOkToStopUwb) {
-                            mUwbFailure.cancel();
-                            // Instead of stopping UWB explicitly, wait for it to fail on its own.
-                            // This ensures we use it for as long as it's available.
-                            altOnly();
-                        } else if (any == mOkToStopAlt) {
-                            mAltFailure.cancel();
-                            mListener.stopTechnologies(Set.of(mAlt), InternalReason.ENGINE_REQUEST);
-                            uwbOnly();
-                        }
-                    }
-                });
+        mNextEvent.onNextOccurrence(any -> {
+            synchronized (UwbMakeBeforeBreakEngine.this) {
+                if (any == mOkToStopUwb) {
+                    mUwbFailure.cancel();
+                    mListener.stopTechnologies(
+                            Set.of(RangingTechnology.UWB), InternalReason.ENGINE_REQUEST);
+                    altOnly();
+                } else if (any == mOkToStopAlt) {
+                    mAltFailure.cancel();
+                    mListener.stopTechnologies(Set.of(mAlt), InternalReason.ENGINE_REQUEST);
+                    uwbOnly();
+                }
+            }
+        });
     }
 
     private synchronized void altOnly() {

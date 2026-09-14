@@ -240,9 +240,19 @@ public class LocationAdapter implements RangingAdapter {
             attributionTag = "LocationService";
         }
 
-        Context attributionContext = mContext;
+        Context targetContext = mContext;
         try {
-            Context tempContext = mContext.createAttributionContext(attributionTag);
+            targetContext =
+                    mContext.createContextAsUser(
+                            android.os.UserHandle.getUserHandleForUid(mAttributionSource.getUid()),
+                            0);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to create context as user, falling back to default Context", e);
+        }
+
+        Context attributionContext = targetContext;
+        try {
+            Context tempContext = targetContext.createAttributionContext(attributionTag);
             if (tempContext != null) {
                 attributionContext = tempContext;
             }
@@ -256,8 +266,9 @@ public class LocationAdapter implements RangingAdapter {
     @Override
     public void stop() {
         Log.i(TAG, "Stopping LOCATION ranging adapter...");
-        if (mLocationManager != null && mLocationListener != null) {
-            mLocationManager.removeUpdates(mLocationListener);
+        LocationManager locationManager = getAttributionLocationManager();
+        if (locationManager != null && mLocationListener != null) {
+            locationManager.removeUpdates(mLocationListener);
         }
         try {
             mContext.unregisterReceiver(mUserRestrictionReceiver);
